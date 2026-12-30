@@ -89,28 +89,6 @@ from .schema_utils import ensure_base_schema
 from .security import get_current_user
 from .version import VERSION
 
-try:  # Optional OpenTelemetry integration
-    from opentelemetry import trace
-    from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
-    from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
-    from opentelemetry.instrumentation.logging import LoggingInstrumentor
-    from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
-    from opentelemetry.sdk.resources import Resource
-    from opentelemetry.sdk.trace import TracerProvider
-    from opentelemetry.sdk.trace.export import BatchSpanProcessor
-
-    _OTEL_AVAILABLE = True
-except ModuleNotFoundError:  # pragma: no cover - optional dependency
-    trace = None  # type: ignore[assignment]
-    OTLPSpanExporter = None  # type: ignore[assignment]
-    FastAPIInstrumentor = None  # type: ignore[assignment]
-    LoggingInstrumentor = None  # type: ignore[assignment]
-    SQLAlchemyInstrumentor = None  # type: ignore[assignment]
-    Resource = None  # type: ignore[assignment]
-    TracerProvider = None  # type: ignore[assignment]
-    BatchSpanProcessor = None  # type: ignore[assignment]
-    _OTEL_AVAILABLE = False
-
 api_logger = logging.getLogger("arciva.api")
 startup_logger = logging.getLogger("arciva.startup")
 
@@ -193,12 +171,38 @@ class RequestLogMiddleware:
 class TextGZipMiddleware(GZipMiddleware):
     """Compress everything except photos, archives and packed numbers."""
 
-    async def __call__(self, scope, receive, send):
+    def __init__(
+        self,
+        app: ASGIApp,
+        minimum_size: int,
+        compresslevel: int,
+        *,
+        desktop: bool = False,
+    ) -> None:
+        super().__init__(app, minimum_size=minimum_size, compresslevel=compresslevel)
+        # Large lists cost more CPU to compress than the extra bytes cost on
+        # loopback. Keep the smaller answer for phones using this same server.
+        self.local = (
+            GZipMiddleware(app, minimum_size=minimum_size, compresslevel=1)
+            if desktop
+            else None
+        )
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         path = scope.get("path", "")
+        client = scope.get("client")
         if path.endswith(
             ("/preview", "/download", "/thumbs/256", "/thumb", ".zip", "/compact")
         ) or ("/derivatives/" in path):
             await self.app(scope, receive, send)
+        elif (
+            self.local
+            and client
+            and client[0] in ("127.0.0.1", "::1")
+            and path.startswith("/v1/projects/")
+            and path.endswith("/assets")
+        ):
+            await self.local(scope, receive, send)
         else:
             await super().__call__(scope, receive, send)
 
@@ -215,6 +219,35 @@ def hide_tokens(span: Any, scope: Scope) -> None:
     span.update_name(f"{scope.get('method', '')} {hidden}".strip())
 
 
+def _instrument(app: FastAPI) -> None:
+    if not os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"):
+        return
+    try:
+        from opentelemetry import trace
+        from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import (
+            OTLPSpanExporter,
+        )
+        from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+        from opentelemetry.instrumentation.logging import LoggingInstrumentor
+        from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
+        from opentelemetry.sdk.resources import Resource
+        from opentelemetry.sdk.trace import TracerProvider
+        from opentelemetry.sdk.trace.export import BatchSpanProcessor
+    except ModuleNotFoundError:
+        startup_logger.warning("OpenTelemetry is unavailable, tracing is disabled")
+        return
+
+    resource = Resource.create(attributes={"service.name": "arciva-backend"})
+    provider = TracerProvider(resource=resource)
+    provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
+    trace.set_tracer_provider(provider)
+    LoggingInstrumentor().instrument(set_logging_format=True)
+    SQLAlchemyInstrumentor().instrument()
+    FastAPIInstrumentor.instrument_app(
+        app, tracer_provider=provider, server_request_hook=hide_tokens
+    )
+
+
 def create_app() -> FastAPI:
     s = get_settings()
     setup_logging(s.logs_dir)
@@ -225,20 +258,6 @@ def create_app() -> FastAPI:
     startup_logger.info(
         "CORS allow_origins: %s", ", ".join(s.allowed_origins) or "<none>"
     )
-
-    tracer_provider = None
-    if _OTEL_AVAILABLE and os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"):
-        resource = Resource.create(attributes={"service.name": "arciva-backend"})
-        tracer_provider = TracerProvider(resource=resource)
-        otlp_exporter = OTLPSpanExporter()  # Defaults to localhost:4317 or env var
-        span_processor = BatchSpanProcessor(otlp_exporter)
-        tracer_provider.add_span_processor(span_processor)
-        trace.set_tracer_provider(tracer_provider)
-
-        LoggingInstrumentor().instrument(set_logging_format=True)
-        SQLAlchemyInstrumentor().instrument()
-    else:  # pragma: no cover - exercised implicitly during tests
-        startup_logger.info("OTEL_EXPORTER_OTLP_ENDPOINT not set; tracing is disabled")
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -287,14 +306,16 @@ def create_app() -> FastAPI:
         redoc_url="/redoc" if with_docs else None,
         openapi_url="/openapi.json" if with_docs else None,
     )
-    if _OTEL_AVAILABLE and tracer_provider:
-        FastAPIInstrumentor.instrument_app(
-            app, tracer_provider=tracer_provider, server_request_hook=hide_tokens
-        )
+    _instrument(app)
 
     app.add_middleware(TakenOverMiddleware)
     app.add_middleware(SignedInMiddleware)
-    app.add_middleware(TextGZipMiddleware, minimum_size=1024, compresslevel=5)
+    app.add_middleware(
+        TextGZipMiddleware,
+        minimum_size=1024,
+        compresslevel=5,
+        desktop=s.app_env == "desktop",
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=s.allowed_origins,

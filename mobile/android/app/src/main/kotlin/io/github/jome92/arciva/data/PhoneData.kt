@@ -16,6 +16,7 @@ import android.os.Process
 import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import io.github.jome92.arciva.forLog
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
@@ -143,7 +144,7 @@ object PhoneData {
             of(context).correct(bytes)
         } catch (error: Exception) {
             // Some phones refuse it. The own numbers are good enough.
-            Log.w("Arciva", "Android does not say how much data was used", error)
+            Log.w("Arciva", "Android does not say how much data was used", error.forLog())
         }
     }
 

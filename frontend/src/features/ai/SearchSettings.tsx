@@ -8,6 +8,7 @@ import {
   type Chooser,
   type SearchState,
 } from '../../shared/api/ai'
+import Field from '../../components/Field'
 import StateSign, { type Tone } from '../../components/StateSign'
 import SignIn from './SignIn'
 import { AI_KEY, SEARCH_KEY, useAi } from './useAi'
@@ -399,10 +400,25 @@ function KeyForm({
           )}
         </p>
       ) : null}
-      <div>
-        <label className="field-label">
-          {t('{service} key', { service: state.service })}
+      <Field
+        label={t('{service} key', { service: state.service })}
+        error={save.error?.message}
+        hint={
+          <>
+            {state.service === 'TensorX' ? (
+              <>
+                {rich('Best create <0>a key only for Arciva</0>, with a spend limit.', [
+                  <a href={TENSORX_KEYS} target="_blank" rel="noreferrer" className="underline" />,
+                ])}{' '}
+              </>
+            ) : null}
+            {t('It is stored encrypted and never shown again.')}
+          </>
+        }
+      >
+        {(field) => (
           <input
+            {...field}
             className="field font-mono"
             type="password"
             // Password managers would otherwise offer the password of Arciva.
@@ -412,26 +428,9 @@ function KeyForm({
             spellCheck={false}
             value={key}
             onChange={(event) => setKey(event.target.value)}
-            aria-invalid={save.error ? true : undefined}
-            aria-describedby={save.error ? 'service-key-error' : 'service-key-hint'}
           />
-        </label>
-        {save.error ? (
-          <p id="service-key-error" role="alert" className="field-error">
-            {save.error.message}
-          </p>
-        ) : null}
-        <p id="service-key-hint" className="field-hint">
-          {state.service === 'TensorX' ? (
-            <>
-              {rich('Best create <0>a key only for Arciva</0>, with a spend limit.', [
-                <a href={TENSORX_KEYS} target="_blank" rel="noreferrer" className="underline" />,
-              ])}{' '}
-            </>
-          ) : null}
-          {t('It is stored encrypted and never shown again.')}
-        </p>
-      </div>
+        )}
+      </Field>
       <p className="text-footnote text-text-muted">
         {state.described
           ? t(

@@ -1,10 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   areQuickFixStatesEqual,
   copyChangedGroups,
   createDefaultQuickFixState,
   createLayerLook,
   focusLayer,
+  groupsToCopy,
+  hasLayerLook,
   hasLook,
   hasPortableLook,
   quickFixStateFromApi,
@@ -47,6 +49,54 @@ const heal: RetouchStep = {
 const withLayers = (...layers: Layer[]) => ({ ...createDefaultQuickFixState(), layers })
 
 describe('layers in the edits of a photo', () => {
+  it('checks what can be pasted without creating grain for another photo', () => {
+    const source = withLayers(layer('gradient'), layer('brush', 'brush'))
+    source.grain.seed = 123
+    const random = vi.spyOn(crypto, 'getRandomValues')
+    try {
+      expect(groupsToCopy(source).map(({ group }) => group)).toEqual(['grain', 'layers'])
+      expect(hasPortableLook(source)).toBe(true)
+      expect(random).not.toHaveBeenCalled()
+    } finally {
+      random.mockRestore()
+    }
+  })
+
+  it('offers framing separately and leaves out layers with any painted or found part', () => {
+    const found = layer('sky')
+    found.mask.push({ type: 'image', image: 'sky', quarters: 0, feather: 0 })
+    const source = withLayers(found, layer('brush', 'brush'))
+    source.retouch = [heal]
+    expect(groupsToCopy(source)).toEqual([])
+    source.crop.rotation = 2
+    source.geometry.flipHorizontal = true
+    expect(groupsToCopy(source).map(({ group }) => group)).toEqual(['crop', 'geometry'])
+    expect(hasPortableLook(source)).toBe(false)
+    source.layers.push(layer('light'))
+    expect(hasPortableLook(source)).toBe(true)
+  })
+
+  it('requires a choice for film and calibration but lets a profile travel with a look', () => {
+    const source = quickFixStateFromApi({
+      film: { kind: 'bw', black: [0, 0, 0], white: [1, 1, 1] },
+      neutral: [1, 1, 1],
+    })!
+    expect(groupsToCopy(source).map(({ group }) => group)).toEqual(['film', 'calibration'])
+    expect(hasPortableLook(source)).toBe(false)
+    source.profile.id = 'chrome'
+    expect(hasPortableLook(source)).toBe(true)
+  })
+
+  it('keeps defaults independent when reading and writing several layers', () => {
+    const saved = quickFixStateToPayload(withLayers(layer('a'), layer('b')))
+    const first = quickFixStateFromApi(saved)!
+    first.layers[0].look.exposure.exposure = 0.5
+    expect(first.layers.map(hasLayerLook)).toEqual([true, false])
+    expect(quickFixStateToPayload(first).layers[1].adjustments).toEqual({})
+    expect(quickFixStateFromApi(saved)!.layers.map(hasLayerLook)).toEqual([false, false])
+    expect(createLayerLook().exposure.exposure).toBe(0)
+  })
+
   it('survive saving', () => {
     const sky = layer('sky')
     sky.look.exposure.exposure = -0.5
@@ -74,6 +124,16 @@ describe('layers in the edits of a photo', () => {
     expect(next.exposure.exposure).toBe(1)
     expect(next.layers.map(({ look }) => look.exposure.exposure)).toEqual([0, 0.3])
     expect(focusLayer(state, 'gone')).toBe(state)
+  })
+
+  it('keeps other photos’ gradients when only a portrait mask changes under Edit all', () => {
+    const own = withLayers(layer('gradient'), layer('brush', 'brush'))
+    const eyes = layer('eyes')
+    eyes.mask = [{ type: 'image', image: 'a'.repeat(64), quarters: 0, feather: 0 }]
+    const portrait = withLayers(eyes)
+    expect(copyChangedGroups(withLayers(), portrait, own)).toEqual(own)
+    expect(copyChangedGroups(portrait, withLayers({ ...eyes, opacity: 0.3 }), own)).toEqual(own)
+    expect(copyChangedGroups(portrait, withLayers(), own)).toEqual(own)
   })
 
   it('go to other photos unless they were painted in this one', () => {

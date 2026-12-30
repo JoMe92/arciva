@@ -6,7 +6,7 @@ const texts: Texts = {
   'Assistant, working': 'Assistent, arbeitet',
   'Assistant, finished': 'Assistent, fertig',
   Assistant: 'Assistent',
-  'Set up the assistant': 'Assistenten einrichten',
+  'Set up the assistant': 'Assistent – Einrichtung öffnen',
   // features/agent/AskAssistant.tsx
   'Arciva says: “{problem}” What does this mean, and what can I do?':
     'Arciva meldet: „{problem}“ Was bedeutet das, und was kann ich tun?',
@@ -51,6 +51,11 @@ const texts: Texts = {
   'New chat': 'Neuer Chat',
   'Half of the screen': 'Halber Bildschirm',
   Chats: 'Chats',
+  'Loading the chats…': 'Chats werden geladen…',
+  'Loading the conversation…': 'Der Chatverlauf wird geladen…',
+  'Could not load the chats. {message}': 'Die Chats konnten nicht geladen werden. {message}',
+  'Could not load the conversation. {message}':
+    'Der Chatverlauf konnte nicht geladen werden. {message}',
   'One earlier request is not shown.': 'Eine ältere Anfrage wird nicht angezeigt.',
   '{n} earlier requests are not shown.': '{n} ältere Anfragen werden nicht angezeigt.',
   'This chat is in the archive.': 'Dieser Chat ist im Archiv.',
@@ -105,6 +110,7 @@ const texts: Texts = {
   'Move to a project…': 'In ein Projekt verschieben…',
   'Back to the chats': 'Zurück zu den Chats',
   'Archived chats': 'Archivierte Chats',
+  'All chats are in the archive.': 'Alle Chats sind im Archiv.',
   'The archive is empty.': 'Das Archiv ist leer.',
   'No chats yet. Your first request begins one.':
     'Noch keine Chats. Deine erste Anfrage beginnt einen.',
@@ -138,6 +144,8 @@ const texts: Texts = {
     'Eine kleine Version jedes Fotos und deine Fragen werden an {company} geschickt und auf deinen Tarif angerechnet. Für die Suche gehen Beschreibungen und Fragen an {search_service}.',
   'A small version of each photo, and what you ask, is sent to {company} and counts towards your plan.':
     'Eine kleine Version jedes Fotos und deine Fragen werden an {company} geschickt und auf deinen Tarif angerechnet.',
+  'Arciva sends smaller copies to {company} through {program}. Analysis counts towards your plan. There is no reliable estimate for time or usage. If you reach your limit, analysis pauses and resumes automatically.':
+    'Arciva sendet über {program} verkleinerte Kopien an {company}. Die Analyse wird auf deinen Tarif angerechnet. Dauer und Verbrauch lassen sich vorab nicht verlässlich schätzen. Erreichst du dein Limit, pausiert die Analyse und läuft später automatisch weiter.',
   'Analyze {value} from before': '{value} nachträglich analysieren',
   'An earlier version kept no reasons. Your own stars stay.':
     'Eine frühere Version hat keine Begründungen gespeichert. Deine eigenen Sterne bleiben.',
@@ -346,16 +354,21 @@ const texts: Texts = {
   'for a year': 'ein Jahr',
   'for {days} days': '{days} Tage',
   'until I delete the gallery': 'bis ich die Galerie lösche',
-  'Visitors have to enter a password.': 'Besucher müssen ein Passwort eingeben.',
-  'Change or remove': 'Ändern oder entfernen',
+  'After you save, anyone who can open the link can see the photos without a password.':
+    'Nach dem Speichern kann jeder, der den Link öffnen kann, die Fotos ohne Passwort sehen.',
+  'Use at least {min} characters. Spaces at the start and end do not count. Visitors will need the new password to open the gallery.':
+    'Verwende mindestens {min} Zeichen. Leerzeichen am Anfang und Ende zählen nicht. Besucher brauchen das neue Passwort, um die Galerie zu öffnen.',
+  'Save and remove password': 'Speichern und Passwort entfernen',
   'Password for visitors (optional)': 'Passwort für Besucher (optional)',
-  'Then the link alone is not enough. Send the password in another way than the link, and do not use one of your own.':
-    'Dann reicht der Link allein nicht aus. Schick das Passwort auf einem anderen Weg als den Link, und nimm keines, das du selbst benutzt.',
+  'Use at least {min} characters, excluding spaces at the start and end. Send the password separately from the link and do not use one of your own.':
+    'Verwende mindestens {min} Zeichen ohne die Leerzeichen am Anfang und Ende. Schick das Passwort getrennt vom Link und nimm keines, das du selbst benutzt.',
   'Offer a download button': 'Herunterladen anbieten',
   'Let visitors choose photos': 'Besucher dürfen Fotos auswählen',
   'Number of photos to choose (optional)': 'Gewünschte Anzahl Fotos (optional)',
   // features/galleries/GalleryLink.tsx
   'Send to…': 'Senden an…',
+  'This device could not share the link. Try again or copy the link.':
+    'Dieses Gerät konnte den Link nicht teilen. Versuche es erneut oder kopiere den Link.',
   'Everybody with the link can see the photos, unless you set a password. Others can only open it if they can reach {host}.':
     'Alle mit dem Link können die Fotos sehen, außer du legst ein Passwort fest. Öffnen lässt sich der Link nur, wo {host} erreichbar ist.',
   'Copied.': 'Kopiert.',

@@ -12,18 +12,23 @@ export default function PhotoTile({
   photo,
   selected,
   onToggle,
+  disabled = false,
   onOpen,
 }: {
   photo: Pick<ThingPhoto, 'thing_id' | 'asset'>
   selected: boolean
   onToggle: (on: boolean) => void
+  disabled?: boolean
   onOpen: () => void
 }) {
   const { original_filename: filename } = photo.asset
+  const date = photoDateLabel(photo.asset)
+  const show = t('Show {filename}', { filename })
   return (
     <li className="space-y-1">
       <button
         type="button"
+        disabled={disabled}
         aria-pressed={selected}
         aria-label={t('Select {filename}', { filename })}
         onClick={() => onToggle(!selected)}
@@ -43,11 +48,11 @@ export default function PhotoTile({
       <button
         type="button"
         onClick={onOpen}
-        title={t('Show {filename}', { filename })}
-        aria-label={t('Show {filename}', { filename })}
+        title={show}
+        aria-label={`${date}, ${show}`}
         className="btn btn--plain btn--compact w-full px-0"
       >
-        <span className="truncate">{photoDateLabel(photo.asset)}</span>
+        <span className="truncate">{date}</span>
       </button>
     </li>
   )

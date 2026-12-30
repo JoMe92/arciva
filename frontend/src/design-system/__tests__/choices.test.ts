@@ -1,13 +1,14 @@
+// @vitest-environment node
+import { parse } from 'postcss'
+import { sourceFiles } from '../../shared/__tests__/sourceFiles'
 import { describe, expect, it } from 'vitest'
 
 /* Keeps D107 to D113 of docs/design-system/findings.md from coming back:
    one form for a choice, for turning something on, and for a value on a scale. */
 
-const SOURCES = import.meta.glob<string>(['/src/**/*.tsx', '!/src/**/__tests__/**'], {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-})
+const SOURCES = sourceFiles(
+  import.meta.glob(['/src/**/*.tsx', '!/src/**/__tests__/**'], { query: '?raw' })
+)
 const CSS = Object.values(
   import.meta.glob<string>('/src/design-system/components.css', {
     query: '?raw',
@@ -73,6 +74,37 @@ const inputs = (kind: string) => (text: string) =>
   tags(text, 'input').filter((tag) => tag.includes(kind)).length
 
 describe('one of several', () => {
+  it('gives each view button and tab its own touch target (SPACE-2)', () => {
+    // The library has no outer touch panel to enlarge the buttons.
+    const targets = new Set<string>()
+    parse(CSS).walkAtRules('media', (media) => {
+      if (media.params !== '(pointer: coarse)') return
+      media.walkRules((rule) => {
+        const sizes = new Set<string>()
+        rule.walkDecls((decl) => {
+          if (decl.value === 'var(--spacing-control)') sizes.add(decl.prop)
+        })
+        if (sizes.has('min-width') && sizes.has('min-height'))
+          rule.selectors.forEach((selector) => targets.add(selector))
+      })
+    })
+    expect(targets).toContain('.view-segments button')
+    expect(targets).toContain('.tab')
+  })
+
+  it('shares the mark inside a segment and the focus ring outside it (FORM-5, KEY-3)', () => {
+    const rules = CSS.split('}')
+    const chosen = rules.find((rule) => rule.includes('.segment:has(:checked)'))
+    expect(chosen).toContain(".segment[aria-pressed='true']")
+    expect(chosen).toContain('background-color: var(--surface-muted)')
+    expect(chosen).toContain('box-shadow: inset 0 0 0 2px var(--primary)')
+
+    const focus = rules.find((rule) => rule.includes('.segment:has(:focus-visible)'))
+    expect(focus).toContain('.segment:focus-visible')
+    expect(focus).toContain('outline: 2px solid var(--focus)')
+    expect(focus).toContain('outline-offset: 2px')
+  })
+
   it('is a selection list only where there are more than four', () => {
     const wrong = Object.entries(LISTS)
       .map(([path, [allowed]]) => [path, tags(source(path), 'select').length, allowed] as const)
@@ -125,18 +157,18 @@ describe('one of several', () => {
   })
 
   it('has the look of a field where it is a list', () => {
+    const hasField = (tag: string) =>
+      tag.includes('className=') ? /className="field[ "]/.test(tag) : tag.includes('{...field}')
     const wrong = Object.keys(LISTS).flatMap((path) =>
       tags(source(path), 'select')
-        .filter((tag) => !/className="[^"]*\bfield\b/.test(tag))
+        .filter((tag) => !hasField(tag))
         .map(() => path)
     )
     expect(wrong).toEqual([])
     const bare = [
       'components/modals/PhotoDateDialog.tsx',
       'features/workspace/components/PhotoFinderFields.tsx',
-    ].flatMap((path) =>
-      tags(source(path), 'input').filter((tag) => !/className="field\b/.test(tag))
-    )
+    ].flatMap((path) => tags(source(path), 'input').filter((tag) => !hasField(tag)))
     expect(bare).toEqual([])
     expect(CSS).toContain('.field--compact {')
   })
@@ -195,8 +227,6 @@ describe('a value on a scale', () => {
     expect(
       above(counts(inputs('type="range"')), {
         'features/workspace/components/QuickFixSlider.tsx': 1,
-        // Left over: the size of the tiles, and the watermark of an export.
-        'features/workspace/components/TopBar.tsx': 1,
       })
     ).toEqual([])
   })

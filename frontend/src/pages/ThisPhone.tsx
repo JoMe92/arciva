@@ -24,7 +24,7 @@ import { formatBytes, formatPercent } from '../shared/format'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { PhoneIcon } from '../shared/icons/PhoneIcon'
 import { canDo, useLibraryOpen } from '../shared/library'
-import { hasPlugin } from '../shared/native'
+import { hasPlugin, isCloudPaused } from '../shared/native'
 import { t } from '../shared/i18n'
 import LoadFailed from '../components/LoadFailed'
 
@@ -182,9 +182,13 @@ function OnlyHere() {
   return (
     <>
       <EmptyState icon={<PhoneIcon />} title={t('Only on this phone')}>
-        {t(
-          'You use Arciva without a server. Arciva sends nothing from this phone, and there is no backup: your ratings, projects and edits are only here.'
-        )}
+        {isCloudPaused()
+          ? t(
+              'Your projects, ratings and edits stay on this phone. Choosing albums here does not turn on backup. Your existing backup resumes when you return to Cloud.'
+            )
+          : t(
+              'You use Arciva without a server. Arciva sends nothing from this phone, and there is no backup: your ratings, projects and edits are only here.'
+            )}
       </EmptyState>
       <PhoneAlbums />
       <EditsFileCard />

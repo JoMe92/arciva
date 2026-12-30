@@ -75,6 +75,31 @@ it('sets the gallery host up, and forgets the token', async () => {
   ).not.toContain(TOKEN)
 })
 
+it('protects the destination and Cancel while reconnecting the gallery host', async () => {
+  let fail!: () => void
+  vi.mocked(api.connectGalleryHost).mockImplementationOnce(
+    () =>
+      new Promise((_, reject) => {
+        fail = () => reject(new Error('Cannot connect'))
+      })
+  )
+  show(connected)
+  fireEvent.click(await screen.findByRole('button', { name: 'Update or connect again' }))
+  fireEvent.click(screen.getByRole('radio', { name: /^Another server/ }))
+  const key = screen.getByLabelText('Key of the gallery host')
+  fireEvent.change(key, { target: { value: TOKEN } })
+  fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
+  await screen.findByRole('button', { name: 'Connecting…' })
+  const way = screen.getByRole('radio', { name: /^Set up a new gallery host/ })
+  expect(way).toBeDisabled()
+  expect(key).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+  fail()
+  await screen.findByText('Cannot connect')
+  expect(way).toBeEnabled()
+  expect(key).toHaveValue(TOKEN)
+})
+
 it('proposes the known name, and says why a setup failed', async () => {
   show({ ...connected, setup_error: 'Fly.io cannot be reached.' })
   expect(await screen.findByRole('alert')).toHaveTextContent('Fly.io cannot be reached.')
@@ -150,9 +175,15 @@ it('copies the command alone, and selects it without a clipboard', async () => {
 })
 
 it('enlarges the storage only after a yes to the price', async () => {
-  vi.mocked(api.enlargeGalleryHost).mockResolvedValue()
+  let finish!: () => void
+  vi.mocked(api.enlargeGalleryHost).mockReturnValueOnce(
+    new Promise((resolve) => (finish = resolve))
+  )
   show(connected)
   fireEvent.click(await screen.findByRole('button', { name: 'Enlarge storage…' }))
+  const help = screen.getByText('Does Fly.io demand single sign-on?')
+  expect(help.closest('details')).toHaveClass('border')
+  expect(help.closest('form')).not.toHaveClass('border')
   const yes = () => screen.getByRole('checkbox', { name: /^I agree that Fly.io charges me/ })
   expect(yes()).toBeRequired()
   expect(yes()).toHaveAccessibleName(/about \$1.50 a month .* about \$0.15/)
@@ -164,8 +195,35 @@ it('enlarges the storage only after a yes to the price', async () => {
   fireEvent.click(yes())
   fireEvent.change(screen.getByLabelText(/^Token of Fly.io/), { target: { value: TOKEN } })
   fireEvent.click(screen.getByRole('button', { name: 'Enlarge to 20 GB' }))
+  await screen.findByRole('button', { name: 'Enlarging…' })
+  expect(screen.getByLabelText(/^New size/)).toBeDisabled()
+  expect(yes()).toBeDisabled()
+  finish()
   expect(await screen.findByText(/The storage was enlarged/)).toBeInTheDocument()
   expect(vi.mocked(api.enlargeGalleryHost).mock.calls[0][0]).toEqual({ token: TOKEN, size_gb: 20 })
+})
+
+it('does not offer to cancel a daily limit already sent to the host', async () => {
+  let fail!: () => void
+  vi.mocked(api.limitGalleryDay).mockImplementationOnce(
+    () =>
+      new Promise((_, reject) => {
+        fail = () => reject(new Error('Change failed'))
+      })
+  )
+  show(connected)
+  const limit = await screen.findByLabelText(/^Limit for one day/)
+  fireEvent.change(limit, { target: { value: '10' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Change limit' }))
+  await screen.findByRole('button', { name: 'Saving…' })
+  const cancel = screen.getByRole('button', { name: 'Cancel' })
+  expect(cancel).toBeDisabled()
+  expect(limit).toBeDisabled()
+  fail()
+  await screen.findByText('Change failed')
+  expect(limit).toBeEnabled()
+  expect(limit).toHaveValue(10)
+  expect(cancel).toBeEnabled()
 })
 
 it('changes the limit of a day, and says what it can cost', async () => {

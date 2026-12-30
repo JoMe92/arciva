@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import time
 import uuid
+from collections.abc import Callable
 from types import SimpleNamespace
 
 import pytest
@@ -164,10 +165,27 @@ async def test_first_account_needs_the_code(app, new_server, caplog):
 
 
 @pytest.mark.asyncio
+async def test_a_late_sign_up_leaves_no_code_behind(app, new_server):
+    from backend.app import models
+    from backend.app.services import setup_code
+
+    async with new_server() as db:
+        code = await setup_code.current(db)
+        # Somebody else was faster, after this one saw a server without accounts.
+        await setup_code.forget(db)
+        await db.commit()
+        with pytest.raises(HTTPException) as error:
+            await setup_code.check(db, _request(app), code)
+        assert error.value.status_code == 403
+        assert (await db.scalars(select(models.AppSetting))).all() == []
+
+
+@pytest.mark.asyncio
 async def test_code_cannot_be_guessed(app, new_server):
     from backend.app.services import setup_code
 
     async with new_server() as db:
+        await setup_code.announce(db)
         for attempt in range(10):
             with pytest.raises(HTTPException) as error:
                 await setup_code.check(db, _request(app), f"guess-{attempt}")
@@ -280,6 +298,14 @@ def test_new_password_in_the_terminal(monkeypatch, capsys, tmp_path):
     assert NEW not in capsys.readouterr().out
     with pytest.raises(SystemExit):
         main(["password", "--data-dir", str(tmp_path)])
+
+
+def test_real_passwords_are_hashed_slowly(fast_passwords):
+    """The other tests use a fast one."""
+    assert fast_passwords.memory_cost >= 64 * 1024 and fast_passwords.time_cost >= 2
+    hashed = fast_passwords.hash("correct horse")
+    assert hashed.startswith("$argon2id$")
+    assert fast_passwords.verify(hashed, "correct horse")
 
 
 @pytest.mark.asyncio
@@ -479,7 +505,9 @@ async def test_second_factor(browser, account, owner):
     codes = turned_on.json()["codes"]
     assert len(set(codes)) == 10
     assert (await phone.get("/auth/me")).status_code == 401
-    assert (await computer.get("/auth/me")).json()["second_factor"] is True
+    me = (await computer.get("/auth/me")).json()
+    assert me["second_factor"] is True
+    assert me["second_factor_required"] is False
 
     assert (await _login(phone, account)).status_code == 428
     assert (await _login(phone, account, code="123 456")).status_code == 401
@@ -515,14 +543,20 @@ async def test_server_can_require_a_second_factor(browser, account, owner, monke
     assert "second factor" in refused.json()["detail"]
 
     device = browser()
-    assert (await _login(device, account)).json()["second_factor_missing"] is True
+    login = (await _login(device, account)).json()
+    assert login["second_factor_required"] is True
+    assert login["second_factor_missing"] is True
     own = {"own_password": account["password"]}
     secret = (await device.post("/auth/second-factor", json=own)).json()["secret"]
     # Preparing one is not enough.
     assert (await device.get("/auth/me")).json()["second_factor_missing"] is True
     turned_on = await device.put("/auth/second-factor", json={"code": _code(secret)})
     recovery = turned_on.json()["codes"][0]
-    assert (await device.get("/auth/me")).json()["second_factor_missing"] is False
+    me = (await device.get("/auth/me")).json()
+    assert me["second_factor"] is True
+    assert me["second_factor_required"] is True
+    assert me["second_factor_missing"] is False
+    assert (await owner.get("/auth/me")).json()["second_factor_missing"] is True
     remove = {**own, "code": recovery}
     off = await device.post("/auth/second-factor:remove", json=remove)
     assert off.status_code == 409
@@ -575,12 +609,42 @@ async def test_changes_of_the_login_are_told_on_other_devices(browser, account):
     await _login(computer, {**account, "password": body["new_password"]})
     changes = (await computer.get("/auth/me")).json()["login_changes"]
     assert changes == ["password_changed"]
+    devices = (await computer.get("/auth/devices")).json()
+    seen = {"ids": [device["id"] for device in devices if device["new"]]}
+    assert seen["ids"]
+    assert (await computer.post("/auth/devices:seen", json=seen)).status_code == 409
+    assert (await computer.get("/auth/me")).json()["login_changes"] == changes
     stranger = browser()
     login = {"email": "test@example.com", "password": OWNER_PASSWORD}
     await stranger.post("/auth/login", json=login)
     assert (await stranger.get("/auth/me")).json()["login_changes"] == []
     await computer.post("/auth/devices:seen")
     assert (await computer.get("/auth/me")).json()["login_changes"] == []
+
+
+@pytest.mark.asyncio
+async def test_only_the_devices_in_the_current_list_are_confirmed(
+    browser: Callable[[], AsyncClient], account: dict[str, str], owner: AsyncClient
+) -> None:
+    computer, phone, tablet = browser(), browser(), browser()
+    await _login(computer, account)
+    await _login(phone, account)
+    devices = (await computer.get("/auth/devices")).json()
+    seen = {"ids": [device["id"] for device in devices if device["new"]]}
+    assert len(seen["ids"]) == 1
+    url = "/auth/devices:seen"
+    assert (await owner.post(url, json=seen)).status_code == 409
+    assert (await computer.get("/auth/me")).json()["new_devices"] == 1
+
+    # The count is unchanged, but the list on the computer is out of date.
+    await phone.post("/auth/logout")
+    await _login(tablet, account)
+    assert (await computer.post(url, json=seen)).status_code == 409
+    assert (await computer.get("/auth/me")).json()["new_devices"] == 1
+    devices = (await computer.get("/auth/devices")).json()
+    current = {"ids": [device["id"] for device in devices if device["new"]]}
+    assert (await computer.post(url, json=current)).status_code == 204
+    assert (await computer.get("/auth/me")).json()["new_devices"] == 0
 
 
 @pytest.mark.asyncio
@@ -797,6 +861,8 @@ async def test_updates_are_looked_up_only_if_the_owner_wants_it(
 ):
     from backend.app.services import updates
 
+    monkeypatch.setattr(updates, "_KEY", "update_consent_test")
+    monkeypatch.setattr(updates, "_CACHE", "release_test")
     asked = []
 
     class GitHub:
@@ -815,13 +881,13 @@ async def test_updates_are_looked_up_only_if_the_owner_wants_it(
                 raise_for_status=lambda: None, json=lambda: {"tag_name": "v999.0.0"}
             )
 
-    monkeypatch.setattr(updates, "_found", None)
-    monkeypatch.setattr(updates, "_ask_after", 0.0)
     monkeypatch.setattr(updates.httpx, "AsyncClient", GitHub)
     path, questions = "/v1/settings/updates", "/v1/settings/questions"
     assert (await owner.get(path)).json()["enabled"] is False
     # The owner is asked once, and nothing is sent before the answer.
     assert (await owner.get(questions)).json()["updates"] is True
+    assert (await owner.get(f"{path}/android")).json() is None
+    assert (await owner.post(f"{path}/check")).json()["enabled"] is False
     assert not asked
     assert (await owner.put(path, json={"enabled": False})).json()["enabled"] is False
     assert (await owner.get(questions)).json()["updates"] is False
@@ -832,28 +898,23 @@ async def test_updates_are_looked_up_only_if_the_owner_wants_it(
     assert turned_on["url"].endswith("/releases/tag/v999.0.0")
     assert (await owner.get(path)).json() == turned_on
     assert len(asked) == 1
+    assert (await owner.post(f"{path}/check")).json() == turned_on
+    assert len(asked) == 2
 
     other = browser()
     assert (await _login(other, account)).status_code == 200
     assert (await other.get(path)).status_code == 403
     assert (await other.put(path, json={"enabled": False})).status_code == 403
     assert (await other.get(questions)).status_code == 403
+    assert (await other.post(f"{path}/check")).status_code == 403
 
 
-@pytest.mark.asyncio
-@pytest.mark.parametrize("tag", ["v0.0.1", "nightly", None, "v1.0.0/../x"])
-async def test_no_update_without_a_newer_version(tag, monkeypatch):
+@pytest.mark.parametrize("tag", ["nightly", None, "v1.0.0/../x", "v2.0.0-rc1"])
+def test_no_update_for_invalid_tags(tag: str | None) -> None:
     from backend.app.services import updates
 
-    async def get(*_):
-        return SimpleNamespace(
-            raise_for_status=lambda: None, json=lambda: {"tag_name": tag}
-        )
-
-    monkeypatch.setattr(updates, "_found", None)
-    monkeypatch.setattr(updates, "_ask_after", 0.0)
-    monkeypatch.setattr(updates.httpx.AsyncClient, "get", get)
-    assert await updates.newer_than("0.49.0") is None
+    with pytest.raises(ValueError):
+        updates._parse({"tag_name": tag})
 
 
 @pytest.mark.asyncio
@@ -887,3 +948,63 @@ async def test_only_the_owner_moves_the_database(
         assert place.state()["next_folder"] == body["folder"]
     finally:
         app.state.database_place = None
+
+
+@pytest.mark.asyncio
+async def test_install_only_in_the_owners_window(
+    app, browser, owner, account, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from unittest.mock import AsyncMock, Mock
+
+    from backend.app.services import updates
+    from backend.app.services.window_folders import WindowFolders
+    from backend.desktop.update import DesktopUpdate
+
+    folders = WindowFolders()
+    updater = DesktopUpdate("arciva-windows-x64-setup.exe")
+    close = Mock()
+    updater.close = close
+    download = AsyncMock()
+    monkeypatch.setattr(updater, "download", download)
+    monkeypatch.setattr(app.state, "is_window", True, raising=False)
+    monkeypatch.setattr(app.state, "window_folders", folders, raising=False)
+    monkeypatch.setattr(app.state, "desktop_update", updater, raising=False)
+    release = updates.Release("999.0.0", {updater.name: 400, "arciva-android.apk": 10})
+    monkeypatch.setattr(updates, "latest", AsyncMock(return_value=release))
+    path = "/v1/settings/updates"
+    body = {"version": release.version}
+    headers = {"X-Arciva-Window": folders.key}
+    window = browser(address="127.0.0.1")
+    member = browser(address="127.0.0.1")
+    for session in (window, member):
+        session.base_url = "http://127.0.0.1:47800"
+    await _login(window, {"email": "test@example.com", "password": OWNER_PASSWORD})
+    await _login(member, account)
+    answer = (await window.put(path, json={"enabled": True})).json()
+    assert answer["size"] == 400
+    assert answer["target"] == "windows"
+    assert (await member.get(f"{path}/android")).json() == body
+    for action in ("download", "install"):
+        url = f"{path}/{action}"
+        assert (await window.post(url, json=body)).status_code == 403
+        for other in (member, owner):
+            result = await other.post(url, json=body, headers=headers)
+            assert result.status_code == 403
+        proxy = {**headers, "Via": "proxy"}
+        assert (await window.post(url, json=body, headers=proxy)).status_code == 403
+        stale = await window.post(url, json={"version": "0.0.1"}, headers=headers)
+        assert stale.status_code == 409
+    download.assert_not_called()
+    window.headers.update(headers)
+    assert (await window.post(f"{path}/install", json=body)).status_code == 409
+    result = await window.post(f"{path}/download", json=body)
+    assert result.status_code == 204, result.text
+    download.assert_awaited_once()
+    close.assert_not_called()
+    updater._ready = release.version
+    assert (await window.post(f"{path}/install", json=body)).status_code == 204
+    close.assert_called_once()
+    assert (await window.post(f"{path}/install", json=body)).status_code == 409
+    release.sizes.clear()
+    assert (await window.get(path)).json()["version"] is None
+    assert (await member.get(f"{path}/android")).json() is None

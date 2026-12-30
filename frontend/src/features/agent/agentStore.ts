@@ -133,6 +133,7 @@ export function dropUnsent(gone: (request: Unsent) => boolean) {
 }
 /** For the next account on this device. */
 export function forgetRequests() {
+  news = null
   drafts = {}
   unsent = []
   // Their chats are not those of the next account.
@@ -208,17 +209,19 @@ export function useTellAgent(page: PageContext | null, level: Level = 'page') {
   const { project_id, photo_id, selected, label } = page ?? NOTHING
   // Joining a whole library with each change of the page would take too long.
   const ids = useMemo(() => selected?.join(), [selected])
+  // A new open photo can accompany the same selection of thousands.
+  const selection = useMemo(() => (ids ? ids.split(',') : undefined), [ids])
   const silent = !page
   useEffect(() => {
     if (silent) return
-    const own: PageContext = { photo_id, selected: ids ? ids.split(',') : undefined, label }
+    const own: PageContext = { photo_id, selected: selection, label }
     if (project_id || level === 'page') own.project_id = project_id
     setShown(level, own)
     return () => {
       // The next page may have said something already.
       if (shown[level] === own) setShown(level, NOTHING)
     }
-  }, [project_id, photo_id, ids, label, silent, level])
+  }, [project_id, photo_id, selection, label, silent, level])
 }
 
 export const agentChangedSomething = () => changeListeners.forEach((listener) => listener())

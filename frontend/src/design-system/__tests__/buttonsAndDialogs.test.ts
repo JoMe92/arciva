@@ -1,13 +1,13 @@
+// @vitest-environment node
+import { sourceFiles } from '../../shared/__tests__/sourceFiles'
 import { describe, expect, it } from 'vitest'
 
 /* Keeps D97 to D105 of docs/design-system/findings.md from coming back:
    buttons from the shared classes, and one form for the end of a dialog. */
 
-const SOURCES = import.meta.glob<string>(['/src/**/*.tsx', '!/src/**/__tests__/**'], {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-})
+const SOURCES = sourceFiles(
+  import.meta.glob(['/src/**/*.tsx', '!/src/**/__tests__/**'], { query: '?raw' })
+)
 const CSS = import.meta.glob<string>(['/src/index.css', '/src/design-system/*.css'], {
   query: '?raw',
   import: 'default',
@@ -27,7 +27,7 @@ const FILES = [
   'components/FreeSpaceDialog.tsx',
   'components/NewVersion.tsx',
   'components/OwnerQuestions.tsx',
-  'components/StateHint.tsx',
+  'components/NoResults.tsx',
   'components/modals/ModalShell.tsx',
   'components/modals/ProjectFields.tsx',
   'components/modals/ProjectSettingsDialog.tsx',
@@ -71,17 +71,10 @@ const FILES = [
  */
 const OWN: Record<string, [count: number, why: string]> = {
   'components/modals/ProjectSettingsDialog.tsx': [1, 'the pictures to choose the cover from'],
-  'features/agent/AgentPanel.tsx': [
-    4,
-    'send and stop, which are filled circles in the field; the cross on an attached picture of 64 px; the examples, which are sentences of several lines',
-  ],
+  'features/agent/AgentPanel.tsx': [1, 'examples that span several lines'],
   'features/creations/PageOverview.tsx': [1, 'the picture of a page'],
   'features/hub/components/SimilarViewer.tsx': [1, 'the small pictures of the group'],
   'features/things/PhotoTile.tsx': [1, 'the tile of a photo'],
-  'features/workspace/components/CompareDialog.tsx': [
-    3,
-    'stars, pick and reject, which carry their colour as in the bar for ratings',
-  ],
   'features/workspace/components/LooksTool.tsx': [1, 'the picture of a look'],
   'pages/Similar.tsx': [2, 'the tile of a photo and its mark for selecting'],
 }
@@ -124,6 +117,23 @@ const ownButtons = (path: string) => {
 }
 
 describe('buttons', () => {
+  it('give every literal button class list one role, independent of size (BTN-2)', () => {
+    // Computed roles, e.g. the decision between a normal and a destructive footer,
+    // are checked where those buttons are rendered.
+    const wrong = Object.entries(SOURCES).flatMap(([path, text]) =>
+      [...text.matchAll(/\bclassName=(["'])(.*?)\1/g)].flatMap(([, , className]) => {
+        const names = className.split(/\s+/)
+        const modifiers = names.filter((name) => name.startsWith('btn--'))
+        if (!names.includes('btn') && !modifiers.length) return []
+        const roles = modifiers.filter((name) => name !== 'btn--compact')
+        return names.includes('btn') && !names.includes('icon-button') && roles.length === 1
+          ? []
+          : [`${path}: ${className}`]
+      })
+    )
+    expect(wrong).toEqual([])
+  })
+
   it('are shared ones in the repaired files, but for the ones with a reason (BTN-2)', () => {
     const found = Object.fromEntries(
       FILES.map((path) => [path, ownButtons(path)]).filter(([, count]) => count)
@@ -154,7 +164,7 @@ describe('buttons', () => {
   it('are never filled in a card or in a panel beside the page (BTN-1)', () => {
     const filled = [
       'features/agent/AgentChats.tsx',
-  'features/agent/AgentPanel.tsx',
+      'features/agent/AgentPanel.tsx',
       'features/devices/HelpAnother.tsx',
       'features/devices/HelperCard.tsx',
       'features/devices/StorageCard.tsx',
@@ -217,10 +227,7 @@ describe('buttons', () => {
   it('empty the filters quietly, and do not call it "Reset filters" (D100, D68)', () => {
     const old = Object.entries(SOURCES).filter(([, text]) => text.includes("'Reset filters'"))
     expect(old.map(([path]) => path)).toEqual([])
-    // The specifications `photo-library` and `project-photo-list` name "Clear all".
-    expect(source('components/ActiveFilters.tsx')).toMatch(
-      /className="btn btn--plain btn--compact whitespace-nowrap"\s*>\s*\{t\('Clear all'\)/
-    )
+    // ActiveFilters.test.tsx checks the name and style of the rendered "Clear all" button.
     expect(source('components/NoResults.tsx')).toMatch(
       /className="btn btn--plain">\s*\{t\('Clear filters'\)/
     )
@@ -252,9 +259,14 @@ describe('dialogs', () => {
     expect(done.filter((path) => /t\('Close'\)/.test(source(path)))).toEqual([])
     expect(done.filter((path) => /primaryLabel=\{t\('Done'\)\}/.test(source(path)))).toEqual([])
     const own = done.filter((path) => !/\n +done\n| done>/.test(source(path)))
-    // It says "Try again" while a change did not arrive.
-    expect(own).toEqual(['components/modals/ProjectSettingsDialog.tsx'])
+    // The form offers another try. A running import can be hidden without stopping it.
+    expect(own).toEqual([
+      'components/modals/ProjectSettingsDialog.tsx',
+      'features/hub/components/ImportQueueDialog.tsx',
+    ])
     expect(source(own[0])).toMatch(/className="btn btn--secondary"\s*>\s*\{[^}]*t\('Done'\)/)
+    expect(source(own[1])).toContain('done={!running}')
+    expect(source(own[1])).toContain("t('Hide queue')")
   })
 
   it('name the menu of a row after the row, and delete with the bin (MENU-11, MENU-1)', () => {

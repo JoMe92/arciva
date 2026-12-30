@@ -30,6 +30,13 @@ The library SHALL return with the source, search, filters and place that it had,
 - **WHEN** a user filters the library, scrolls down, opens a project and goes back
 - **THEN** the library shows the same photos as before
 
+### Requirement: Thumbnail size in wide desktop grids
+The library and a project SHALL offer **Size** before the view switch in a wide desktop photo grid. The slider SHALL change the minimum width of the thumbnails without changing the source, search or order. The library SHALL keep enough room for names and dates.
+
+#### Scenario: Enlarge library photos
+- **WHEN** a user increases the size at 1440 px and switches to the list and back
+- **THEN** the grid uses the chosen size again and the list has no size slider
+
 ### Requirement: Thumbnail size on phones
 On compact screens, a pinch on a grid SHALL change the number of columns, at least two, and keep the photo between the fingers in its row on the screen. The settings SHALL offer small, medium and large thumbnails for everybody who cannot pinch. Library, trash and projects SHALL share the size, also after a restart.
 
@@ -68,18 +75,28 @@ While rejected photos are hidden and no filter is set, the grid SHALL say how ma
 - **THEN** it says "37 photos · 4 rejected hidden" with a button to show them
 
 ### Requirement: The whole tile is one target
-A click on the name below a photo SHALL do the same as a click on the photo.
+A click on the name below a photo SHALL do the same as a click on the photo. In a desktop project grid a plain click SHALL select just this photo, and a double click or Enter SHALL open it. In the library and trash a plain click SHALL open the photo until selection starts, then toggle its selection.
 
-#### Scenario: Click on the name
-- **WHEN** a user clicks the file name of a photo in the grid
-- **THEN** the photo is selected
+#### Scenario: Click on the name in a desktop project
+- **WHEN** a user clicks the file name of a photo in the project grid
+- **THEN** only that photo is selected and the grid stays open
+
+#### Scenario: Inspect a photo again
+- **WHEN** a user ends selection in the library or trash and clicks a photo
+- **THEN** the photo opens in the large view
 
 ### Requirement: Select with a circle
-On wide screens, a photo of a project and of the library SHALL show a circle below the mouse that selects it, also while a click would open the photo. Selected photos SHALL look the same in both: a mark in the circle and a frame. On phones, the circles SHALL appear once the user has chosen to select.
+On wide screens, every tile in the project grid SHALL show its selection circle even before the pointer reaches it. Clicking the circle SHALL add the photo to the selection or remove it while keeping at least one photo selected. A plain click on the photo or its name SHALL select it alone, and a double click SHALL open it. Beside "Actions", the grid SHALL show and announce the number selected separately from the current position, even for one photo.
+
+In the library the circle SHALL appear under the pointer and select the photo without opening it. Selected photos SHALL have a check mark in the circle and a frame in both grids. On phones, the circles SHALL appear once the user has chosen to select.
 
 #### Scenario: Two photos of a project
 - **WHEN** a user clicks a photo and then the circle of another one
-- **THEN** both are selected, and the bar below says so
+- **THEN** both are selected and the bar below shows and announces "2 selected" beside "Actions"
+
+#### Scenario: Back to one
+- **WHEN** a user clicks the circle of one of two selected photos
+- **THEN** only the other photo stays selected and the same bar shows and announces "1 selected" beside "Actions"
 
 #### Scenario: Begin in the library
 - **WHEN** a user clicks the circle of a photo in the library
@@ -139,3 +156,20 @@ The system SHALL load the images nearest to the screen first, wherever the user 
 #### Scenario: Edited photos
 - **WHEN** a user scrolls fast through a project whose photos are all edited
 - **THEN** the grid shows the images without their edits, and draws the edits as soon as it is slower
+
+### Requirement: Bounded preview work
+The grid SHALL choose derivatives by their real width and the size of the
+displayed photo. It SHALL limit pixels being decoded separately from transfers
+and bound the addresses it remembers for the current account.
+
+#### Scenario: Portrait in a square
+- **WHEN** the same portrait is shown whole and filling a square
+- **THEN** the whole portrait needs fewer pixels across than the one cropped to fill it
+
+#### Scenario: Return after a jump
+- **WHEN** several pictures arrive together while the list moves
+- **THEN** the next available decode capacity goes to tiles still on screen before the reserve
+
+#### Scenario: Another account
+- **WHEN** another person signs in on the same device
+- **THEN** no photo address remembered for the previous account counts as already shown

@@ -9,7 +9,6 @@ import { SliderControl, type SliderEvents } from './QuickFixSlider'
 import { t, count as countOf } from '../../../shared/i18n'
 
 const BUTTON = 'btn btn--secondary btn--compact min-w-0 shrink px-3'
-const CHOSEN = 'border-text bg-surface-muted'
 
 const KINDS: { type: RetouchKind; label: string; hint: string }[] = [
   {
@@ -72,7 +71,7 @@ export function RetouchTool({
   const chosen = local.step === null ? null : state.retouch[local.step]
   const dustCount = state.retouch.filter(isDust).length
   return (
-    <div className="space-y-3 text-[var(--text,#1F1E1B)]">
+    <div className="space-y-3 text-text">
       <div role="group" aria-label={t('Retouch tools')} className="flex flex-wrap gap-2">
         {kinds.map(({ type, label }) => (
           <button
@@ -81,7 +80,7 @@ export function RetouchTool({
             disabled={disabled}
             aria-pressed={kind?.type === type}
             onClick={() => local.selectTool(kind?.type === type ? null : { type })}
-            className={`flex-auto ${BUTTON} ${kind?.type === type ? CHOSEN : ''}`}
+            className={`flex-auto ${BUTTON}`}
           >
             {label}
           </button>
@@ -89,7 +88,7 @@ export function RetouchTool({
       </div>
       {kind ? (
         <>
-          <p className="text-[11px] text-[var(--text-muted,#6B645B)]">{kind.hint}</p>
+          <p className="text-[11px] text-text-muted">{kind.hint}</p>
           {kind.type === 'remove' ? (
             <SegmentedChoice
               label={t('What to remove')}
@@ -156,7 +155,7 @@ export function RetouchTool({
         </>
       ) : null}
       {kind && chosen && local.step !== null ? (
-        <div className="space-y-2 border-t border-[var(--border,#EDE1C6)] pt-3">
+        <div className="space-y-2 border-t border-border pt-3">
           <div className="flex items-center justify-between gap-2">
             <h4 className="text-xs font-semibold">
               {isDust(chosen) ? t('Dust') : NAMES[chosen.type]}
@@ -171,7 +170,7 @@ export function RetouchTool({
             </button>
           </div>
           {chosen.type === 'patch' ? null : (
-            <p className="text-[11px] text-[var(--text-muted,#6B645B)]">
+            <p className="text-[11px] text-text-muted">
               {t('Drag the source on the photo to use another place.')}
             </p>
           )}
@@ -195,7 +194,7 @@ export function RetouchTool({
         </div>
       ) : null}
       {state.retouch.length ? (
-        <div className="flex items-center justify-between text-xs text-[var(--text-muted,#6B645B)]">
+        <div className="flex items-center justify-between text-xs text-text-muted">
           <span>{countOf(state.retouch.length, '{n} repair', '{n} repairs')}</span>
           <button
             type="button"

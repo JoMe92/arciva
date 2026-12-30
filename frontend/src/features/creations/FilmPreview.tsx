@@ -119,7 +119,7 @@ export default function FilmPreview({
         else if (event.key === 'ArrowLeft') go(shown - 1)
         else trapTab(event, dialogRef.current)
       }}
-      className="safe-top safe-bottom safe-x fixed inset-0 z-[70] flex flex-col bg-black text-white outline-none"
+      className="safe-top safe-bottom safe-x fixed inset-0 z-(--layer-popover) flex flex-col bg-black text-white outline-none"
     >
       <div
         className="flex min-h-0 flex-1 items-center justify-center"

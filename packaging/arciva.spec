@@ -21,6 +21,7 @@ analysis = Analysis(
         (str(root / "backend" / "app" / "fonts"), "backend/app/fonts"),
         (str(root / "backend" / "app" / "data"), "backend/app/data"),
         (str(root / "backend" / "app" / "exiftool.config"), "backend/app"),
+        (str(root / "native" / "src" / "LightCraft-LICENSE.txt"), "licenses"),
         (str(tools / "exiftool"), "exiftool"),
         *copy_metadata("mcp"),
         (str(tools / "models"), "models"),

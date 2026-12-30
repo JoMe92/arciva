@@ -164,6 +164,7 @@ class UserOut(BaseModel):
     email: EmailStr
     is_owner: bool = False
     second_factor: bool = False
+    second_factor_required: bool = False
     # The server requires one, so nothing else works before it is set up.
     second_factor_missing: bool = False
     # Whether the interface offers the tools for scans of film.
@@ -253,6 +254,10 @@ class SecondFactorRemoval(OwnPassword):
 
 class RecoveryCodes(BaseModel):
     codes: List[str]
+
+
+class DevicesSeen(BaseModel):
+    ids: set[UUID] = Field(min_length=1)
 
 
 class DeviceOut(BaseModel):
@@ -1276,6 +1281,14 @@ class UpdateCheck(UpdateCheckIn):
     #: Only if it is newer than this server.
     version: Optional[str] = None
     url: Optional[str] = None
+    target: Literal["windows", "linux", "desktop", "server"] = "server"
+    size: Optional[int] = None
+    failed: bool = False
+    pending: bool = False
+
+
+class UpdateVersion(BaseModel):
+    version: str = Field(pattern=r"^[0-9]{1,6}(\.[0-9]{1,6}){2}$")
 
 
 class OwnerQuestions(BaseModel):
@@ -2310,6 +2323,17 @@ class ImageHubAssetsPage(BaseModel):
     total: int
     next_cursor: Optional[str] = None
     buckets: Optional[List[ImageHubDateBucket]] = None
+    window_revision: str | None = Field(None, exclude_if=lambda value: value is None)
+
+
+class LibraryWindow(BaseModel):
+    assets: list[HubAsset]
+    start: int
+    total: int
+    revision: str
+    stride: int
+    dates: list[str] | None = None
+    position: int | None = None
 
 
 class CompactPhotoList(BaseModel):
@@ -2349,6 +2373,7 @@ class PhotoChanges(BaseModel):
 
 
 class ImageHubChanges(PhotoChanges):
+    window_revision: str | None = Field(None, exclude_if=lambda value: value is None)
     ids: List[UUID] = Field(..., description="Also those of deleted photos")
     import_state: ProcessingState = Field(..., description="Like `GET /v1/processing`")
     ai: Optional[AiState] = Field(
@@ -2519,6 +2544,22 @@ class FoundObjectOut(BaseModel):
     masks: list[str]
 
 
+class PortraitPart(BaseModel):
+    kind: Literal["face", "eyes", "lips", "brows", "hair", "clothing"]
+    #: A base64-encoded grayscale PNG covering the entire upright photo.
+    png: str
+
+
+class PortraitPerson(BaseModel):
+    #: Left, top, width and height of the face as fractions of the photo.
+    box: ThingBox
+    parts: list[PortraitPart]
+
+
+class PortraitMasksOut(BaseModel):
+    people: list[PortraitPerson]
+
+
 class DustSpot(BaseModel):
     #: From 0 to 1.
     confidence: float
@@ -2599,14 +2640,19 @@ class MaskViewIn(BaseModel):
     size: int = Field(default=768, ge=64, le=1536)
 
 
-class CameraProfileOut(BaseModel):
+class CameraProfileVersionOut(BaseModel):
     id: str
-    name: str
     description: str
-    #: Made from photos of such cameras, not from what the maker says about the look.
+    #: Measured directly from photos of such cameras.
     measured: bool
+
+
+class CameraProfileOut(CameraProfileVersionOut):
+    name: str
     #: Whether the camera of the photo has this look itself.
     in_camera: bool
+    #: To identify saved edits that use the first version of the same look.
+    previous: Optional[CameraProfileVersionOut] = None
 
 
 class PhotoProfilesOut(BaseModel):
@@ -2857,7 +2903,51 @@ def _is_storable(text: str) -> str:
     return text
 
 
+class ClientFilter(BaseModel):
+    """Client criteria apply to a single visit on one numbered photo."""
+
+    model_config = ConfigDict(extra="forbid")
+    gallery: UUID | None = None
+    visitor: int | None = None
+    # Zero means any non-zero rating, absence means no rating condition.
+    stars: int | None = Field(default=None, ge=0, le=5)
+    chosen: bool = False
+    comment: Literal["any", "open", "done"] | None = None
+    marked: bool = False
+    mine: int | None = Field(default=None, ge=1, le=5)
+
+    @model_validator(mode="after")
+    def _visitor_needs_gallery(self) -> "ClientFilter":
+        if self.visitor is not None and not self.gallery:
+            raise ValueError("Choose a gallery before choosing a visitor.")
+        return self
+
+
 _FilterText = Annotated[str, AfterValidator(_is_storable)]
+
+
+class LibraryFeedback(ClientFilter):
+    """A personal rating belongs to one project, even in a saved album."""
+
+    project: UUID | None = None
+
+    @property
+    def has_client_criteria(self) -> bool:
+        return bool(
+            self.gallery
+            or self.stars is not None
+            or self.chosen
+            or self.comment
+            or self.marked
+        )
+
+    @model_validator(mode="after")
+    def _comparison(self) -> "LibraryFeedback":
+        if (self.mine is None) != (self.project is None):
+            raise ValueError("Choose a project for your rating.")
+        if not self.mine and not self.has_client_criteria:
+            raise ValueError("Choose a feedback filter.")
+        return self
 
 
 class LibraryFilters(BaseModel):
@@ -2871,6 +2961,7 @@ class LibraryFilters(BaseModel):
     reader: Optional[Literal["assistant"]] = None
     types: Optional[List[str]] = None
     ratings: Optional[List[Annotated[int, Field(ge=0, le=5)]]] = None
+    feedback: LibraryFeedback | None = None
     # "user": only stars the user has given, and not those the AI suggests.
     ratedBy: Optional[Literal["user"]] = None
     labels: Optional[List[ColorLabel]] = None
@@ -2893,6 +2984,7 @@ class AlbumFilters(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     search: Optional[str] = Field(None, min_length=1, max_length=200)
+    feedback: LibraryFeedback | None = None
     types: Optional[
         Annotated[
             List[Literal["JPEG", "RAW", "VIDEO"]], Field(min_length=1, max_length=3)
@@ -2984,7 +3076,25 @@ class GalleryFirstPhoto(BaseModel):
     version: int
 
 
+class FeedbackVisitor(BaseModel):
+    id: int
+    name: str
+    earlier: bool
+
+
+class FeedbackGallery(BaseModel):
+    id: UUID
+    title: str
+    selection_new: bool
+    on_host: bool
+    feedback_revision: int
+    feedback_checked_at: UtcDatetime | None
+    visitors: list[FeedbackVisitor]
+
+
 class GalleryOut(BaseModel):
+    feedback_revision: int
+    feedback_checked_at: UtcDatetime | None
     id: UUID
     title: str
     downloads: bool
@@ -3041,7 +3151,22 @@ class GalleryVisitorOut(BaseModel):
     earlier: bool = False
 
 
+class ClientReview(BaseModel):
+    gallery: UUID
+    number: int
+    visitor: int
+    stars: int = 0
+    chosen: bool = False
+    open: int = 0
+    done: int = 0
+    open_marked: int = 0
+    done_marked: int = 0
+    version: int | None = None
+    current_version: int
+
+
 class GalleryPhotoOut(BaseModel):
+    reviews: list[ClientReview]
     number: int
     asset_id: UUID
     version: int
@@ -3061,11 +3186,16 @@ class GalleryPhotoFeedback(BaseModel):
     asset_id: UUID
     chosen: bool = False
     open_comments: int = 0
+    reviews: list[ClientReview] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     #: Galleries where a visitor wrote about this photo, including closed comments.
     galleries: list[UUID] = Field(default_factory=list)
 
 
 class GalleryCommentOut(BaseModel):
+    visitor_id: int | None
+    version: int | None
     id: int
     #: None if it is about the whole gallery.
     number: Optional[int]

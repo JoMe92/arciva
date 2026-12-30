@@ -8,7 +8,7 @@ from sqlalchemy import Connection, func, inspect, select, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.schema import CreateIndex
 
-from . import photo_date_triggers, photo_word_triggers
+from . import library_triggers, photo_date_triggers, photo_word_triggers
 from .db import engine as async_engine, Base
 
 logger = logging.getLogger("arciva.schema")
@@ -56,9 +56,13 @@ ADDED_COLUMNS = {
         "publish_problem",
         "feedback",
         "feedback_number",
+        "feedback_revision",
+        "feedback_id_base",
+        "feedback_checked_at",
         "feedback_new",
         "delivers_id",
     ),
+    "gallery_marks": ("version",),
     "projects": ("tags", "archived_at", "moved_from"),
     "assets": (
         "metadata_json",
@@ -144,6 +148,11 @@ def _add_missing_columns(conn: Connection) -> None:
             if name in present:
                 continue
             column_type = Base.metadata.tables[table].c[name].type.compile(conn.dialect)
+            if table == "galleries" and name in {
+                "feedback_revision",
+                "feedback_id_base",
+            }:
+                column_type += " DEFAULT 0 NOT NULL"
             conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {column_type}"))
             logger.info("ensure_base_schema: added %s.%s", table, name)
             if (table, name) == ("project_assets", "is_preview"):
@@ -193,7 +202,8 @@ def _seal_gallery_links(conn: Connection) -> None:
     for gallery_id, token in rows:
         conn.execute(
             text(
-                "UPDATE galleries SET token = :found, sealed_token = :box WHERE id = :id"
+                "UPDATE galleries SET token = :found, sealed_token = :box"
+                " WHERE id = :id"
             ),
             {
                 "found": sealed.fingerprint(token),
@@ -383,6 +393,7 @@ async def _create_base_schema(engine: AsyncEngine) -> None:
         if await conn.run_sync(photo_date_triggers.create_missing):
             await conn.run_sync(photo_date_triggers.fill)
         await conn.run_sync(photo_word_triggers.create_missing)
+        await conn.run_sync(library_triggers.create_missing)
         measured = await conn.run_sync(_measure_new_indexes)
         await conn.run_sync(_repair_references)
     if measured:

@@ -1,12 +1,14 @@
 //! Camera profiles: how the linear colors of a RAW file become a picture.
 //!
-//! The profiles are in `profiles.json`, which `tools/camera_profiles/build.py` writes.
-//! What they do is in the crate `color-profiles` of Chroma Lab. Users can also bring
-//! values of their own, and calibrations of their cameras.
+//! The base profiles are in `profiles.json`, which `tools/camera_profiles/build.py`
+//! writes. Some Fujifilm simulations also use the tables in `fuji.bin`. Users
+//! can bring values of their own, and calibrations of their cameras.
 
+use crate::fuji;
 use color_profiles::calibrate;
 use color_profiles::color::{decode, encode};
 use color_profiles::profile::{Grid, Look};
+use color_profiles::table::Table;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -30,7 +32,7 @@ type Color = [f32; 3];
 pub enum Origin {
     /// From photos whose camera JPEG has this look.
     Measured,
-    /// From what the maker says about the look, as there were no such photos.
+    /// Based on descriptions or transferred from another camera's color chart.
     Approximated,
 }
 
@@ -44,13 +46,38 @@ pub struct Profile {
     pub origin: Origin,
     #[serde(flatten)]
     pub look: Look,
+    #[serde(skip)]
+    correction: Option<usize>,
 }
 
 /// All profiles, the one for every camera first.
 pub fn all() -> &'static [Profile] {
     static PROFILES: OnceLock<Vec<Profile>> = OnceLock::new();
-    PROFILES
-        .get_or_init(|| serde_json::from_str(include_str!("profiles.json")).expect("profiles.json"))
+    PROFILES.get_or_init(|| {
+        let originals: Vec<Profile> =
+            serde_json::from_str(include_str!("profiles.json")).expect("profiles.json");
+        let provia = originals
+            .iter()
+            .find(|p| p.id == PROVIA)
+            .expect(PROVIA)
+            .look
+            .clone();
+        let mut profiles = Vec::new();
+        for original in originals {
+            if let Some(index) = fuji::LOOKS.iter().position(|&id| id == original.id) {
+                profiles.push(Profile {
+                    id: format!("{}-v2", original.id),
+                    origin: Origin::Approximated,
+                    look: provia.clone(),
+                    correction: Some(index),
+                    ..original.clone()
+                });
+            }
+            // A saved edit always refers to the version the user chose.
+            profiles.push(original);
+        }
+        profiles
+    })
 }
 
 fn find(id: Option<&str>) -> &'static Profile {
@@ -85,6 +112,27 @@ struct Light {
     matrix: [f64; 6],
 }
 
+const PROVIA: &str = "fujifilm-provia";
+// Grid::axes maps sensor values to positions in Chroma Lab's 57³ grid.
+const SIDE: usize = 57;
+const END: f64 = (SIDE - 1) as f64;
+
+enum Colors {
+    Base(Grid),
+    Corrected(Table),
+}
+
+impl Colors {
+    fn at(&self, position: Color) -> Color {
+        match self {
+            Self::Base(grid) => grid.at(position),
+            Self::Corrected(table) => table
+                .at(position.map(|v| f64::from(v) / END))
+                .map(|v| v as f32),
+        }
+    }
+}
+
 impl Development {
     fn read(text: Option<&str>) -> Result<Self, String> {
         let Some(json) = text.filter(|text| text.starts_with('{')) else {
@@ -115,9 +163,8 @@ impl Development {
     }
 
     /// The colors for this photo. They are kept, as it takes a while to compute them.
-    fn grid(&self) -> Arc<Grid> {
-        static GRIDS: OnceLock<Mutex<HashMap<String, Arc<Grid>>>> = OnceLock::new();
-        let builtin = find(self.profile.as_deref());
+    fn grid(&self, builtin: &Profile) -> Arc<Colors> {
+        static GRIDS: OnceLock<Mutex<HashMap<String, Arc<Colors>>>> = OnceLock::new();
         let look = self.look.as_ref().unwrap_or(&builtin.look);
         let matrix = self.matrix();
         let key = match &self.look {
@@ -129,7 +176,18 @@ impl Development {
             return grid.clone();
         }
         // Not while others wait. In the worst case it is computed twice.
-        let grid = Arc::new(Grid::new(look, matrix));
+        let grid = Arc::new(match (builtin.correction, &self.look) {
+            (Some(index), None) => {
+                // Compose once, so even a full-size export costs one lookup per pixel.
+                let base = self.grid(find(Some(PROVIA)));
+                let correction = fuji::Correction::new(index);
+                Colors::Corrected(Table::new(SIDE, |p| {
+                    let rgb = base.at(p.map(|v| (v * END) as f32));
+                    correction.apply(rgb).map(f64::from)
+                }))
+            }
+            _ => Colors::Base(Grid::new(look, matrix)),
+        });
         let mut grids = grids.lock().expect("no panics");
         if grids.len() >= MAX_GRIDS {
             grids.clear();
@@ -151,7 +209,7 @@ fn fill<const BYTES: usize>(
     finish: impl Fn(Color) -> [u8; BYTES] + Sync,
 ) -> Result<(), String> {
     let wanted = Development::read(profile)?;
-    let grid = wanted.grid();
+    let grid = wanted.grid(find(wanted.profile.as_deref()));
     let balance = wanted.white.unwrap_or([1.0; 3]);
     let axes = Grid::axes(white as f64, exposure as f64, balance);
     shown
@@ -291,8 +349,9 @@ mod tests {
     fn profiles_show_what_they_were_measured_with() {
         let Cases { linear, cases } =
             serde_json::from_str(include_str!("profile_cases.json")).unwrap();
-        assert_eq!(cases.len(), all().len());
-        for (profile, case) in all().iter().zip(cases) {
+        let originals = all().iter().filter(|p| p.correction.is_none());
+        assert_eq!(cases.len(), originals.clone().count());
+        for (profile, case) in originals.zip(cases) {
             assert_eq!(profile.id, case.id);
             let ready = profile.look.ready(None);
             for (rgb, wanted) in linear.iter().zip(&case.shown) {
@@ -349,9 +408,14 @@ mod tests {
     fn brighter_light_is_never_shown_darker() {
         for profile in all() {
             let ready = profile.look.ready(None);
+            let correction = profile.correction.map(fuji::Correction::new);
             let green: Vec<f64> = (0..=240)
                 .map(|i| GRAY * (-9.0 + i as f64 * 0.06).exp2())
-                .map(|light| ready.shown([light; 3])[1])
+                .map(|light| ready.shown([light; 3]))
+                .map(|rgb| match &correction {
+                    Some(table) => f64::from(table.apply(rgb.map(|v| v as f32))[1]),
+                    None => rgb[1],
+                })
                 .collect();
             let rises = green.windows(2).all(|pair| pair[0] <= pair[1] + 0.002);
             assert!(rises, "{}", profile.id);
@@ -362,6 +426,33 @@ mod tests {
                 profile.id
             );
         }
+    }
+
+    #[test]
+    fn new_simulations_follow_provia_after_calibration() {
+        let axes = Grid::axes(65535.0, 5.0, [1.0; 3]);
+        assert_eq!(f64::from(axes[0][65535]), END);
+        let development = Development::read(Some(
+            r#"{"calibration":[{"kelvin":5200,"matrix":[0.15,0,0,0,0,0]}],"kelvin":5200}"#,
+        ))
+        .unwrap();
+        let base = development.grid(find(Some(PROVIA)));
+        for (index, id) in fuji::LOOKS.iter().enumerate() {
+            let profile = find(Some(&format!("{id}-v2")));
+            assert_eq!(profile.correction, Some(index));
+            assert_eq!(profile.origin, Origin::Approximated);
+            assert_eq!(find(Some(id)).correction, None);
+            let grid = development.grid(profile);
+            let correction = fuji::Correction::new(index);
+            for position in [[0.0; 3], [26.0, 32.0, 33.0], [37.0, 34.0, 31.0], [56.0; 3]] {
+                let expected = correction.apply(base.at(position));
+                let actual = grid.at(position);
+                for (a, b) in actual.iter().zip(expected) {
+                    assert!((a - b).abs() < 0.00001, "{id}: {actual:?} {expected:?}");
+                }
+            }
+        }
+        assert_eq!(find(Some("fujifilm-classic-chrome-v2")).id, STANDARD);
     }
 
     #[test]
@@ -397,6 +488,12 @@ mod tests {
         let standard = shown(&pixels, 60_000.0, 0.5, None);
         let look = serde_json::to_string(&find(None).look).unwrap();
         assert_eq!(show(&format!("{{\"look\": {look}}}")), standard);
+        assert_eq!(
+            show(&format!(
+                r#"{{"profile":"fujifilm-astia-v2","look":{look}}}"#
+            )),
+            standard
+        );
         assert_eq!(show("{\"profile\": \"arciva-standard\"}"), standard);
         let light =
             |kelvin: u32, a: f64| format!("{{\"kelvin\": {kelvin}, \"matrix\": [{a},0,0,0,0,0]}}");

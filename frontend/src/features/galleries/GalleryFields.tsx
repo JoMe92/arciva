@@ -9,6 +9,8 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const PERIODS = [7, 30, 90, 365]
 /** Long enough for friends and clients, and no link stays open by accident. */
 export const USUAL_DAYS = 30
+export const MIN_GALLERY_PASSWORD_LENGTH = 8
+export type PasswordAction = 'keep' | 'replace' | 'remove'
 
 export const inDays = (days: number) => new Date(Date.now() + days * DAY_MS).toISOString()
 
@@ -20,13 +22,17 @@ export function GalleryFields({
   options,
   keptEnd,
   photoIds,
-  hasPassword = false,
+  passwordChange,
   onHost = false,
   onChange,
 }: {
   options: GalleryOptions
-  /** Whether visitors have to enter one already. */
-  hasPassword?: boolean
+  /** Only for a gallery that already has a password. */
+  passwordChange?: {
+    action: PasswordAction
+    onChange: (action: PasswordAction) => void
+    disabled: boolean
+  }
   /** Space is short there. */
   onHost?: boolean
   /** Of a new gallery, to say what it needs on the gallery host. */
@@ -104,31 +110,52 @@ export function GalleryFields({
           </select>
         )}
       </Field>
-      {hasPassword && options.password === undefined ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="flex-1 text-body">{t('Visitors have to enter a password.')}</span>
-          <button
-            type="button"
-            onClick={() => onChange({ ...options, password: '' })}
-            className="btn btn--secondary"
-          >
-            {t('Change or remove')}
-          </button>
-        </div>
-      ) : (
+      {passwordChange ? (
+        <SegmentedChoice
+          label={t('Password for visitors')}
+          labelled
+          wraps
+          name="gallery-password"
+          value={passwordChange.action}
+          disabled={passwordChange.disabled}
+          onChange={passwordChange.onChange}
+          options={[
+            { value: 'keep', label: t('Keep') },
+            { value: 'replace', label: t('Replace') },
+            { value: 'remove', label: t('Remove') },
+          ]}
+        />
+      ) : null}
+      {passwordChange?.action === 'remove' ? (
+        <p role="alert" className="message message--warning">
+          {t('After you save, anyone who can open the link can see the photos without a password.')}
+        </p>
+      ) : null}
+      {!passwordChange || passwordChange.action === 'replace' ? (
         <Field
-          label={t('Password for visitors (optional)')}
-          hint={t(
-            'Then the link alone is not enough. Send the password in another way than the link, and do not use one of your own.'
-          )}
+          label={passwordChange ? t('New password') : t('Password for visitors (optional)')}
+          hint={
+            passwordChange
+              ? t(
+                  'Use at least {min} characters. Spaces at the start and end do not count. Visitors will need the new password to open the gallery.',
+                  { min: MIN_GALLERY_PASSWORD_LENGTH }
+                )
+              : t(
+                  'Use at least {min} characters, excluding spaces at the start and end. Send the password separately from the link and do not use one of your own.',
+                  { min: MIN_GALLERY_PASSWORD_LENGTH }
+                )
+          }
         >
           {(field) => (
             <input
-              type="text"
-              autoComplete="off"
+              type={passwordChange ? 'password' : 'text'}
+              autoComplete={passwordChange ? 'new-password' : 'off'}
+              enterKeyHint="done"
               autoCapitalize="none"
               spellCheck={false}
-              minLength={8}
+              required={!!passwordChange}
+              disabled={passwordChange?.disabled}
+              minLength={MIN_GALLERY_PASSWORD_LENGTH}
               maxLength={200}
               value={options.password ?? ''}
               onChange={(event) => onChange({ ...options, password: event.target.value })}
@@ -136,7 +163,7 @@ export function GalleryFields({
             />
           )}
         </Field>
-      )}
+      ) : null}
       <label className="flex min-h-control items-center gap-2.5 text-body">
         <input
           type="checkbox"
@@ -234,6 +261,13 @@ export function GalleryFields({
         />
         {t('Let visitors write comments and mark places')}
       </label>
+      {options.stars || options.comments_allowed ? (
+        <p className="field-hint">
+          {t(
+            'Find ratings and comments under Client feedback in the project or library. Visitors can leave feedback without sending a selection.'
+          )}
+        </p>
+      ) : null}
     </div>
   )
 }

@@ -16,6 +16,21 @@ A user SHALL be able to share up to 500 photos of a project or of the library as
 - **WHEN** a request names a photo that belongs to another account
 - **THEN** no gallery is created
 
+### Requirement: Add photos to the chosen gallery
+Adding photos SHALL use only the selected gallery ID. A missing gallery SHALL NOT cause a new link to be created. The dialog SHALL distinguish a failed list request from an empty list and offer a retry. While sending, it SHALL keep the destination fixed and prevent closing or sending again.
+
+#### Scenario: The chosen gallery disappears
+- **WHEN** a refresh no longer lists the selected gallery, even if a different gallery has the same title
+- **THEN** the dialog identifies the unavailable choice, blocks adding and lets the user choose another gallery or explicitly choose a new one
+
+#### Scenario: The list cannot be refreshed
+- **WHEN** loading the galleries fails after the user chose one
+- **THEN** the dialog keeps the choice, explains the failure and offers to reload the list without sharing any photos
+
+#### Scenario: Submit again while waiting
+- **WHEN** the user submits a second time before the server answers
+- **THEN** only the original request is sent, and a failure leaves the dialog open to try again
+
 ### Requirement: Purpose first
 Before a gallery is made, the user SHALL be asked what it is for: a client selects photos, finished photos are delivered, or photos are only shown. The answer SHALL set what visitors may do, and every option SHALL stay changeable. Without an answer, the photos are only shown.
 
@@ -52,6 +67,14 @@ In the dialog, list and gallery page, the main action SHALL copy the link if oth
 #### Scenario: Message with a password
 - **WHEN** the user copies the message of a gallery with a password
 - **THEN** the message says that the password follows separately, and does not contain it
+
+#### Scenario: The device fails to share the link
+- **WHEN** the user chooses "Send to…" and sharing fails
+- **THEN** the failure is shown with "Try again" and "Copy link" for the same link, and nothing is copied automatically
+
+#### Scenario: The user closes the share sheet
+- **WHEN** the user cancels sharing a gallery link
+- **THEN** the link stays available without an error or a change to the clipboard
 
 ### Requirement: Put a gallery on the internet later
 The owner SHALL be able to move a gallery to the gallery host with its title, photos, end and options. The old link SHALL stop working at once. The owner SHALL be told beforehand that the link changes and visitors start anew. Earlier visitors, selections, stars, comments and messages SHALL stay marked as earlier beside new feedback, even after fetching from the host. The password SHALL stay or, for an incompatible older hash, be required again before publishing.
@@ -101,6 +124,46 @@ A gallery SHALL be open to everybody who has its link, without a login. The link
 #### Scenario: Other parts of the application
 - **WHEN** a visitor calls any other address of the API
 - **THEN** the answer is the same as without the link
+
+#### Scenario: A submitted name or permission is pending
+- **WHEN** a visitor submits a name or the owner changes download rights
+- **THEN** the form keeps the submitted values until the reply and a failed request allows correction
+
+### Requirement: First view of a gallery
+After any password check, a gallery with photos SHALL show a photo that visitors can open without scrolling, even on their first visit with the instructions open.
+
+#### Scenario: One photo
+- **WHEN** a visitor opens a gallery with one photo
+- **THEN** the whole photo fits in the window at its own aspect ratio, appears only once and can be selected if the owner asks for a selection. The page has no filters or group actions
+
+#### Scenario: The first photo is the cover
+- **WHEN** a visitor opens a series that starts with its cover photo
+- **THEN** the visitor can open the cover directly and the series continues with the second photo
+
+#### Scenario: Another photo is the cover
+- **WHEN** the owner chooses a later photo as the cover
+- **THEN** the visitor can open that cover directly and the grid below it keeps all photos in the shared order
+
+#### Scenario: Empty filter
+- **WHEN** a visitor filters the grid and no photos match
+- **THEN** the empty result offers a way to show all photos again and the visitor cannot start selecting an empty set
+
+#### Scenario: Preview unavailable
+- **WHEN** the opening photo fails to load
+- **THEN** the page explains the failure and offers a retry
+
+### Requirement: Open photo for visitors
+On phones and computers the viewer SHALL show the position in the filtered photos and only the sender name entered for visitors, if any. It SHALL offer a button for each available direction as well as swiping and the arrow keys. Each star SHALL have a touch target of at least 44 × 44 CSS pixels.
+
+#### Scenario: Through a filtered gallery on a phone
+- **WHEN** a visitor opens the second of three filtered photos and taps the next arrow
+- **THEN** the third photo opens with a previous arrow and no next arrow
+
+#### Scenario: Only the photo
+- **WHEN** a visitor taps the photo, chooses "Only the photo" or presses F outside a text field
+- **THEN** the photo fills the viewer, focus stays visible in the viewer and hidden controls cannot be reached by touch, keyboard or screen reader
+- **AND** swiping or using the arrow keys keeps the controls hidden on the next photo
+- **AND** a tap or click on the photo, F, Escape or Tab restores the controls without leaving the photo
 
 ### Requirement: Copies without private data
 A gallery SHALL contain its own copies of the photos, with the edits they had when it was created or last updated, and a long edge of at most 2048 px. For downloads in full size, a gallery SHALL also contain edited copies in full size. The copies SHALL contain no metadata, neither place nor camera, and the gallery SHALL NOT tell the file names of the originals.
@@ -181,6 +244,23 @@ If a gallery has a password, visitors SHALL see nothing of it, not even the titl
 - **WHEN** the owner changes the password
 - **THEN** visitors who were in the gallery have to enter the new one
 
+### Requirement: Editing password protection
+When editing a protected gallery, the owner SHALL have separate choices to keep, replace or remove the password. Keeping it SHALL be the default. Only an explicit removal confirmed on saving SHALL disable protection.
+
+#### Scenario: Keep the password
+- **WHEN** the owner saves other changes with Keep selected, even after typing a replacement
+- **THEN** the request omits `password` and visitors still need the existing password
+
+#### Scenario: Replace the password
+- **WHEN** the owner chooses Replace
+- **THEN** saving requires at least 8 characters after trimming leading and trailing whitespace, and the request sends the trimmed password
+- **AND** the server rejects a password made up of whitespace alone without changing access
+
+#### Scenario: Remove the password
+- **WHEN** the owner chooses Remove
+- **THEN** the dialog explains that anyone who can open the link will see the photos without a password
+- **AND** only confirming with Save and remove password sends `password` as an empty string
+
 ### Requirement: Selection by visitors
 If the owner asks for it, visitors SHALL be able to choose photos of a gallery, and to send the selection with a message. They SHALL enter a name first, and each SHALL have an own selection, on the own server as on the [gallery host](../gallery-host/spec.md). After it was sent, it SHALL NOT change until the owner opens it again. Only the owner SHALL see which photos of the library were chosen.
 
@@ -208,6 +288,20 @@ If the owner asks for it, visitors SHALL be able to choose photos of a gallery, 
 - **WHEN** a visitor wants to send the selection
 - **THEN** the page names the owner if the name is known, says how many photos are sent and that the selection cannot be changed afterwards, and then shows for good that and when it was sent
 
+#### Scenario: Message with the selection
+- **WHEN** a visitor writes a message and closes the dialog before sending
+- **THEN** reopening the dialog on the same page restores the message. It is read-only while sending and editable again if sending fails
+
+#### Scenario: A choice is still being saved
+- **WHEN** a visitor selects a second photo while the first is already saved
+- **THEN** both photos count at once and sending stays disabled until the server confirms the second photo
+- **AND** if the visitor changes the selection or stars again in the meantime, the latest choices stay visible through earlier replies and gallery refreshes, and sending waits for those changes too
+
+#### Scenario: Saving a choice fails
+- **WHEN** a change to one photo or several cannot be confirmed
+- **THEN** the active view, including an open photo, shows the error and offers a retry when possible
+- **AND** the visitor cannot send an earlier selection while the change is unresolved, and a retry preserves later choices
+
 #### Scenario: Only comments
 - **WHEN** a visitor has written comments or given stars but selected no photo
 - **THEN** the selection can be sent, and the page says that comments and stars have arrived already
@@ -218,7 +312,7 @@ If the owner asks for it, visitors SHALL be able to choose photos of a gallery, 
 
 #### Scenario: New for the owner
 - **WHEN** a visitor has sent a selection, and the owner opens any page of the application
-- **THEN** the library in the navigation and the gallery are marked, until the owner has opened the selection, which is also possible if it has no photos
+- **THEN** the library in the navigation and the gallery are marked, until the owner has seen the full gallery overview, even if the selection has no photos
 
 ### Requirement: Help for visitors
 The page SHALL say in a few steps what a visitor can do, only for what the owner allows. It SHALL be possible to close this and to open it again. The text SHALL say whether something has to be sent.
@@ -232,7 +326,7 @@ The page SHALL say in a few steps what a visitor can do, only for what the owner
 - **THEN** the page says that they arrive at once, and offers nothing to send
 
 ### Requirement: Selecting many photos
-Visitors SHALL be able to select photos by tapping anywhere on them, to select all shown photos and to take that back. On a computer, Shift SHALL select a range, and the space bar SHALL select the open photo. Many photos SHALL be one request, which changes all of them or none, and SHALL keep their stars.
+In a gallery with several photos, visitors SHALL be able to enter a mode where tapping anywhere on a photo selects it, to select all shown photos and to take that back. On a computer, Shift SHALL select a range, and the space bar SHALL select the open photo. Many photos SHALL be one request, which changes all of them or none, and SHALL keep their stars.
 
 #### Scenario: All photos with comments
 - **WHEN** a visitor shows only photos with comments and selects all
@@ -244,6 +338,10 @@ Visitors SHALL be able to select photos by tapping anywhere on them, to select a
 
 ### Requirement: Downloads for visitors
 If the owner offers downloads, visitors SHALL be able to download a photo, all photos, or only the selected ones, several as one ZIP file. The page SHALL say how many photos and how many bytes this is, SHALL keep downloading apart from sending, and SHALL say on a phone where the file goes. Selecting for a download SHALL need no name and SHALL tell the owner nothing, if no selection is asked for.
+
+#### Scenario: One finished photo
+- **WHEN** the owner offers a download of the only photo and asks for no selection
+- **THEN** the visitor can download that file directly without making a selection or opening a ZIP file
 
 #### Scenario: Some of the photos
 - **WHEN** a visitor selects three photos and downloads the selected ones
@@ -264,6 +362,26 @@ If the owner allows it, visitors SHALL be able to give stars, to comment on phot
 - **WHEN** the owner gave a photo two stars and a visitor gives it five
 - **THEN** the two stars of the owner stay
 
+### Requirement: Drafts in the open gallery
+The visitor page SHALL keep unfinished comments and their marks in memory for each photo, separate from the comment on the whole gallery and the message with the selection. Drafts SHALL NOT be stored across page loads or sent without the visitor asking.
+
+#### Scenario: Return to a photo
+- **WHEN** a visitor writes a comment and marks a place, then changes photos, closes the comments or returns to the grid
+- **THEN** reopening the comments on that photo restores the text and mark together. Neither appears on another photo
+
+#### Scenario: Late confirmation
+- **WHEN** a comment arrives after the visitor has moved on or edited the draft
+- **THEN** only the unchanged draft that was sent is cleared. Newer text and marks stay
+
+#### Scenario: Failed comment
+- **WHEN** sending fails while a different photo is open
+- **THEN** the original photo shows the error, text and mark when the visitor returns and can send again
+
+#### Scenario: Delete a comment or reply
+- **WHEN** the owner chooses to delete a comment or reply about a photo or the whole gallery, or a visitor takes back their own open comment
+- **THEN** the gallery SHALL ask at that item before deleting it, say what will be lost for good, including any mark, and focus "Keep"
+- **AND** "Keep" sends no request. Only confirmation deletes the chosen item. If the request fails, the item stays and the person can try again.
+
 ### Requirement: Client comments while editing
 The owner SHALL be able to read a photo's comments in a project, answer in the corresponding gallery, and close or reopen a visitor's comment. This SHALL work for local and hosted galleries, including earlier comments kept after a move. Answers SHALL belong to the current link. Neither loading the comments nor showing marks SHALL change any edits, ratings or picks.
 
@@ -282,3 +400,55 @@ The owner SHALL be able to read a photo's comments in a project, answer in the c
 #### Scenario: Private framing
 - **WHEN** a gallery is published
 - **THEN** only the owner's server keeps the crop and turn used for mapping marks, and neither visitors nor the host receive them
+
+### Requirement: In-app notice for client feedback
+A new visitor comment, a submitted selection or a new or changed positive visitor rating SHALL mark the owner's gallery as having news. The application SHALL count galleries with news, including the relevant ones in an open project. Reading a filtered summary SHALL preserve the notice. Displaying the gallery feedback overview on the unfiltered gallery page SHALL acknowledge the displayed state independently of comment completion.
+
+#### Scenario: Stars without a selection
+- **WHEN** a visitor rates three photos in a hosted gallery without sending a selection and the owner's server receives the ratings
+- **THEN** the owner sees one gallery with new feedback and can open its rated photos
+
+#### Scenario: Repeated snapshot
+- **WHEN** the owner acknowledges a gallery and a later synchronization contains the same ratings and no other new feedback
+- **THEN** the gallery stays acknowledged and any open requests stay open
+
+#### Scenario: Selection without ratings
+- **WHEN** a selection request succeeds but the feedback overview fails to load
+- **THEN** the notice for a new rating remains until the owner sees the overview
+
+#### Scenario: Feedback arrives during review
+- **WHEN** an acknowledgement of an older overview arrives after another visitor comment
+- **THEN** the newer feedback stays marked as new
+
+#### Scenario: Rating withdrawn
+- **WHEN** the only change after acknowledgement is a visitor clearing their rating
+- **THEN** the rating disappears from results and no new notice is raised
+
+### Requirement: Review from an owned gallery
+The owner SHALL be able to review feedback by visitor, rating, selection, comment, marked place and status in a gallery, and take this scope into a project containing the photos. The owner SHALL see separate ratings, the intended audience of an answer and the distinction between earlier and current visitors. Photo filters SHALL exclude messages to the gallery as a whole and the owner's replies.
+
+#### Scenario: No project
+- **WHEN** the owner shared photos from the library without any project
+- **THEN** ratings and marked comments are available in the gallery without creating a project
+- **AND** comparing personal stars requires a project
+
+#### Scenario: From the gallery to a project
+- **WHEN** the owner opens a matching comment in a project from a gallery
+- **THEN** the project opens the same file with the gallery and visitor criteria and identifies the matching comment
+
+#### Scenario: Another account
+- **WHEN** another account requests any of these results or tries to acknowledge the gallery
+- **THEN** the request reveals no gallery, visitor, photo, rating, comment or count and changes nothing
+
+### Requirement: Identify the photo a visitor reviewed
+The visitor page SHALL send the displayed photo version with single-photo ratings and photo comments. The gallery SHALL reject stale input, let visitors review the new photo before trying again, and keep the recorded version of earlier ratings and comments separate from the current photo version. The owner SHALL see the recorded version when known.
+
+#### Scenario: The owner updates a photo in another window
+- **WHEN** a visitor comments on version 1 after the gallery has switched to version 2
+- **THEN** the comment is refused with status 412 and the visitor can review version 2 before submitting again
+- **AND** an earlier rating on version 1 still belongs to version 1
+
+#### Scenario: An unfinished mark belongs to the previous copy
+- **WHEN** a refresh replaces the photo while a visitor has an unsent mark
+- **THEN** the text stays in the draft and the mark is hidden on the new photo
+- **AND** the visitor must remove the old mark before sending, and can mark the new photo

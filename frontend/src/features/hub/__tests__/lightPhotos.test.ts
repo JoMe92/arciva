@@ -144,3 +144,21 @@ it('drops an obsolete compact list at the next break in decoding', async () => {
     clock.mockRestore()
   }
 })
+
+it('takes what the phone knows without a connection, and asks for the others again', async () => {
+  vi.useFakeTimers()
+  const photos = await unpackPhotos({ ...LIST, paired: '', pairs: '' })
+  vi.mocked(fetchImageHubAssets).mockResolvedValueOnce({
+    assets: [details(id(1))],
+    total: 1,
+    server_missing: true,
+  })
+  const tiles = groupAssetsByPair(photos.slice(0, 2))
+  const { result } = renderHook(() => tiles.map((tile) => useKnownTile(tile)))
+  await act(() => vi.advanceTimersByTimeAsync(100))
+  expect(result.current.map(({ primary }) => isUnknown(primary))).toEqual([false, true])
+  await act(() => vi.advanceTimersByTimeAsync(6_000))
+  expect(result.current.map(({ primary }) => isUnknown(primary))).toEqual([false, false])
+  expect(vi.mocked(fetchImageHubAssets).mock.lastCall![0].filters!.ids).toEqual([id(2)])
+  vi.useRealTimers()
+})

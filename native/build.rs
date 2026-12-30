@@ -19,7 +19,9 @@ fn main() {
         // Git writes other line ends on Windows. A computer that helps a server on Linux
         // has to have the same checksum.
         let mut source = fs::read(path).expect("source file");
-        source.retain(|byte| *byte != b'\r');
+        if path.extension().is_none_or(|ext| ext != "bin") {
+            source.retain(|byte| *byte != b'\r');
+        }
         checksum = crc32(checksum, &source);
     }
     println!("cargo:rustc-env=ARCIVA_SOURCE={:08x}", !checksum);

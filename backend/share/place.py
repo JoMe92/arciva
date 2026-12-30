@@ -65,12 +65,18 @@ class Place(Protocol):
 
     def file(self, gallery_id: str, number: int, version: int, size: str) -> Path: ...
 
-    def rename(self, me: Visitor, name: str) -> None: ...
+    def rename(self, gallery: Shared, me: Visitor, name: str) -> None: ...
 
     def add_visitor(self, gallery: Shared, name: str, secret: str) -> None: ...
 
     def mark(
-        self, gallery: Shared, me: Visitor, number: int, chosen: bool, stars: int
+        self,
+        gallery: Shared,
+        me: Visitor,
+        number: int,
+        chosen: bool,
+        stars: int,
+        version: int,
     ) -> None: ...
 
     def choose(

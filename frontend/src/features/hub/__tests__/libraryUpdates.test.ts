@@ -1,6 +1,9 @@
-import { expect, it } from 'vitest'
+import { QueryClient, QueryObserver } from '@tanstack/react-query'
+import { afterEach, expect, it, vi } from 'vitest'
 import type { ImageHubAsset } from '../../../shared/api/hub'
-import { withChanged } from '../libraryUpdates'
+import { updateLists, withChanged } from '../libraryUpdates'
+
+afterEach(() => vi.unstubAllGlobals())
 
 const photo = (id: string, day: number, name = id): ImageHubAsset => ({
   asset_id: id,
@@ -50,4 +53,21 @@ it('keeps the order of a search', () => {
   const found = [photo('d', 10, 'dated'), photo('n', 9)]
   const after = withChanged(pages(null), new Set(['d', 'n']), found, ALL, true)
   expect(names(after).flat()).toEqual(['a', 'b', 'c', 'dated'])
+})
+
+it('takes no photo out of a list only because there is no connection', async () => {
+  const client = new QueryClient()
+  const queryKey = ['imagehub-assets', ALL, undefined]
+  client.setQueryData(queryKey, pages(null))
+  const stop = new QueryObserver(client, { queryKey, staleTime: Infinity }).subscribe(() => {})
+  const answer = (more: object) =>
+    vi.stubGlobal('fetch', async () => Response.json({ assets: [], total: 0, ...more }))
+  answer({ server_missing: true })
+  await expect(updateLists(client, ['a'])).rejects.toThrow('No connection')
+  expect(names(client.getQueryData(queryKey)!).flat()).toEqual(['a', 'b', 'c', 'd'])
+  // The server says that it is gone.
+  answer({})
+  await updateLists(client, ['a'])
+  expect(names(client.getQueryData(queryKey)!).flat()).toEqual(['b', 'c', 'd'])
+  stop()
 })

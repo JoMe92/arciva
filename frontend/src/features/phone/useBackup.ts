@@ -42,13 +42,17 @@ export function useBackup(enabled = true, watch = true) {
   return { data, error: query.error, refetch: query.refetch }
 }
 
-/** Changes the backup and shows the state that the app answers with. */
-export function useBackupChange() {
+/**
+ * Changes the backup and shows the state that the app answers with. With `isBrief`, the answer lacks
+ * what the app has to count first, and it is asked for afterwards.
+ */
+export function useBackupChange({ isBrief = false } = {}) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (action: () => Promise<BackupStatus>) => action(),
     onSuccess: (status) => {
       queryClient.setQueryData(BACKUP_KEY, status)
+      if (isBrief) void queryClient.invalidateQueries({ queryKey: BACKUP_KEY })
       // Other photos may wait now, and for another reason.
       void queryClient.invalidateQueries({ queryKey: PHONE_KEY })
       void lookAtGallery()

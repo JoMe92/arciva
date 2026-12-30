@@ -5,6 +5,7 @@ import {
   type ImageHubAsset,
   type ImageHubAssetType,
 } from '../../shared/api/hub'
+import { NO_CONNECTION } from '../../shared/api/send'
 import { bytesOf } from '../../shared/base64'
 import type { HubTile } from './types'
 
@@ -19,6 +20,7 @@ const KINDS: ImageHubAssetType[] = ['JPEG', 'RAW', 'VIDEO']
 const IMPORT_DATE = 4
 /** Set by the local library of the app, see `shared/library/lists.ts`. */
 const ON_PHONE = 8
+const FROM_FILE = 16
 
 /**
  * A photo of a list with hundreds of thousands of them. The list knows only what it needs
@@ -52,6 +54,9 @@ export class LightPhoto implements ImageHubAsset {
   }
   get on_phone() {
     return Boolean(this.bits & ON_PHONE)
+  }
+  get from_file() {
+    return Boolean(this.bits & FROM_FILE)
   }
   get is_paired() {
     return this.pair_id !== null
@@ -203,7 +208,7 @@ function plan(delay: number) {
 }
 
 function askForSome(): boolean {
-  const open = [...wanted].filter(([photo]) => !asked.has(photo))
+  const open = [...wanted].filter(([photo]) => !asked.has(photo) && !photo.details)
   if (!open.length) return false
   // Those that came last are on the screen now.
   const projectId = open[open.length - 1][1]
@@ -235,7 +240,7 @@ function askForSome(): boolean {
 
 async function loadDetails(photos: LightPhoto[], projectId?: string) {
   const ids = photos.map((photo) => photo.asset_id)
-  const { assets } = await fetchImageHubAssets({
+  const { assets, server_missing } = await fetchImageHubAssets({
     mode: 'all',
     projectId,
     limit: ids.length,
@@ -244,6 +249,8 @@ async function loadDetails(photos: LightPhoto[], projectId?: string) {
   const found = new Map(assets.map((asset) => [asset.asset_id, asset]))
   for (const photo of photos) photo.details = found.get(photo.asset_id) ?? photo.details
   listeners.forEach((listener) => listener())
+  // Without a connection, the phone only knows its own. The others are asked for again.
+  if (server_missing && photos.some((photo) => !photo.details)) throw new Error(NO_CONNECTION)
 }
 
 /** The photos with their details, for those who cannot do without. */

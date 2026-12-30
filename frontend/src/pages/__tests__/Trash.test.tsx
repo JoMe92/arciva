@@ -24,23 +24,70 @@ const photo = (id: string) => ({
 })
 
 describe('Trash', () => {
+  let client: QueryClient
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(fetchTrash).mockResolvedValue({
-      assets: [photo('one'), photo('two')],
-      total: 2,
-      next_cursor: null,
-      retention_days: 30,
-    })
+    vi.mocked(restoreFromTrash).mockImplementation(async (ids) => ({ changed: ids.length }))
+    vi.mocked(deleteForGood).mockImplementation(async (ids) => ({
+      changed: ids === 'all' ? 2 : ids.length,
+    }))
+    vi.mocked(fetchTrash)
+      .mockReset()
+      .mockResolvedValue({
+        assets: [photo('one'), photo('two')],
+        total: 2,
+        next_cursor: null,
+        retention_days: 30,
+      })
+    client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
       <ThemeProvider>
-        <QueryClientProvider client={new QueryClient()}>
+        <QueryClientProvider client={client}>
           <MemoryRouter initialEntries={['/trash']}>
             <Trash />
           </MemoryRouter>
         </QueryClientProvider>
       </ThemeProvider>
     )
+  })
+
+  it('keeps the selection visible and retries the failed cursor when more photos fail', async () => {
+    const one = await screen.findByRole('button', { name: 'Select one.jpg' })
+    fireEvent.click(one)
+    vi.mocked(fetchTrash)
+      .mockResolvedValueOnce({
+        assets: [photo('one'), photo('two')],
+        total: 3,
+        next_cursor: 'more',
+        retention_days: 30,
+      })
+      .mockRejectedValueOnce(new Error('Unavailable'))
+      .mockResolvedValueOnce({
+        assets: [photo('three')],
+        total: 3,
+        next_cursor: null,
+        retention_days: 30,
+      })
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ['trash'] })
+    })
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    expect(screen.getByRole('button', { name: /^one.jpg/ })).toBeVisible()
+    expect(screen.getByText('1 selected')).toBeVisible()
+    fireEvent.click(retry)
+    expect(await screen.findByRole('button', { name: /^three.jpg/ })).toBeVisible()
+    expect(fetchTrash).toHaveBeenLastCalledWith('more')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('reports the actual restore count without offering to trash unaffected files', async () => {
+    vi.mocked(restoreFromTrash).mockResolvedValueOnce({ changed: 1 })
+    fireEvent.click(await screen.findByRole('button', { name: 'Select one.jpg' }))
+    fireEvent.click(screen.getByRole('button', { name: /^two.jpg/ }))
+    expect(screen.getByText('2 selected')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('1 photo restored.')
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
   })
 
   it('restores the selected photos', async () => {
@@ -65,11 +112,23 @@ describe('Trash', () => {
     expect(await screen.findByRole('dialog', { name: 'two.jpg' })).toBeInTheDocument()
   })
 
-  it('selects several with the keys', async () => {
+  it('cancels permanent deletion before leaving the selection with Escape', async () => {
     const first = await screen.findByRole('button', { name: /^one.jpg/ })
     act(() => first.focus())
     fireEvent.keyDown(first, { key: 'ArrowRight', shiftKey: true })
     expect(screen.getByText('2 selected')).toBeInTheDocument()
+
+    fireEvent.keyDown(document.body, { key: 'Delete' })
+    const question = screen.getByRole('dialog', { name: 'Delete for good' })
+    expect(question).toHaveTextContent('2 photos will be deleted from the disk')
+    fireEvent.keyDown(question, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByText('2 selected')).toBeInTheDocument()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'false')
+    expect(deleteForGood).not.toHaveBeenCalled()
+    fireEvent.click(await screen.findByRole('button', { name: /^one.jpg/ }))
+    expect(await screen.findByRole('dialog', { name: 'one.jpg' })).toBeInTheDocument()
   })
 
   it('empties the trash only after a confirmation', async () => {

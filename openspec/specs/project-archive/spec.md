@@ -23,6 +23,11 @@ The archive SHALL be reachable from the start page and SHALL have its own addres
 - **WHEN** a user opens the archive from the start page and goes back
 - **THEN** the start page is shown
 
+#### Scenario: Every project is in the archive
+- **WHEN** the start page has no active filters and every project the user has is archived
+- **THEN** the page explains how to unarchive a project and links directly to the archive
+- **AND** the option to undo the last archive action stays available for its usual duration
+
 #### Scenario: Empty archive
 - **WHEN** no project is archived
 - **THEN** the page explains how to archive a project and does not offer to create one
@@ -52,3 +57,7 @@ The list of projects and the archive SHALL offer a search and filters only if th
 #### Scenario: Active filter
 - **WHEN** a user filters the projects by client and closes the filters
 - **THEN** the client and the number of projects shown and of all projects are above the list, and one tap removes the filter
+
+#### Scenario: No project matches
+- **WHEN** the active search or filters leave no projects on the start page or in the archive
+- **THEN** the result says that no projects match and offers "Clear filters" while the active criteria stay available above it

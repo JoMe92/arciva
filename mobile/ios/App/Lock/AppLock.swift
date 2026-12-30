@@ -15,7 +15,7 @@ final class AppLock {
         static let ofDevice = Owner(
             isKnown: { LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) },
             isHere: {
-                let answer = try? await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Show your photos.")
+                let answer = try? await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: String(localized: "Show your photos."))
                 return answer == true
             }
         )
@@ -122,11 +122,14 @@ private final class CoverController: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
         let title = UILabel()
-        title.text = "Arciva is locked"
+        title.text = String(localized: "Arciva is locked")
+        title.numberOfLines = 0
+        title.textAlignment = .center
         title.font = .preferredFont(forTextStyle: .title3)
         title.adjustsFontForContentSizeCategory = true
         var look = UIButton.Configuration.filled()
-        look.title = "Unlock"
+        look.title = String(localized: "Unlock")
+        look.titleLineBreakMode = .byWordWrapping
         look.buttonSize = .large
         look.cornerStyle = .capsule
         // The colors of the interface, see `index.css`.
@@ -138,10 +141,32 @@ private final class CoverController: UIViewController {
         stack.alignment = .center
         stack.spacing = 24
         stack.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(stack)
+        // A short landscape window with large type must still reach Unlock.
+        let scroll = UIScrollView()
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        scroll.contentInsetAdjustmentBehavior = .never
+        view.addSubview(scroll)
+        scroll.addSubview(stack)
+        let safe = view.safeAreaLayoutGuide
+        let content = scroll.contentLayoutGuide
+        let frame = scroll.frameLayoutGuide
+        let fit = content.heightAnchor.constraint(equalTo: frame.heightAnchor)
+        fit.priority = .defaultLow
         NSLayoutConstraint.activate([
-            stack.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            stack.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            scroll.topAnchor.constraint(equalTo: safe.topAnchor),
+            scroll.bottomAnchor.constraint(equalTo: safe.bottomAnchor),
+            scroll.leadingAnchor.constraint(equalTo: safe.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
+            content.widthAnchor.constraint(equalTo: frame.widthAnchor),
+            content.heightAnchor.constraint(greaterThanOrEqualTo: frame.heightAnchor),
+            fit,
+            stack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 24),
+            stack.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -24),
+            stack.topAnchor.constraint(greaterThanOrEqualTo: content.topAnchor, constant: 24),
+            stack.bottomAnchor.constraint(lessThanOrEqualTo: content.bottomAnchor, constant: -24),
+            stack.centerYAnchor.constraint(equalTo: content.centerYAnchor),
+            title.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            button.widthAnchor.constraint(lessThanOrEqualTo: stack.widthAnchor),
         ])
     }
 }

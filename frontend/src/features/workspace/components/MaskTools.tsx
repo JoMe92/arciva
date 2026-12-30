@@ -4,11 +4,19 @@ import SegmentedChoice from '../../../components/SegmentedChoice'
 import SwitchRow from '../../../components/SwitchRow'
 import ViewSegments from '../../../components/ViewSegments'
 import { formatPercent } from '../../../shared/format'
+import { BRUSH_KEYS } from '../../../shared/shortcuts'
 import { brushRadius } from '../layers/brush'
 import { hintOf } from '../layers/hints'
 import { MASK_NAMES, partFor, partOfTool, placeForPart, withPartAt } from '../layers/layerState'
 import { MASK_COLORS, MASK_VIEWS } from '../layers/maskDisplay'
-import { DODGE, firstFeatherOf, isTone, tonesOf, type Tones } from '../layers/templates'
+import {
+  DODGE,
+  firstFeatherOf,
+  isTone,
+  PHOTO_EFFECTS,
+  tonesOf,
+  type Tones,
+} from '../layers/templates'
 import type { Layer, MaskPart, MaskType } from '../layers/types'
 import type { LocalEdits } from '../layers/useLocalEdits'
 import { createLayerLook, type QuickFixState } from '../quickFixState'
@@ -125,7 +133,7 @@ function MaskTools(props: MaskToolsProps) {
             aria-keyshortcuts="M"
             title={t('Covers the photo in a color where the layer applies (M)')}
             onClick={() => local.toggleMask(!local.showMask)}
-            className="btn btn--plain btn--compact px-2 aria-pressed:bg-surface-muted"
+            className="btn btn--plain btn--compact px-2"
           >
             <span
               aria-hidden="true"
@@ -176,17 +184,7 @@ function MaskTools(props: MaskToolsProps) {
         ) : null}
         <Hint {...{ layer, local, part }} />
         <div className="layer-controls__last">
-          <SliderControl
-            inline
-            label={t('Opacity of the layer')}
-            value={layer.opacity}
-            min={0}
-            max={1}
-            initial={1}
-            disabled={disabled}
-            onChange={(opacity) => onSlide((prev) => ({ ...prev, opacity }))}
-            {...sliderEvents}
-          />
+          <LayerOpacity inline {...{ layer, disabled, onSlide, sliderEvents }} />
         </div>
       </div>
       {compact && moreShown ? (
@@ -195,6 +193,30 @@ function MaskTools(props: MaskToolsProps) {
         </div>
       ) : null}
     </div>
+  )
+}
+
+export function LayerOpacity({
+  inline = false,
+  layer,
+  disabled,
+  onSlide,
+  sliderEvents,
+}: Pick<MaskToolsProps, 'layer' | 'disabled' | 'onSlide' | 'sliderEvents'> & { inline?: boolean }) {
+  const effect = PHOTO_EFFECTS.find(({ key }) => key === layer.preset)
+  return (
+    <SliderControl
+      inline={inline}
+      label={t('Opacity of the layer')}
+      value={layer.opacity}
+      min={0}
+      max={1}
+      initial={effect?.layers[0].opacity ?? 1}
+      format={(value) => formatPercent(value)}
+      disabled={disabled}
+      onChange={(opacity) => onSlide((prev) => ({ ...prev, opacity }))}
+      {...sliderEvents}
+    />
   )
 }
 
@@ -279,7 +301,7 @@ function ObjectReach({ local, disabled }: Pick<MaskToolsProps, 'local' | 'disabl
           disabled={disabled || local.working}
           aria-pressed={local.reach === reach}
           onClick={() => local.setReach(reach)}
-          className={`${BUTTON} px-2 aria-pressed:border-text aria-pressed:bg-surface-muted`}
+          className={`${BUTTON} px-2`}
         >
           <span className="truncate">
             {reach === 'part' ? t('Only this part') : t('The whole object')}
@@ -330,6 +352,7 @@ function slidersOf(
         {
           ...common,
           label: t('Size'),
+          shortcuts: BRUSH_KEYS.size,
           value: brush.size,
           initial: firstBrush.size,
           format: (size) => formatPercent(2 * brushRadius(size), 1),
@@ -338,6 +361,7 @@ function slidersOf(
         {
           ...common,
           label: t('Soft edge'),
+          shortcuts: BRUSH_KEYS.softness,
           value: brush.softness,
           initial: firstBrush.softness,
           onChange: (softness) => setBrush({ ...brush, softness }),

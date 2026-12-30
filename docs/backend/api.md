@@ -31,7 +31,8 @@ Values outside of what a list or text can have get 422: a `cursor` or `limit` ab
 | `GET /auth/me` | The current account, how many new devices it has, and whether it shows the tools for film |
 | `PATCH /auth/me` | Show or hide the tools for film, with `analog_tools` |
 | `GET /auth/devices`, `DELETE /auth/devices/{id}` | Where the account is logged in, and log out one of them |
-| `POST /auth/devices:seen`, `/auth/devices:log-out-others` | New devices were looked at, log out all others |
+| `POST /auth/devices:seen` | With `ids` of the new devices seen in the list, confirms them only if they still match and there are no other login changes (otherwise 409). Without a body, confirms the whole message. |
+| `POST /auth/devices:log-out-others` | Log out all other devices |
 | `POST /auth/second-factor`, `PUT /auth/second-factor` | A secret for the authenticator app, then turn it on with the first code |
 | `POST /auth/second-factor:remove` | Turn it off |
 | `GET /auth/events` | What happened to the account. The owner sees all accounts with `everybody=true`. |
@@ -42,7 +43,15 @@ Only for the owner, and changes need `own_password`:
 | --- | --- |
 | `GET`, `POST /auth/accounts` | List, add |
 | `POST /auth/accounts/{id}/lock`, `/password`, `/delete` | Lock or unlock, set a new password, delete with all photos |
-| `GET`, `PUT /v1/settings/updates` | Whether there is a newer version, if the owner wants to be told |
+
+## Updates and owner questions
+
+| Request | Purpose |
+| --- | --- |
+| `GET`, `PUT /v1/settings/updates` | Owner only. Read or change consent. Includes the newer version, release URL, target and package size when available. `pending` means the package is missing, `failed` that the check failed |
+| `POST /v1/settings/updates/check` | Owner only. Check again if enabled, bypassing the daily cache |
+| `GET /v1/settings/updates/android` | Any signed-in account. Latest published Android package version or null, using the same consent and daily check |
+| `POST /v1/settings/updates/download`, `GET /v1/settings/updates/progress`, `POST /v1/settings/updates/install` | Owner in the local desktop window only, with `X-Arciva-Window`. Both posts take `{version}`. Download checks the package before returning 204. Progress gives bytes received. Install confirms shutdown for that prepared version |
 | `GET /v1/settings/questions` | What the owner has not decided yet, and folders that other accounts of a Windows computer can open. Only for the owner |
 
 ## Projects
@@ -134,17 +143,24 @@ The catalog file is deleted once it is read, and its entries after 90 days. Rati
 | `POST /v1/assets/{id}/edit-images` | Keep a PNG for a mask or a repair, returns its name |
 | `GET /v1/assets/{id}/edit-images/{name}` | Such an image |
 | `POST /v1/assets/{id}/objects` | Find the object at some points, for devices that cannot do it |
+| `POST /v1/assets/{id}/portrait-masks` | Suggest areas of a portrait in the upright preview, without saving them |
 | `POST /v1/assets/{id}/dust` | Find the dust on the sensor, as repairs that cover it |
 | `POST /v1/assets/{id}/selections` | Make an exact mask from rough places: `sky`, `object`, `outline` or `brush` |
 | `POST /v1/assets/{id}/mask-view` | The photo with a mask in red and a grid, `X-Covered` has its share |
 | `POST /v1/edit-tools/fill` | Fill the transparent places of a PNG, for devices that cannot do it |
 | `POST /v1/assets/{id}/objects/prepare` | Look at a photo before the first object is chosen in it, so that it is found fast |
 | `GET /v1/edit-models/{name}` | A model for devices that can |
-| `GET /v1/assets/{id}/profiles` | Camera profiles for a RAW photo. `check=false` answers before the file is read |
+| `GET /v1/assets/{id}/profiles` | Camera profiles for a RAW photo. `check=false` answers before the file is read. `selected={profile}` also includes a known profile copied from another maker |
 | `GET /v1/assets/{id}/developed/{profile}/{size}` | A RAW photo with a profile, as `preview` or `thumb` |
 | `POST /v1/assets/{id}/reprocess` | Process the photo again, for example a RAW photo that an older version imported |
 
 A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `DUPLICATE`, `MISSING_SOURCE`, `ERROR`.
+
+### Portrait masks
+
+Send an empty POST for a photo of the current account. The response has a `people` array with up to six entries from left to right, empty if no face was found. Each entry has a `box` (left, top, width and height of the face as fractions of the photo) and `parts`. Each part has a `kind` (`face`, `eyes`, `brows`, `lips`, `hair` or `clothing`) and a `png` (base64 grayscale, white inside, covering the whole preview before cropping). Only areas found are included. Send the decoded PNGs of the chosen areas to `edit-images` to get names for ordinary image masks.
+
+The answer has `Cache-Control: no-store`. A missing or inaccessible preview gives 404, an unreadable one 422 and an unavailable model 503.
 
 ## Library, looks and trash
 
@@ -152,9 +168,14 @@ The filter `source` is `phone` for photos that the backup of a phone sent, or `n
 
 With `aiDiscards`, the lists only show phone photos that the AI suggests to delete.
 
+For `mode=all` with at least 5,101 files, newest first, no filters and pairs shown separately, the first page can include `window_revision`. Continue with `next_cursor` as before or use this revision for direct jumps. The revision belongs to this account and order. The server checks it before and after each window. On 409 discard old positions and ask again for the first page. A changed order needs new positions even when the total stayed the same.
+
+For a selection across missing rows the browser can resolve up to 256 photos with one window covering the range. For a longer range or Select all it requests the complete compact list with the same `revision` and no cursor. In both cases it checks the IDs at overlapping positions. A conflict stops the selection. Existing actions take the resolved IDs and keep their limits.
+
 | Request | Purpose |
 | --- | --- |
 | `GET /v1/image-hub/assets` | Search and filter the library, at most 5000 photos for each request. `sort`: `newest`, `oldest`, `added` or `name` |
+| `GET /v1/image-hub/assets/window` | With `mode=all`, `revision` and zero-based `at` or a photo ID in `around`. Returns `start`, `total`, `revision`, up to `limit` photos (128 by default, at most 256) and the position of the named photo. With `overview=true`, also the date every `stride` photos and the last date for the handle |
 | `GET /v1/image-hub/assets/compact` | All photos of the same list from `cursor` on, with only ID, time, kind and pair as packed numbers. For lists of more than 5000 photos; `assets` with the filter `ids` has the details |
 | `GET /v1/image-hub/changes?since=` | IDs of the photos that changed, how many are still being processed or developed, and the answers of `/v1/processing` and `/v1/ai`. Open pages only ask for this regularly |
 | `POST /v1/device-changes` | Changes that a device made without a connection, see [below](#changes-made-without-a-connection) |
@@ -192,8 +213,11 @@ With `aiDiscards`, the lists only show phone photos that the AI suggests to dele
 | `GET`, `POST /v1/galleries`, `PUT`, `DELETE /v1/galleries/{id}` | Galleries that are shared by link |
 | `GET /v1/shared/{token}`, `…/photos/{number}/{thumb, preview, download}` | What visitors of a gallery see, **without a login**. The same on the [gallery host](../gallery-host.md) |
 | `GET /v1/shared/{token}/download` | All photos as ZIP, or those in `numbers`, such as `1,4,7`, if the owner offers downloads. Up to 30 in an hour. 409 while photos are still added |
-| `GET /v1/galleries/{id}`, `POST …/seen`, `POST …/refresh` | Shared photos with everything visitors said, mark it as seen, and make the copies again with the edits of now |
-| `GET /v1/galleries/project/{project_id}` | For photos still in this project, the asset ID, whether a visitor chose the photo, the number of open visitor comments and the IDs of galleries with photo comments. The owner reads the text in the gallery detail. A shaped comment there includes the `frame` of its copy, or `null` if unknown. |
+| `GET /v1/galleries/{id}`, `POST …/seen`, `POST …/refresh` | Shared photos and reviews. Send `seen?revision=N` with the displayed `feedback_revision` to acknowledge only that revision. The selection GET has no side effects. The separate `refresh` action renders the latest edits. |
+| `GET /v1/galleries/feedback/list` | Owner’s gallery IDs, visitors, news, `feedback_revision` and `feedback_checked_at`. An optional `project_id` limits the list to shared photos in this project. With `fresh=true` a background check is requested. |
+| `POST /v1/galleries/{id}/sync` | Wait for a validated snapshot from the host. A local gallery needs no transfer. Read the updated summary or detail after 204. A host error returns 502 and preserves the previous snapshot. |
+| `GET /v1/galleries/asset/{asset_id}` | Summaries for one visible asset, including one review per visitor and numbered gallery photo. |
+| `GET /v1/galleries/project/{project_id}` | For photos still in this project, the asset ID, whether a visitor chose the photo, the number of open visitor comments and the IDs of galleries with photo comments. With `reviews=true`, also includes ratings without comments and counts of open and completed requests with and without a mark per visitor. The owner reads the text in the gallery detail. A shaped comment there includes the `frame` of its copy, or `null` if unknown. |
 | `POST /v1/galleries/{id}/publish` | Move a gallery of this server to the [gallery host](../gallery-host.md). It gets a new link. What visitors said before stays, with `earlier: true`. `password` is only needed if `password_again` is true |
 | `POST /v1/galleries/{id}/photos`, `DELETE …/photos/{number}`, `GET …/photos/{number}/{thumb, preview}` | Add and remove photos, and the copies that visitors see, for the owner also after the link has ended |
 | `POST /v1/galleries/{id}/comments`, `PUT`, `DELETE …/comments/{id}`, `POST …/visitors/{id}/reopen` | Answers of the owner. The IDs of comments and visitors at this server are negative |
@@ -203,7 +227,7 @@ With `aiDiscards`, the lists only show phone photos that the AI suggests to dele
 | `PUT /v1/gallery-host/limit`, `POST …/fly/storage` | Limit of traffic for one day, and more storage at Fly.io, which needs `price_accepted`. Only for the owner |
 | `GET /v1/galleries/{id}/selection`, `POST …/selection/reopen` | What visitors chose, and let them change it again after they have sent it |
 | `PUT /v1/shared/{token}/me` | Visitors say their name. A cookie then knows them. Without it, the rest answers 401 |
-| `PUT /v1/shared/{token}/marks/{number}`, `POST …/send` | Visitors choose a photo or give it stars, and finish their selection. 403 if the owner did not ask for it, 409 after it was sent |
+| `PUT /v1/shared/{token}/marks/{number}`, `POST …/send` | Visitors choose a photo or give it stars, and finish their selection. 403 if the owner did not ask for it, 409 after it was sent. For a single photo, send the displayed `version` with marks and photo comments. A stale copy returns 412 and the input is not applied |
 | `PUT /v1/shared/{token}/marks` | Choose up to 2000 photos at once, with `numbers` and `chosen`. Their stars stay. 404 if one of them is not there, and then nothing changes |
 | `POST /v1/shared/{token}/comments`, `DELETE …/comments/{id}` | Visitors write about a photo or the gallery, and take it back |
 | `POST /v1/shared/{token}/visit` | Enter the password of a gallery. Without it, the answer is 403. |
@@ -261,7 +285,9 @@ A device gets changes with `GET /v1/image-hub/changes` and `GET /v1/projects/{id
 | `PATCH`, `DELETE /v1/lookup-tables/{id}`, `GET /v1/lookup-tables/{id}/file` | Rename, delete, download as `.cube` |
 | `GET /v1/lookup-tables/content/{sha256}` | The numbers of a table that edits refer to, as 32 bit floats |
 
-The edits of a photo (`quick_fix`) contain the values themselves: `profile` or `ownProfile` (id, name, look), `calibration` (id, name, lights), `neutral`, and `lut` (`externalId` is the SHA-256 of the table, `name`, `intensity`). `GET /v1/assets/{id}/developed/…?values=` shows a RAW photo with the first four.
+Each built-in camera profile has an ID for its rendering. The `profiles` response lists the current ID and can include a `previous` object with the earlier `id`, `description` and `measured` flag. Keep the saved ID when opening, copying or exporting edits. For instance, `fujifilm-astia` and `fujifilm-astia-v2` produce different colours.
+
+The edits of a photo (`quick_fix`) contain the built-in `profile` ID or the values of `ownProfile` (id, name, look), `calibration` (id, name, lights), `neutral`, and `lut` (`externalId` is the SHA-256 of the table, `name`, `intensity`). `GET /v1/assets/{id}/developed/…?values=` shows a RAW photo with the first four.
 
 `look` is a look over the photo's own light and color: `id` and `name` only say which one it is, `strength` goes from 0 to 1, and `adjustments` has the values of a layer and `lut`, `grain` and `vignette`. `geometry.corners` are the four places of the upright photo that become its corners, and `geometry.guides` says how they were found. `grain.profile` chooses grain that behaves like film.
 
@@ -348,7 +374,9 @@ Requests that need an original that is only at home wait for it for up to 90 sec
 
 `GET /v1/storage-space` tells how full the disk with the photos is, and about how many more photos fit. The estimate rests on the latest 200 photos of the account with their previews, and leaves 1 GB free.
 
-`GET /v1/features` names what the server can do, for apps that are newer than it. `codex-sign-in` offers device login in the AI settings. `photo-source` stands for everything about the `source` of photos, `upload-sources` for `not-phone` and `unknown` in an upload, `photo-kinds` for their kinds, `phone-ai` for what the AI may see of a phone and suggests to delete, `phone-ids` for `asset_id`, `marks` and `edits_follow` of an upload, `library-order` for the parameter `sort` of the library, `gallery-deliveries` for `delivers_id` of a new gallery, and `gallery-host-again` for `existing` when a gallery host is set up at Fly.io.
+`GET /v1/features` names what the server can do, for apps that are newer than it. `client-feedback` enables versioned gallery feedback, per-visitor reviews and the `feedback` condition on library queries and smart albums. It accepts a gallery ID, a visitor ID within that gallery, `stars` (0 for any rating or 1–5 for an exact match), `chosen`, `comment` (any, open, done), `marked`, and an exact personal rating `mine` paired with `project`. All visitor conditions must hold for the same person on the same numbered copy. Comment conditions must hold for one comment.
+
+`codex-sign-in` offers device login in the AI settings. `photo-source` stands for everything about the `source` of photos, `upload-sources` for `not-phone` and `unknown` in an upload, `photo-kinds` for their kinds, `phone-ai` for what the AI may see of a phone and suggests to delete, `phone-ids` for `asset_id`, `marks` and `edits_follow` of an upload, `library-order` for the parameter `sort` of the library, `gallery-deliveries` for `delivers_id` of a new gallery, and `gallery-host-again` for `existing` when a gallery host is set up at Fly.io.
 
 `look-steps` stands for all of these in edits: a look as a step (`look`), `corners` and `guides` of `geometry`, everything of `grain` but `amount` and `size`, `aside` of `blackWhite`, and `preset` of a layer. It also stands for `category` and `over` of saved looks. A server without it leaves them out and answers that the edits are saved, so the app does not send them there. `backend/tests/fixtures/edit_fields.json` lists every field of the edits with the name that stands for it, and a test fails if one is missing.
 

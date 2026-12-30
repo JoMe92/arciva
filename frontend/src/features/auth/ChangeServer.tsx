@@ -19,7 +19,7 @@ export default function ChangeServer() {
     <button
       type="button"
       onClick={() => void disconnectServer()}
-      className="inline-flex min-h-11 w-full items-center justify-center text-center [overflow-wrap:anywhere] text-[13px] text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]"
+      className="inline-flex min-h-11 w-full items-center justify-center text-center [overflow-wrap:anywhere] text-[13px] text-text-muted hover:text-text"
     >
       {leadsBack
         ? t('{host} · Back to this phone without a server', { host })

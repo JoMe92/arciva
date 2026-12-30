@@ -1,10 +1,12 @@
-import React, { Suspense, useState } from 'react'
+import React, { Suspense, useLayoutEffect, useState } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { createBrowserRouter, RouterProvider, Routes, Route, Navigate } from 'react-router-dom'
 import AppMenu from '../components/AppMenu'
+import DownloadNotice from '../features/phone/DownloadNotice'
 import MobileDataQuestion from '../features/phone/MobileDataQuestion'
 import OfflineNotice from '../components/OfflineNotice'
 import NewVersion from '../components/NewVersion'
+import UpdateNotice from '../components/UpdateNotice'
 import OwnerQuestions from '../components/OwnerQuestions'
 import PageBoundary from '../components/PageBoundary'
 import { PageNotices } from '../components/PageNotices'
@@ -16,6 +18,7 @@ import SecondFactorGate from '../features/auth/SecondFactorGate'
 import Agent from '../features/agent/Agent'
 import TakenOverNotice from '../features/devices/TakenOverNotice'
 import PhoneAiQuestion from '../features/phone/PhoneAiQuestion'
+import LibrarySwitch from '../features/phone/LibrarySwitch'
 import PhoneQuestions from '../features/phone/PhoneQuestions'
 import { LibraryUpdates } from '../features/hub/libraryUpdates'
 import CardStatus from '../features/hub/components/CardStatus'
@@ -29,7 +32,7 @@ import { lazyFile } from '../components/lazyFile'
 import PageWaits from './PageWaits'
 import { pages } from './pages'
 import { createQueryClient } from './queryClient'
-import { needsServer } from '../shared/native'
+import { isNative, needsServer } from '../shared/native'
 
 const ProjectIndex = lazyFile(pages.projects, PageWaits)
 const ProjectWorkspace = lazyFile(pages.workspace, PageWaits)
@@ -59,7 +62,7 @@ const OnlyWithServer = lazyFile(pages.onlyWithServer, PageWaits)
 const withServer = (page: React.ReactElement) => (needsServer() ? <OnlyWithServer /> : page)
 
 const AppRoutes: React.FC = () => (
-  <BrowserRouter>
+  <>
     <PageNotices>
       <NewDeviceNotice />
       <TakenOverNotice />
@@ -68,6 +71,7 @@ const AppRoutes: React.FC = () => (
       <PhoneQuestions />
       <OwnerQuestions />
       <NewVersion />
+      <UpdateNotice />
     </PageNotices>
     <PageBoundary>
       <Suspense fallback={<PageLoading />}>
@@ -103,14 +107,27 @@ const AppRoutes: React.FC = () => (
     <SharedIntoApp />
     <PhoneAiQuestion />
     <AppMenu />
-  </BrowserRouter>
+  </>
 )
+
+/** A data router lets an editor hold a navigation, including Back, until its draft is safe. */
+function AppRouter() {
+  const [router, setRouter] = useState<ReturnType<typeof createBrowserRouter>>()
+  useLayoutEffect(() => {
+    const browser = createBrowserRouter([{ path: '*', Component: AppRoutes }])
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the router listens to history and needs a matching dispose, including in StrictMode
+    setRouter(browser)
+    return () => browser.dispose()
+  }, [])
+  return router ? <RouterProvider router={router} /> : null
+}
 
 const ProtectedApp: React.FC = () => {
   const { user, initializing, waitsFor } = useAuth()
 
   if (initializing) {
-    return waitsFor ? <StartWaits for={waitsFor} /> : <Splash />
+    if (waitsFor) return <StartWaits for={waitsFor} />
+    return <Splash>{needsServer() ? null : <LibrarySwitch atLogin />}</Splash>
   }
 
   if (!user) {
@@ -123,10 +140,11 @@ const ProtectedApp: React.FC = () => {
 
   return (
     <>
-      <AppRoutes />
+      <AppRouter />
       <ImportStatus />
       <CardStatus />
       <OfflineNotice />
+      {isNative() ? <DownloadNotice key={user.id} /> : null}
       <MobileDataQuestion />
       <LibraryUpdates />
       <PwaInstallPrompt />

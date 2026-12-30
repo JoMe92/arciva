@@ -1,7 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import ActionList from '../../../components/ActionList'
-import { MoreIcon, OverflowMenu, type OverflowMenuItem } from '../../../components/OverflowMenu'
-import { hasLayerLook, type QuickFixState } from '../quickFixState'
+import { OverflowMenu, type OverflowMenuItem } from '../../../components/OverflowMenu'
+import { canResetLayer, hasLayerLook, type QuickFixState } from '../quickFixState'
 import { MAX_LAYERS } from '../layers/layerState'
 import type { Layer } from '../layers/types'
 import type { LocalEdits } from '../layers/useLocalEdits'
@@ -15,6 +15,7 @@ import { SaveTemplate } from './SaveTemplate'
 import { isGroupOpen, rememberGroup } from './openGroups'
 import { PhotoFoundation } from './PhotoFoundation'
 import { EyeIcon } from './QuickFixGroup'
+import { ResetIcon } from './QuickFixSlider'
 import { formatPercent } from '../../../shared/format'
 import { t } from '../../../shared/i18n'
 
@@ -86,12 +87,18 @@ export function LayersTool(props: LayersToolProps) {
           {local.working && !local.works.length ? t('Working…') : null}
         </span>
         <NewLayer
-          onPhone={local.source?.onPhone}
-          disabled={disabled}
+          key={local.source?.assetId}
+          source={local.source}
+          disabled={disabled || local.working}
           free={MAX_LAYERS - state.layers.length}
+          onPortrait={(parts, person) => {
+            openList()
+            local.addPortrait(parts, person)
+          }}
           onTemplate={(template) => {
             openList()
             local.addTemplate(template)
+            if (template.layers.at(-1)?.start === 'whole') onWholePhoto?.()
           }}
           onChoose={(start) => {
             openList()
@@ -112,7 +119,9 @@ export function LayersTool(props: LayersToolProps) {
               chosen={layer ?? null}
               onChoose={(id) => {
                 local.selectLayer(id)
-                onMask?.()
+                const chosen = state.layers.find((entry) => entry.id === id)
+                if (chosen?.preset && !chosen.mask.length) onWholePhoto?.()
+                else onMask?.()
               }}
               onCopyMask={setCopyTo}
               onSaveTemplate={setSaving}
@@ -180,7 +189,7 @@ function Stack({
   const startRef = useRef(0)
   const scrolledRef = useRef(0)
   const listRef = useRef<HTMLUListElement>(null)
-  const chosenId = chosen?.id
+  const chosenIndex = state.layers.findIndex(({ id }) => id === chosen?.id)
   // The list shows only a few of them, and a new layer lies on top.
   useEffect(() => {
     const list = listRef.current
@@ -190,8 +199,13 @@ function Stack({
     if (top < list.scrollTop) list.scrollTop = top
     else if (top + entry.offsetHeight > list.scrollTop + list.clientHeight)
       list.scrollTop = top + entry.offsetHeight - list.clientHeight
-  }, [chosenId, state.layers.length])
+  }, [chosenIndex, state.layers.length])
   const { layers } = state
+  const indices = useMemo(
+    () => new Map(local.saved?.layers.map(({ id }, at) => [id, at])),
+    [local.saved]
+  )
+  const changed = useMemo(() => new Set(layers.filter(hasLayerLook)), [layers])
   const rows = [...layers].reverse()
   const from = rows.findIndex(({ id }) => id === drag?.id)
   const to = drag
@@ -242,6 +256,7 @@ function Stack({
       : []),
     {
       key: 'delete',
+      danger: true,
       label: t('Delete layer'),
       icon: <LineIcon path={PATHS.bin} className="h-4 w-4" />,
       separated: true,
@@ -261,6 +276,8 @@ function Stack({
       {rows.map((entry, at) => {
         const isChosen = entry.id === chosen?.id
         const name = entry.name || t('Layer')
+        const reset = t('Reset values of layer “{name}”', { name })
+        const index = indices.get(entry.id)
         return (
           <li
             key={entry.id}
@@ -289,12 +306,8 @@ function Stack({
               />
               <EyeIcon closed={!entry.enabled} />
             </label>
-            {local.saved?.layers.some(({ id }) => id === entry.id) ? (
-              <LayerThumb
-                source={local.source}
-                state={local.saved}
-                index={local.saved.layers.findIndex(({ id }) => id === entry.id)}
-              />
+            {local.saved && index !== undefined ? (
+              <LayerThumb source={local.source} state={local.saved} index={index} />
             ) : null}
             {renaming === entry.id ? (
               <NameField
@@ -320,7 +333,7 @@ function Stack({
                 className={`flex h-full min-w-0 flex-1 items-center gap-1.5 px-2 text-left text-xs font-semibold ${entry.enabled ? '' : 'opacity-50'}`}
               >
                 <span className="truncate">{name}</span>
-                {hasLayerLook(entry) ? (
+                {changed.has(entry) ? (
                   <span
                     role="img"
                     aria-label={t('changed')}
@@ -336,13 +349,22 @@ function Stack({
               </button>
             )}
             <span className="wide-bar flex flex-shrink-0 px-0.5">
+              {canResetLayer(entry) ? (
+                <button
+                  type="button"
+                  disabled={disabled}
+                  aria-label={reset}
+                  title={reset}
+                  onClick={() => local.resetLayer(entry)}
+                  className="icon-button border-transparent bg-transparent"
+                >
+                  <ResetIcon />
+                </button>
+              ) : null}
               <OverflowMenu
                 label={t('Actions for {name}', { name })}
                 disabled={disabled}
-                trigger={{
-                  content: <MoreIcon className="h-4 w-4" aria-hidden="true" />,
-                  className: 'icon-button border-transparent bg-transparent',
-                }}
+                trigger="plain"
                 items={menuOf(entry, at)}
               />
             </span>

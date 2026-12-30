@@ -83,6 +83,8 @@ export type BackupStatus = {
   sending?: { name: string; sent: number; size: number }
   /** Missing if the app knows no rules, such as the one for iPhone. */
   rules?: BackupRule[]
+  /** While the interface shows a saved rule before the app has counted its files. */
+  counting?: boolean
   /** Android shows only the photos that the user has selected. Only without a server. */
   selected?: boolean
   /** Folders with copies of memory cards, and their projects. Only without a server. */
@@ -136,6 +138,9 @@ export const allowBackup = () => call('allow')
 /** Without the state of the backup, which takes seconds with a large gallery. */
 const allowBriefly = () =>
   callNative<Pick<BackupStatus, 'permitted'>>('ArcivaBackup', 'allow', { brief: true })
+/** What Android shows now. The app has not counted the albums yet if it is everything. */
+export const allowPhotos = async (before: BackupStatus): Promise<BackupStatus> =>
+  (await allowBriefly()).permitted ? { ...before, permitted: true, selected: false } : fetchBackup()
 export const changeBackup = (change: BackupChange) => call('change', change)
 export const runBackup = (rule?: string) => call('run', rule ? { rule } : {})
 export type RuleToSave = RuleChoice & { id?: string; projectExists?: boolean }
@@ -174,6 +179,7 @@ export function withRule(
     // The first rule turns the backup on.
     enabled: status.enabled || !before.length,
     offer: false,
+    counting: true,
     rules: old ? others : [...others, saved],
   }
 }

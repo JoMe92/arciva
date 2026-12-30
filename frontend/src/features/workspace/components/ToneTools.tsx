@@ -262,7 +262,11 @@ export function PointColorTool({
     onChange((prev) => prev.map((old, at) => (at === index ? { ...old, ...change } : old)))
   const common = { disabled, ...sliderEvents }
   return (
-    <QuickFixGroup name="Point Color" title={t('Point Color')}>
+    <QuickFixGroup
+      name="Point Color"
+      title={t('Point Color')}
+      onHidden={picking ? local?.endTool : undefined}
+    >
       <div className="space-y-4">
         {state.length ? (
           <div role="group" aria-label={t('Chosen colors')} className="flex flex-wrap gap-2">

@@ -1,6 +1,35 @@
 import type { Texts } from '../../shared/i18n'
 
 const texts: Texts = {
+  // Comparing feedback in the project
+  'New feedback in {n} gallery': 'Neue Rückmeldung in {n} Galerie',
+  'New feedback in {n} galleries': 'Neue Rückmeldungen in {n} Galerien',
+  'Client rating of {n} star': 'Kundenbewertung mit {n} Stern',
+  'Client rating of {n} stars': 'Kundenbewertung mit {n} Sternen',
+  '{n} client rating': '{n} Kundenbewertung',
+  '{n} client ratings': '{n} Kundenbewertungen',
+  'Photo version {version} · now {current}': 'Fotoversion {version} · jetzt {current}',
+  'Matches filter': 'Passt zum Filter',
+  'Matching open requests ({count})': 'Passende offene Wünsche ({count})',
+  'Everyone with the current gallery link can read your reply.':
+    'Alle mit dem aktuellen Galerielink können deine Antwort lesen.',
+  'Show matching feedback': 'Passende Rückmeldungen anzeigen',
+  'Show all feedback': 'Alle Rückmeldungen anzeigen',
+  'Client feedback unavailable': 'Kundenfeedback nicht verfügbar',
+  'Loading client feedback…': 'Kundenfeedback wird geladen…',
+  'Client feedback may be out of date. The last results are still shown.':
+    'Das Kundenfeedback ist möglicherweise veraltet. Du siehst die letzten Ergebnisse.',
+  'Refresh client feedback before applying this to all matches.':
+    'Aktualisiere das Kundenfeedback, bevor du diese Aktion auf alle Treffer anwendest.',
+  'This photo no longer matches the filter.': 'Dieses Foto passt nicht mehr zum Filter.',
+  'Next match': 'Nächster Treffer',
+  '{n} match left': 'Noch {n} Treffer',
+  '{n} matches left': 'Noch {n} Treffer',
+  'The requested photo is hidden by the filters.': 'Die Filter blenden das gewünschte Foto aus.',
+  'The requested photo is no longer in this project.':
+    'Das gewünschte Foto ist nicht mehr in diesem Projekt.',
+  'Clear filters and open photo': 'Filter zurücksetzen und Foto öffnen',
+  'Show completed requests': 'Erledigte Wünsche anzeigen',
   // features/workspace/components/PerspectiveControls.tsx
   'Both ¦ directions': 'Beides',
   'Find lines': 'Linien finden',
@@ -89,7 +118,6 @@ const texts: Texts = {
   'Show at {percent}': 'Mit {percent} zeigen',
   'Look closely': 'Genau ansehen',
   '{action} (Z)': '{action} (Z)',
-  'Zoom out (-)': 'Verkleinern (-)',
   'Fit the photos': 'Fotos einpassen',
   'Fit the photos (0)': 'Fotos einpassen (0)',
   Fit: 'Einpassen',
@@ -156,7 +184,9 @@ const texts: Texts = {
     '1 Datei ist kein Foto oder Video und wurde ausgelassen.',
   '{n} files are no photos or videos and were left out.':
     '{n} Dateien sind keine Fotos oder Videos und wurden ausgelassen.',
-  'Could not be read: {value} and {value2} more': 'Nicht lesbar: {value} und {value2} weitere',
+  'Check that you can open these files or folders, then choose them again.':
+    'Prüfe, ob du diese Dateien oder Ordner öffnen kannst, und wähle sie erneut aus.',
+  'Show more names ({hidden} left)': 'Weitere Namen anzeigen (noch {hidden})',
   'Could not be read: {value}': 'Nicht lesbar: {value}',
   'Drop to add the photos': 'Loslassen, um die Fotos hinzuzufügen',
   'Folder to import': 'Ordner für den Import',
@@ -215,6 +245,20 @@ const texts: Texts = {
   Templates: 'Vorlagen',
   'From Arciva': 'Von Arciva',
   'Your templates': 'Deine Vorlagen',
+  'Photo effects': 'Fotoeffekte',
+  'Show Orton glow and other effects on this device.':
+    'Orton-Effekt und weitere Effekte auf diesem Gerät anzeigen.',
+  'Each effect adds an editable layer.': 'Jeder Effekt fügt eine bearbeitbare Ebene hinzu.',
+  'Choose visible effects': 'Sichtbare Effekte auswählen',
+  'All effects are hidden.': 'Alle Effekte sind ausgeblendet.',
+  'Orton glow': 'Orton-Effekt',
+  'Soft light over sharp details': 'Weiches Leuchten über scharfen Details',
+  'Golden hour': 'Goldene Stunde',
+  'Warm highlights and soft shadows': 'Warme Lichter und weiche Schatten',
+  'Matte film': 'Matter Film',
+  'Lifted blacks and muted colors': 'Aufgehelltes Schwarz und gedämpfte Farben',
+  'Bleach bypass': 'Bleach Bypass',
+  'Strong contrast and pale colors': 'Starke Kontraste und blasse Farben',
   'Name of the template': 'Name der Vorlage',
   'Move forward': 'Nach vorn',
   'Move back': 'Nach hinten',
@@ -225,6 +269,33 @@ const texts: Texts = {
   'Your templates could not be loaded.': 'Deine Vorlagen konnten nicht geladen werden.',
   'You can save a layer as your own template in its menu ⋮.':
     'Du kannst eine Ebene in ihrem Menü ⋮ als eigene Vorlage speichern.',
+  // features/workspace/layers/portrait.ts
+  'Facial skin': 'Gesichtshaut',
+  Eyes: 'Augen',
+  Eyebrows: 'Augenbrauen',
+  Lips: 'Lippen',
+  Hair: 'Haare',
+  Clothing: 'Kleidung',
+  'Person {number} · {area}': 'Person {number} · {area}',
+  'Adding portrait layers': 'Porträtebenen hinzufügen',
+  'Adding portrait layers…': 'Porträtebenen werden hinzugefügt…',
+  // features/workspace/components/PortraitPicker.tsx
+  'Arciva could not find the portrait areas.': 'Arciva konnte die Porträtbereiche nicht erkennen.',
+  'No face found': 'Kein Gesicht gefunden',
+  'Choose Brush under Tools to paint the mask yourself.':
+    'Wähle unter „Werkzeuge“ den Pinsel, um die Maske selbst zu malen.',
+  'Looking for portrait areas…': 'Porträtbereiche werden gesucht…',
+  'The first time, your server downloads about 22 MB.':
+    'Beim ersten Mal lädt dein Server etwa 22 MB herunter.',
+  'Person {number}': 'Person {number}',
+  'Each selected area gets its own layer.': 'Pro ausgewähltem Bereich eine Ebene.',
+  'Room for {n} more layer.': 'Noch Platz für {n} Ebene.',
+  'Room for {n} more layers.': 'Noch Platz für {n} Ebenen.',
+  'Create {n} layer': '{n} Ebene anlegen',
+  'Create {n} layers': '{n} Ebenen anlegen',
+  'Create layers': 'Ebenen anlegen',
+  'Selected areas': 'Ausgewählte Bereiche',
+  'Detected areas': 'Erkannte Bereiche',
   // features/workspace/components/SaveTemplate.tsx
   'Save as a template': 'Als Vorlage speichern',
   'Save as a template…': 'Als Vorlage speichern…',
@@ -409,6 +480,9 @@ const texts: Texts = {
   'You have no looks of your own yet. Edit a photo, then save its edits as a look.':
     'Du hast noch keine eigenen Looks. Bearbeite ein Foto und speichere die Bearbeitung als Look.',
   'The look could not be deleted.': 'Der Look konnte nicht gelöscht werden.',
+  'Loading your looks…': 'Deine Looks werden geladen…',
+  'Your looks will load automatically when you are back online.':
+    'Deine Looks werden automatisch geladen, sobald du wieder online bist.',
   'Your looks could not be loaded.': 'Deine Looks konnten nicht geladen werden.',
   'Delete {name} for good': '{name} endgültig löschen',
   '“{name}” will be deleted for good.': '„{name}“ wird endgültig gelöscht.',
@@ -438,6 +512,7 @@ const texts: Texts = {
   Cull: 'Fotos sichten',
   'Actions for these photos': 'Aktionen für diese Fotos',
   Actions: 'Aktionen',
+  'Photo info': 'Fotoinfos',
   // features/workspace/components/PasteEditsDialog.tsx
   'Paste some edits': 'Bearbeitung teilweise einfügen',
   'To {count} photos': 'In {count} Fotos',
@@ -487,8 +562,9 @@ const texts: Texts = {
     'Arciva kennt diese Kamera noch nicht. Die Farben stammen von einer ähnlichen Kamera und können etwas abweichen.',
   'From other cameras of this maker': 'Von anderen Kameras dieses Herstellers',
   'Show {length} from other cameras': '{length} von anderen Kameras anzeigen',
-  '≈ is an approximation from the description of the maker, the others were measured from photos.':
-    '≈ ist eine Annäherung nach der Beschreibung des Herstellers, die anderen wurden anhand von Fotos gemessen.',
+  'v1 · {name}': 'v1 · {name}',
+  '≈ marks an approximation. The other profiles were measured from photos.':
+    '≈ kennzeichnet eine Annäherung. Die anderen Profile wurden anhand von Fotos gemessen.',
   // features/workspace/components/ProjectGone.tsx
   'Project not found': 'Projekt nicht gefunden',
   'This project does not exist': 'Dieses Projekt gibt es nicht',
@@ -695,7 +771,8 @@ const texts: Texts = {
   Overview: 'Übersicht',
   'The project details could not be loaded.': 'Die Projektdetails konnten nicht geladen werden.',
   'Loading project details…': 'Projektdetails werden geladen…',
-  'Add photos to this project.': 'Füge diesem Projekt Fotos hinzu.',
+  'Import photos into this project': 'Fotos in dieses Projekt importieren',
+  'Import photos into “{project}”': 'Fotos in „{project}“ importieren',
   'Sidebar rail': 'Eingeklappte Seitenleiste',
   'Expand Project Overview panel': 'Projektübersicht ausklappen',
   'Remove tag {tag}': 'Tag {tag} entfernen',
@@ -815,7 +892,6 @@ const texts: Texts = {
   Videos: 'Videos',
   'Back to projects': 'Zurück zu den Projekten',
   'Picks only': 'Nur behaltene',
-  'Filters, {filterCount} active': 'Filter, {filterCount} aktiv',
   'Analog photography': 'Analoge Fotografie',
   'Develop film scans': 'Filmscans entwickeln',
   'Undo last edit': 'Letzte Bearbeitung rückgängig machen',
@@ -827,7 +903,7 @@ const texts: Texts = {
   Breadcrumb: 'Navigationspfad',
   'Thumbnail size': 'Größe der Vorschaubilder',
   'Compare the selected photos (Shift + C)': 'Ausgewählte Fotos vergleichen (Umschalt + C)',
-  'Automatic corrections': 'Automatische Korrekturen',
+  'Auto corrections': 'Auto – automatische Korrekturen',
   'Export {n} photo': '{n} Foto exportieren',
   'Export {n} photos': '{n} Fotos exportieren',
   'Select at least one photo to export': 'Wähle mindestens ein Foto für den Export aus',
@@ -846,6 +922,7 @@ const texts: Texts = {
   'You see the project as you left it. What is new could not be loaded yet.':
     'Du siehst das Projekt so, wie du es verlassen hast. Neues konnte noch nicht geladen werden.',
   // features/workspace/components/VersionsTool.tsx
+  'Loading versions…': 'Versionen werden geladen…',
   'The version could not be saved. {message}':
     'Die Version konnte nicht gespeichert werden. {message}',
   'The version could not be deleted.': 'Die Version konnte nicht gelöscht werden.',
@@ -884,9 +961,14 @@ const texts: Texts = {
   'Status: {status}': 'Status: {status}',
   // features/workspace/components/ZoomControls.tsx
   Zoom: 'Zoom',
+  'Move the view': 'Ausschnitt verschieben',
+  'Look left': 'Weiter nach links',
+  'Look right': 'Weiter nach rechts',
+  'Look up': 'Weiter nach oben',
+  'Look down': 'Weiter nach unten',
   'Fit the photo': 'Foto einpassen',
+  'Show the controls': 'Bedienelemente anzeigen',
   'Show the controls (F)': 'Bedienelemente anzeigen (F)',
-  'Only the photo (F)': 'Nur das Foto (F)',
   // features/workspace/components/photoActions.tsx
   'Print…': 'Drucken…',
   'Social media image': 'Bild für soziale Medien',
@@ -905,8 +987,8 @@ const texts: Texts = {
   'Remove from project': 'Aus dem Projekt entfernen',
   'Print {n} photo…': '{n} Foto drucken…',
   'Print {n} photos…': '{n} Fotos drucken…',
-  'Share gallery of {n} photo': 'Galerie mit {n} Foto teilen',
-  'Share gallery of {n} photos': 'Galerie mit {n} Fotos teilen',
+  'Share gallery of {n} photo…': 'Galerie mit {n} Foto teilen…',
+  'Share gallery of {n} photos…': 'Galerie mit {n} Fotos teilen…',
   'Paste edits to {selectedCount} photos': 'Bearbeitung in {selectedCount} Fotos einfügen',
   'Stack {selectedCount} photos': '{selectedCount} Fotos stapeln',
   'Put on top of the stack': 'Oben auf den Stapel legen',

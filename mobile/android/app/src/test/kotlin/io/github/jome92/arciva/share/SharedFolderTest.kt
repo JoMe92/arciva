@@ -50,6 +50,17 @@ class SharedFolderTest {
     }
 
     @Test
+    fun `a switch to Phone while copying a share leaves it for the next login`() {
+        share(1, known = null, now = SharedFolder.PHONE)
+        share(2, SharedFolder.PHONE)
+        assertEquals(listOf("2.jpg"), seenBy(SharedFolder.PHONE))
+        shared.forgetAll(SharedFolder.PHONE)
+        shared.adopt(ME)
+        assertEquals(listOf("1.jpg"), seenBy(ME))
+        assertTrue(seenBy(SharedFolder.PHONE).isEmpty())
+    }
+
+    @Test
     fun `what the phone got without a server goes to no login`() {
         share(1, SharedFolder.PHONE)
         share(2, null)

@@ -9,6 +9,7 @@ import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteProgram
 import android.os.Build
 import android.util.Log
+import io.github.jome92.arciva.forLog
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -81,9 +82,9 @@ class LibraryStore(private val database: LibraryDatabase) {
         // Nobody changes the rows meanwhile.
         inTransaction { database.removed.keep(removedFiles()) }
     } catch (error: IOException) {
-        Log.w("Arciva", "The list of removed photos is longer than it has to be", error)
+        Log.w("Arciva", "The list of removed photos is longer than it has to be", error.forLog())
     } catch (error: SQLiteException) {
-        Log.w("Arciva", "The list of removed photos is longer than it has to be", error)
+        Log.w("Arciva", "The list of removed photos is longer than it has to be", error.forLog())
     }
 
     private fun SQLiteDatabase.removedFiles(): Map<String, Set<RemovedFile>> = all(
@@ -342,9 +343,11 @@ class LibraryStore(private val database: LibraryDatabase) {
             }
         }
         for (photo in plan.changedPhotos) save(photo)
-        compileStatement("DELETE FROM places WHERE volume = ? AND mediaId = ?").use { delete ->
+        compileStatement(
+            "DELETE FROM places WHERE volume = ? AND mediaId = ? AND EXISTS (SELECT 1 FROM photos WHERE id = places.photo AND scope = ?)",
+        ).use { delete ->
             for (spot in plan.deadPlaces) {
-                bind(delete, listOf(spot.volume, spot.mediaId))
+                bind(delete, listOf(spot.volume, spot.mediaId, scope))
                 delete.executeUpdateDelete()
             }
         }
@@ -374,9 +377,12 @@ class LibraryStore(private val database: LibraryDatabase) {
     fun keepDates(scope: String, dates: Map<PlaceRow, Long?>): Boolean = writing.run {
         inTransaction {
             dates.count { (place, date) ->
-                val values = listOf(place.spot.volume, place.spot.mediaId, place.version)
-                // The file may have been changed since.
-                val isSame = change(this, "UPDATE places SET dated = 1 WHERE volume = ? AND mediaId = ? AND version = ?", values) > 0
+                // The file may have changed, or the photo may belong to another library now.
+                val isSame = change(
+                    this, "UPDATE places SET dated = 1 WHERE volume = ? AND mediaId = ? AND version = ? AND photo = ?" +
+                        " AND EXISTS (SELECT 1 FROM photos WHERE id = places.photo AND scope = ?)",
+                    listOf(place.spot.volume, place.spot.mediaId, place.version, place.photo, scope),
+                ) > 0
                 isSame && date != null &&
                     change(
                         this, "UPDATE photos SET fileDate = coalesce(fileDate, taken), taken = ? WHERE scope = ? AND id = ? AND taken IS NOT ?",
@@ -407,7 +413,7 @@ class LibraryStore(private val database: LibraryDatabase) {
     fun find(scope: String, spot: Spot?, version: String, sha256: String?): PhotoRow? {
         val here = spot?.let {
             first(
-                "SELECT $COLUMNS FROM photos WHERE scope = ? AND id = " +
+                "SELECT $COLUMNS FROM photos WHERE scope = ? AND id IN " +
                     "(SELECT photo FROM places WHERE volume = ? AND mediaId = ? AND version = ?)",
                 scope, it.volume, it.mediaId.toString(), version, make = ::photoOf,
             )

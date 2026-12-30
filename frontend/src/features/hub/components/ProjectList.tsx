@@ -2,13 +2,15 @@ import Loading from '../../../components/Loading'
 import React from 'react'
 import { withBase } from '../../../shared/api/base'
 import type { ImageHubProject } from '../../../shared/api/hub'
-import { countLabel } from '../utils'
+import { knownCountLabel } from '../utils'
 import { t } from '../../../shared/i18n'
 import { formatDate } from '../../../shared/format'
 import LoadFailed from '../../../components/LoadFailed'
 
 type ProjectListProps = {
   projects: ImageHubProject[]
+  /** Without a connection: these are only the ones that the phone has itself. */
+  serverMissing?: boolean
   isLoading: boolean
   error: Error | null
   onRetry: () => void
@@ -21,6 +23,7 @@ type ProjectListProps = {
 
 export default function ProjectList({
   projects,
+  serverMissing,
   isLoading,
   error,
   onRetry,
@@ -42,19 +45,19 @@ export default function ProjectList({
   }
   if (!projects.length) {
     return (
-      <div className="p-4 text-xs text-[var(--text-muted,#6B645B)]">{t('No projects found.')}</div>
+      <div className="p-4 text-xs text-text-muted">{t('No projects found.')}</div>
     )
   }
   return (
     <div className="flex h-full flex-col">
-      <ul className="flex-1 divide-y divide-[var(--border,#E1D3B9)] overflow-y-auto">
+      <ul className="flex-1 divide-y divide-border overflow-y-auto">
         {projects.map((project) => {
           const active = project.project_id === activeProjectId
           return (
             <li key={project.project_id}>
               <button
                 type="button"
-                className={`flex w-full items-center gap-3 px-4 py-3 text-left text-sm ${active ? 'bg-[var(--sand-100,#F3EBDD)] font-semibold' : ''}`}
+                className={`flex w-full items-center gap-3 px-4 py-3 text-left text-sm ${active ? 'bg-surface-muted font-semibold' : ''}`}
                 onClick={() => onSelectProject(project.project_id)}
               >
                 {project.cover_thumb ? (
@@ -65,13 +68,13 @@ export default function ProjectList({
                     loading="lazy"
                   />
                 ) : (
-                  <div className="h-10 w-10 rounded bg-[var(--sand-200,#F0E5CF)]" />
+                  <div className="h-10 w-10 rounded bg-border" />
                 )}
                 <div className="min-w-0 flex-1">
                   <div className="truncate">{project.name}</div>
-                  <div className="text-xs text-[var(--text-muted,#6B645B)]">
+                  <div className="text-xs text-text-muted">
                     {t('{value} • Updated {word}', {
-                      value: countLabel(project.asset_count),
+                      value: knownCountLabel(project.asset_count, serverMissing),
                       word: formatDate(project.updated_at),
                     })}
                   </div>
@@ -82,7 +85,7 @@ export default function ProjectList({
         })}
       </ul>
       {hasMore && (
-        <div className="border-t border-[var(--border,#E1D3B9)] p-3 text-center">
+        <div className="border-t border-border p-3 text-center">
           <button
             type="button"
             onClick={onLoadMore}

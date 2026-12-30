@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import Field from '../../components/Field'
 import ModalShell from '../../components/modals/ModalShell'
 import { OverflowMenu } from '../../components/OverflowMenu'
 import {
@@ -67,6 +68,7 @@ export default function StorageCard({
           </p>
         </div>
         <OverflowMenu
+          trigger="plain"
           label={t('Actions for {name}', { name: agent.name })}
           items={[
             { key: 'rename', label: t('Rename…'), onSelect: () => setDialog('rename') },
@@ -76,6 +78,7 @@ export default function StorageCard({
             { key: 'replace', label: t('Replace…'), onSelect: onReplace },
             {
               key: 'remove',
+              danger: true,
               label: t('Remove…'),
               separated: true,
               icon: <TrashIcon className="h-5 w-5" />,
@@ -189,17 +192,18 @@ export default function StorageCard({
               rename.mutate(String(new FormData(event.currentTarget).get('name')))
             }}
           >
-            <label className="field-label">
-              {t('Name')}
-              <input
-                name="name"
-                required
-                autoFocus
-                maxLength={50}
-                defaultValue={agent.name}
-                className="field"
-              />
-            </label>
+            <Field label={t('Name')}>
+              {(field) => (
+                <input
+                  {...field}
+                  name="name"
+                  required
+                  autoFocus
+                  maxLength={50}
+                  defaultValue={agent.name}
+                />
+              )}
+            </Field>
             {rename.error ? (
               <p role="alert" className="field-error">
                 {rename.error.message}

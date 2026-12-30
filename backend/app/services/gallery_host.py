@@ -23,8 +23,8 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 import httpx
-from pydantic import AwareDatetime, BaseModel, Field, ValidationError
-from sqlalchemy import delete, select, update
+from pydantic import AwareDatetime, BaseModel, Field, ValidationError, model_validator
+from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.share.rules import Shape
@@ -39,7 +39,7 @@ logger = logging.getLogger("arciva.gallery_host")
 _SETTING = "gallery_host"
 KIND = "arciva-gallery-host"
 #: For all galleries, when the gallery host is another one: it has its own count.
-_ELSEWHERE = {"published": None, "feedback_number": 0}
+_ELSEWHERE = {"published": None, "feedback_number": 0, "feedback_checked_at": None}
 #: What was changed at home is on its way after this at the latest.
 _LOOK_EVERY = 30.0
 _LONGEST_PAUSE = 10 * 60.0
@@ -78,26 +78,33 @@ class Connection(NamedTuple):
     home: str
 
 
+# Hosted IDs must stay distinct from local (negative) IDs, also in JavaScript.
+_HostID = Annotated[int, Field(strict=True, gt=0, le=2**53 - 1)]
+_PhotoNumber = Annotated[int, Field(strict=True, gt=0, le=100_000)]
+_Cursor = Annotated[int, Field(strict=True, ge=0, le=2**31 - 1)]
+
+
 class _Visitor(BaseModel):
-    id: int
+    id: _HostID
     name: Annotated[str, Field(max_length=60)]
     sent_at: AwareDatetime | None = None
     message: Annotated[str, Field(max_length=2000)] = ""
 
 
 class _Mark(BaseModel):
-    visitor_id: int
-    number: int
+    visitor_id: _HostID
+    number: _PhotoNumber
+    version: _PhotoNumber | None = None
     chosen: bool = False
     stars: Annotated[int, Field(ge=0, le=5)] = 0
 
 
 class _Comment(BaseModel):
-    id: int
-    number: int | None = None
-    version: int | None = None
+    id: _HostID
+    number: _PhotoNumber | None = None
+    version: _PhotoNumber | None = None
     #: Empty: written by the owner of the gallery.
-    visitor_id: int | None = None
+    visitor_id: _HostID | None = None
     text: Annotated[str, Field(max_length=2000)]
     shape: Shape | None = None
     created_at: AwareDatetime
@@ -105,15 +112,32 @@ class _Comment(BaseModel):
 
 
 class Feedback(BaseModel):
-    feedback: int
+    feedback: _Cursor
     visitors: Annotated[list[_Visitor], Field(max_length=1000)] = []
     marks: Annotated[list[_Mark], Field(max_length=200_000)] = []
     comments: Annotated[list[_Comment], Field(max_length=10_000)] = []
 
+    @model_validator(mode="after")
+    def consistent(self) -> Feedback:
+        visitors = {person.id for person in self.visitors}
+        if (
+            len(visitors) != len(self.visitors)
+            or len({(m.visitor_id, m.number) for m in self.marks}) != len(self.marks)
+            or len({c.id for c in self.comments}) != len(self.comments)
+            or any(m.visitor_id not in visitors for m in self.marks)
+            or any(
+                c.visitor_id is not None and c.visitor_id not in visitors
+                for c in self.comments
+            )
+            or any(c.number is None and (c.shape or c.version) for c in self.comments)
+        ):
+            raise ValueError("Ambiguous gallery feedback.")
+        return self
+
 
 class _Listed(BaseModel):
     id: UUID
-    feedback: int
+    feedback: _Cursor
     views: Annotated[int, Field(ge=0, le=2**31 - 1)] = 0
     last_viewed_at: AwareDatetime | None = None
 
@@ -184,7 +208,12 @@ async def address(db: AsyncSession) -> str | None:
 
 async def connect(db: AsyncSession, address: str, key: str) -> None:
     """Keep the connection if the gallery host accepts the key."""
-    address, key = checked_address(address), key.strip()
+    await db.commit()
+    async with _talking:
+        await _connect(db, checked_address(address), key.strip())
+
+
+async def _connect(db: AsyncSession, address: str, key: str) -> None:
     before = await app_settings.get_app_setting(db, _SETTING)
     # A second try must find the galleries that are there already.
     home = before["home"] if before else secrets.token_hex(16)
@@ -194,13 +223,13 @@ async def connect(db: AsyncSession, address: str, key: str) -> None:
         health = await _json(client, "GET", "/health")
         if not isinstance(health, dict) or health.get("kind") != KIND:
             raise HostProblem("There is no gallery host at this address.")
-        await _json(client, "GET", "/v1/host/galleries")
+        listed = await _list(client)
     await app_settings.set_app_setting(
         db, _SETTING, {"address": address, "key": sealed.seal(key), "home": home}
     )
     if before and before["address"] != address:
-        # They are not on the new one yet.
-        await db.execute(update(models.Gallery).values(**_ELSEWHERE))
+        # Another address can also point to the same host.
+        await _move_feedback(db, {entry.id: entry.feedback for entry in listed})
     await db.commit()
     _reached()
     wake(fetch=True)
@@ -211,21 +240,116 @@ async def disconnect(db: AsyncSession, force: bool = False) -> None:
 
     With `force` also if it does not answer, and then its galleries stay there.
     """
+    await db.commit()
+    async with _talking:
+        await _disconnect(db, force)
+
+
+async def _disconnect(db: AsyncSession, force: bool) -> None:
     host = await connection(db)
+    known = set(
+        await db.scalars(
+            select(models.Gallery.id).where(models.Gallery.on_host.is_(True))
+        )
+    )
     await db.commit()
     try:
         if host:
-            async with _talking, _client(host) as client:
+            async with _client(host) as client:
                 for listed in await _list(client):
+                    if listed.id in known:
+                        # Get the last changes before deleting the only online copy.
+                        await _keep_feedback(client, listed.id, listed)
                     path = f"/v1/host/galleries/{listed.id.hex}"
                     await _json(client, "DELETE", path)
     except HostProblem:
         if not force:
             raise
     await db.execute(delete(models.AppSetting).where(models.AppSetting.key == _SETTING))
-    await db.execute(update(models.Gallery).values(**_ELSEWHERE))
+    await _move_feedback(db, {})
     await db.commit()
     state.problem = state.reached_at = None
+
+
+async def _move_feedback(db: AsyncSession, remaining: dict[UUID, int]) -> None:
+    """Keep retired visitors as earlier visits, separate from a new host's IDs."""
+    gallery_table = models.Gallery
+    rows = await db.execute(
+        select(
+            gallery_table.id,
+            gallery_table.feedback_number,
+            gallery_table.feedback,
+            gallery_table.feedback_id_base,
+        ).where(gallery_table.on_host.is_(True), gallery_table.feedback.is_not(None))
+    )
+    same_host: set[UUID] = set()
+    for gallery in rows:
+        number = gallery.feedback_number or 0
+        if not gallery.feedback:
+            continue
+        if remaining.get(gallery.id, -1) >= number:
+            same_host.add(gallery.id)
+            continue
+        try:
+            old = Feedback.model_validate({"feedback": number, **gallery.feedback})
+        except ValidationError as exc:
+            raise HostProblem("The gallery host answers in another way.") from exc
+        visitors = {
+            person.id: models.GalleryVisitor(
+                gallery_id=gallery.id,
+                name=person.name,
+                message=person.message,
+                # No visitor can resume a retired session. NULL is for legacy claims.
+                secret=secrets.token_hex(32),
+                sent_at=person.sent_at,
+            )
+            for person in old.visitors
+        }
+        db.add_all(visitors.values())
+        await db.flush()
+        if old.marks:
+            await db.execute(
+                insert(models.GalleryMark),
+                [
+                    {**mark.model_dump(), "visitor_id": visitors[mark.visitor_id].id}
+                    for mark in old.marks
+                ],
+            )
+        if old.comments:
+            await db.execute(
+                insert(models.GalleryComment),
+                [
+                    {
+                        **comment.model_dump(exclude={"id"}),
+                        "gallery_id": gallery.id,
+                        "visitor_id": (
+                            visitors[comment.visitor_id].id
+                            if comment.visitor_id
+                            else None
+                        ),
+                    }
+                    for comment in old.comments
+                ],
+            )
+        await db.execute(
+            update(models.Gallery)
+            .where(models.Gallery.id == gallery.id)
+            .values(
+                feedback=None,
+                feedback_id_base=max(
+                    [gallery.feedback_id_base]
+                    + [v.id for v in old.visitors]
+                    + [c.id for c in old.comments]
+                ),
+                feedback_revision=func.coalesce(models.Gallery.feedback_revision, 0)
+                + 1,
+            )
+        )
+    await db.execute(
+        update(models.Gallery)
+        .where(models.Gallery.on_host.is_(True), models.Gallery.id.not_in(same_host))
+        .values(**_ELSEWHERE)
+    )
 
 
 def _client(host: Connection) -> httpx.AsyncClient:
@@ -272,8 +396,13 @@ async def _json(client: httpx.AsyncClient, method: str, path: str, **options) ->
 
 async def _list(client: httpx.AsyncClient) -> list[_Listed]:
     answer = await _json(client, "GET", "/v1/host/galleries")
+    if not isinstance(answer, list):
+        raise HostProblem("The gallery host answers in another way.")
     try:
-        return [_Listed.model_validate(entry) for entry in answer]
+        listed = [_Listed.model_validate(entry) for entry in answer]
+        if len({entry.id for entry in listed}) != len(listed):
+            raise HostProblem("The gallery host answers in another way.")
+        return listed
     except (ValidationError, TypeError) as exc:
         raise HostProblem("The gallery host answers in another way.") from exc
 
@@ -416,41 +545,116 @@ async def _publish(
 
 
 async def _keep_feedback(
-    client: httpx.AsyncClient, gallery_id: UUID, listed: _Listed | None = None
+    client: httpx.AsyncClient,
+    gallery_id: UUID,
+    listed: _Listed | None = None,
+    *,
+    after_order: bool = False,
 ) -> None:
-    """Fetch what visitors said. Only what fits the rules is stored."""
+    """Only store a complete snapshot, at least as recent as the one advertised."""
     answer = await _json(client, "GET", f"/v1/host/galleries/{gallery_id.hex}/feedback")
     try:
         feedback = Feedback.model_validate(answer)
     except ValidationError as exc:
         raise HostProblem("The gallery host answers in another way.") from exc
+    if not {"visitors", "marks", "comments"} <= feedback.model_fields_set:
+        raise HostProblem("The gallery host answers in another way.")
     fresh = feedback.model_dump(mode="json", exclude={"feedback"})
     async with SessionLocal() as db:
         gallery = await db.get(models.Gallery, gallery_id)
-        if gallery is None:
-            return
-        if _of_visitors(fresh) - _of_visitors(gallery.feedback or {}):
-            gallery.feedback_new = True
-        gallery.feedback = fresh
-        gallery.feedback_number = feedback.feedback
+        if gallery is None or not gallery.on_host:
+            raise HostProblem("This gallery is no longer online.")
+        for item in (*feedback.marks, *feedback.comments):
+            number = item.number
+            if number is not None and (
+                number > len(gallery.photos)
+                or (item.version or 1) > gallery.photos[number - 1].get("version", 1)
+            ):
+                raise HostProblem("The gallery host refers to an unknown photo.")
+        # Positive IDs are the owner's keys in saved filters and open dialogs.
+        # A fresh host can start again at 1. Never silently retarget an old key.
+        if base := gallery.feedback_id_base:
+            for rows in fresh.values():
+                for row in rows:
+                    for key in ("id", "visitor_id"):
+                        if row.get(key) is not None:
+                            row[key] += base
+                            if row[key] > 2**53 - 1:
+                                raise HostProblem(
+                                    "The gallery host answers in another way."
+                                )
+        old = gallery.feedback or {}
+        previous = gallery.feedback_number or 0
+        if feedback.feedback < max(previous, listed.feedback if listed else 0):
+            raise HostProblem("The gallery host returned older feedback.")
+        # Older hosts have no version on marks. An upgrade is not a new rating.
+        if old and any("version" not in m for m in old["marks"]):
+            old = {**old, "marks": [{"version": None, **m} for m in old["marks"]]}
+        empty = not any(fresh.values())
+        if old and previous == feedback.feedback and fresh != old:
+            # Older hosts do not count owner edits. None of those edits can
+            # change a visitor's marks or remove a visitor.
+            owner_edit = (
+                after_order
+                and old["marks"] == fresh["marks"]
+                and {v["id"] for v in old["visitors"]}
+                <= {v["id"] for v in fresh["visitors"]}
+            )
+            if not owner_edit and (previous or not empty):
+                raise HostProblem("The gallery host returned conflicting feedback.")
+        values: dict[str, Any] = {"feedback_checked_at": datetime.now(timezone.utc)}
+        if feedback.feedback != previous or (fresh != old and not empty):
+            values.update(
+                feedback=fresh,
+                feedback_number=feedback.feedback,
+                feedback_revision=func.coalesce(models.Gallery.feedback_revision, 0)
+                + 1,
+            )
+            if _of_visitors(fresh) - _of_visitors(old):
+                values["feedback_new"] = True
+        updated = await db.execute(
+            update(models.Gallery)
+            .where(
+                models.Gallery.id == gallery_id,
+                models.Gallery.on_host.is_(True),
+                models.Gallery.feedback_number == gallery.feedback_number,
+                models.Gallery.feedback_id_base == gallery.feedback_id_base,
+            )
+            .values(**values)
+        )
+        if not updated.rowcount:
+            raise HostProblem("The feedback changed during the request. Try again.")
         await db.commit()
 
 
 def _of_visitors(feedback: dict[str, Any]) -> set[tuple[str, int, str]]:
-    """Selections that were sent, and comments, without those of the owner."""
-    return {
-        ("sent", visitor["id"], visitor["sent_at"])
-        for visitor in feedback.get("visitors", [])
-        if visitor["sent_at"]
-    } | {
-        ("comment", comment["id"], comment["created_at"])
-        for comment in feedback.get("comments", [])
-        if comment["visitor_id"] is not None
-    }
+    """Selections that were sent, visitor comments and non-zero ratings."""
+    return (
+        {
+            ("sent", visitor["id"], visitor["sent_at"])
+            for visitor in feedback.get("visitors", [])
+            if visitor["sent_at"]
+        }
+        | {
+            ("comment", comment["id"], comment["created_at"])
+            for comment in feedback.get("comments", [])
+            if comment["visitor_id"] is not None
+        }
+        | {
+            ("stars", mark["visitor_id"], f"{mark['number']}:{mark['stars']}")
+            for mark in feedback.get("marks", [])
+            if mark["stars"]
+        }
+    )
 
 
 async def synchronize(fetch: bool = False) -> None:
     """Bring the gallery host to the state of the database, and fetch feedback."""
+    async with _talking:
+        await _synchronize(fetch)
+
+
+async def _synchronize(fetch: bool) -> None:
     async with SessionLocal() as db:
         host = await connection(db)
         if host is None:
@@ -470,17 +674,19 @@ async def synchronize(fetch: bool = False) -> None:
                 due.append((gallery.id, description))
     if not (due or fetch):
         return
-    async with _talking, _client(host) as client:
+    async with _client(host) as client:
         there = {listed.id: listed for listed in await _list(client)}
-        _reached()
         # Deleted at home while the gallery host could not be reached.
         for gallery_id in there.keys() - known:
             await _json(client, "DELETE", f"/v1/host/galleries/{gallery_id.hex}")
+        failed = None
         for gallery_id, listed in there.items():
-            if gallery_id in known:
-                await _note_views(gallery_id, listed)
-                if await _has_news(gallery_id, listed):
-                    await _keep_feedback(client, gallery_id)
+            if gallery_id in known and await _note_views(gallery_id, listed):
+                try:
+                    await _keep_feedback(client, gallery_id, listed)
+                except HostProblem as exc:
+                    # An invalid snapshot must not block other galleries.
+                    failed = exc
         for gallery_id, description in due:
             problem = None
             try:
@@ -505,39 +711,78 @@ async def synchronize(fetch: bool = False) -> None:
                 await db.commit()
             if problem:
                 raise HostProblem(problem)
+        if failed:
+            raise failed
+        _reached()
 
 
-async def _note_views(gallery_id: UUID, listed: _Listed) -> None:
-    async with SessionLocal() as db:
-        await db.execute(
-            update(models.Gallery)
-            .where(models.Gallery.id == gallery_id)
-            .values(views=listed.views, last_viewed_at=listed.last_viewed_at)
-        )
-        await db.commit()
-
-
-async def _has_news(gallery_id: UUID, listed: _Listed) -> bool:
+async def _note_views(gallery_id: UUID, listed: _Listed) -> bool:
+    """Return whether a full download is needed before confirming freshness."""
     async with SessionLocal() as db:
         number = await db.scalar(
             select(models.Gallery.feedback_number).where(
                 models.Gallery.id == gallery_id
             )
         )
-    return (number or 0) != listed.feedback
+        changed = (number or 0) != listed.feedback
+        values = {"views": listed.views, "last_viewed_at": listed.last_viewed_at}
+        if not changed:
+            values["feedback_checked_at"] = datetime.now(timezone.utc)
+        await db.execute(
+            update(models.Gallery)
+            .where(
+                models.Gallery.id == gallery_id,
+                models.Gallery.feedback_number == number,
+            )
+            .values(**values)
+        )
+        await db.commit()
+        return changed
 
 
-async def order(gallery_id: UUID, method: str, path: str, **options: Any) -> None:
+async def refresh_feedback(gallery_id: UUID) -> None:
+    """Wait for a fresh read of just this gallery, including a bounded lock wait."""
+    try:
+        async with asyncio.timeout(20), _talking:
+            async with SessionLocal() as db:
+                host = await _connected(db)
+            async with _client(host) as client:
+                await _keep_feedback(client, gallery_id)
+                _reached()
+    except TimeoutError as exc:
+        raise HostProblem("The gallery host cannot be reached.") from exc
+
+
+async def order(
+    gallery_id: UUID,
+    method: str,
+    path: str,
+    *,
+    feedback_id: int | None = None,
+    **options: Any,
+) -> None:
     """Something the owner does with the feedback, and its result."""
-    async with SessionLocal() as db:
-        host = await connection(db)
-    if host is None:
-        raise HostProblem("Arciva is not connected to a gallery host.")
-    base = f"/v1/host/galleries/{gallery_id.hex}"
-    async with _talking, _client(host) as client:
-        await _json(client, method, f"{base}/{path}", **options)
-        await _keep_feedback(client, gallery_id)
-        _reached()
+    async with _talking:
+        async with SessionLocal() as db:
+            if feedback_id is not None:
+                # Translate only after acquiring the same lock as host replacement.
+                start = await db.scalar(
+                    select(models.Gallery.feedback_id_base).where(
+                        models.Gallery.id == gallery_id,
+                        models.Gallery.on_host.is_(True),
+                    )
+                )
+                if start is None or feedback_id <= start:
+                    raise HostProblem(
+                        "The feedback changed during the request. Try again."
+                    )
+                path = path.format(id=feedback_id - start)
+            host = await _connected(db)
+        base = f"/v1/host/galleries/{gallery_id.hex}"
+        async with _client(host) as client:
+            await _json(client, method, f"{base}/{path}", **options)
+            await _keep_feedback(client, gallery_id, after_order=True)
+            _reached()
 
 
 async def look_after_forever() -> None:

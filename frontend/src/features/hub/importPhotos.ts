@@ -14,7 +14,7 @@ import {
 } from '../../shared/api/uploads'
 import { fetchProcessingState } from '../../shared/api/processing'
 import { describeUpload, type AboutPhoto } from '../../shared/api/moves'
-import { folderOf } from '../../shared/droppedFiles'
+import { folderOf, pathOf } from '../../shared/droppedFiles'
 import { isRawFile, isVideoFile } from '../../shared/photoFiles'
 import { mayCost, onMobileData } from '../../shared/mobileData'
 import type { MobileDataReason } from '../../shared/offline'
@@ -147,10 +147,15 @@ export async function importPhotos(
   } = {}
 ): Promise<File[]> {
   const failed: File[] = []
-  const waiting = [
-    ...files.filter(({ name }) => !isRawFile(name)),
-    ...files.filter(({ name }) => isRawFile(name)),
-  ]
+  // Take from the end without moving every remaining file on every upload.
+  const waiting: File[] = []
+  const raw: File[] = []
+  for (let i = files.length - 1; i >= 0; i--) {
+    const file = files[i]
+    if (isRawFile(file.name)) raw.push(file)
+    else waiting.push(file)
+  }
+  const take = () => waiting.pop() ?? raw.pop()
   let done = 0
   let halted = false
 
@@ -167,13 +172,13 @@ export async function importPhotos(
     }
   }
   const uploadNext = async () => {
-    for (let file = waiting.shift(); file; file = waiting.shift()) {
+    for (let file = take(); file; file = take()) {
       await waitForGate()
       try {
         await uploadPhoto(file, projectId, undefined, undefined, false, gate?.signal)
       } catch (error) {
         if (isAbort(error) || (gate && mayCost() && (await gate.whyShut()))) {
-          waiting.unshift(file)
+          waiting.push(file)
           continue
         }
         console.error(`Failed to upload ${file.name}:`, error)
@@ -199,7 +204,8 @@ type Item = {
   file: File
   projectId?: string
   about?: () => Promise<AboutPhoto>
-  folder: string
+  folder: QueueFolder
+  position: number
   state: 'waiting' | 'sending' | 'added' | 'known' | 'failed'
   /** The server knows about it, so it is also sent if the import is stopped. */
   announced?: boolean
@@ -240,12 +246,47 @@ export type ImportState = {
   failed: { name: string; reason: string }[]
 }
 
+/** Keep new arrivals in order. Only reverse them once the earlier photos have been taken. */
+class Waiting {
+  private first: Item[] = []
+  private later: Item[] = []
+
+  append(item: Item) {
+    this.later.push(item)
+  }
+
+  retry(item: Item) {
+    this.first.push(item)
+  }
+
+  peek() {
+    return this.first.at(-1) ?? this.later[0]
+  }
+
+  take() {
+    if (!this.first.length) {
+      this.first = this.later.reverse()
+      this.later = []
+    }
+    this.first.pop()
+  }
+
+  next() {
+    const first = this.first.slice(-SHOWN_NEXT).reverse()
+    return first.concat(this.later.slice(0, SHOWN_NEXT - first.length))
+  }
+}
+
 // Kept outside of the pages, so that the import goes on while others are open.
 // There can be tens of thousands of photos, so nothing here looks at all of them again
 // and again: they are counted when they change.
-let items = new Set<Item>()
-let quick: Item[] = []
-let slow: Item[] = []
+const items = new Set<Item>()
+const sending = new Set<Item>()
+const folders = new Map<string, QueueFolder>()
+/** Announced photos and uploads that can be resumed after a failure or a pause. */
+const outstanding = new Set<Item>()
+let quick = new Waiting()
+let slow = new Waiting()
 /** Announced photos, the next one first. */
 let ready: Item[] = []
 let batchSize = FIRST_BATCH
@@ -304,26 +345,63 @@ function setRunning(running: boolean) {
   else window.removeEventListener('beforeunload', stopLeaving)
 }
 
+function folderFor(name: string) {
+  let folder = folders.get(name)
+  if (!folder) {
+    folder = { name, total: 0, done: 0, failed: 0 }
+    folders.set(name, folder)
+  }
+  return folder
+}
+
 function count(item: Item, sign: 1 | -1) {
   counts[item.state] += sign
-  bytes += sign * item.file.size
-  sentBytes += sign * item.sent
+  const { folder } = item
+  if (item.state === 'added' || item.state === 'known') {
+    folder.done += sign
+    return
+  }
+  if (item.state === 'failed') folder.failed += sign
+  else if (item.state === 'sending') {
+    if (sign > 0) sending.add(item)
+    else sending.delete(item)
+  }
+  // Individual uploads only get their ID after they have started sending.
+  if (sign < 0) outstanding.delete(item)
+  else if (item.state === 'sending' || begun.has(item.file)) outstanding.add(item)
 }
 
 function change(item: Item, next: Partial<Item>) {
   // It may belong to an import that was given up.
-  const counted = items.has(item)
-  if (counted) count(item, -1)
+  if (!items.has(item)) return
+  const changed = next.state !== undefined && next.state !== item.state
+  if (changed) count(item, -1)
+  if (next.sent !== undefined) sentBytes += next.sent - item.sent
   Object.assign(item, next)
-  if (counted) count(item, 1)
+  if (changed) count(item, 1)
+}
+
+function append(item: Item) {
+  items.add(item)
+  item.folder.total += 1
+  bytes += item.file.size
+  sentBytes += item.sent
+  count(item, 1)
 }
 
 function setItems(next: Item[]) {
-  items = new Set(next)
+  items.clear()
+  sending.clear()
+  outstanding.clear()
+  folders.clear()
   counts = { ...NONE }
   bytes = 0
   sentBytes = 0
-  for (const item of next) count(item, 1)
+  for (const item of next) {
+    item.position = items.size
+    item.folder = folderFor(item.folder.name)
+    append(item)
+  }
 }
 
 const PUBLISH_MS = 250
@@ -355,7 +433,7 @@ function publish() {
         bytesLeft: bytes - sentBytes,
         percent: bytes ? Math.floor((100 * sentBytes) / bytes) : 0,
         projects: [...projects],
-        failed: failed.map(({ file, reason = '' }) => ({ name: file.name, reason })),
+        failed: failed.map(({ file, reason = '' }) => ({ name: pathOf(file), reason })),
       }
     : null
   const running = state?.running ?? false
@@ -388,21 +466,14 @@ export function holdResult(held: boolean) {
 const failures = new Set<Item>()
 const projects = new Set<string>()
 
-const isSlow = (name: string) => isRawFile(name) || isVideoFile(name)
-
-/** The first ones come last in a list, from where they are taken without moving the rest. */
-function enqueue(added: Item[]) {
-  // RAW files take many times longer, and their JPEGs show the same photos. So do videos.
-  const isQuick = ({ file }: Item) => !isSlow(file.name)
-  quick = [...added.filter(isQuick).reverse(), ...quick]
-  slow = [...added.filter((item) => !isQuick(item)).reverse(), ...slow]
-}
+// RAW files take many times longer, and their JPEGs show the same photos. So do videos.
+const queueFor = ({ file }: Item) => (isRawFile(file.name) || isVideoFile(file.name) ? slow : quick)
 
 function putBack(item: Item, last = false) {
   change(item, { state: 'waiting', sent: 0, announced: false, fresh: false })
-  const queue = isSlow(item.file.name) ? slow : quick
-  if (last) queue.unshift(item)
-  else queue.push(item)
+  const queue = queueFor(item)
+  if (last) queue.append(item)
+  else queue.retry(item)
 }
 
 type Failure = { status?: number; message?: string }
@@ -514,13 +585,13 @@ function takeBatch(): Item[] {
   const batch: Item[] = []
   let size = 0
   while (batch.length < batchSize) {
-    const from = quick.length ? quick : slow
-    const item = from.at(-1)
+    const from = quick.peek() ? quick : slow
+    const item = from.peek()
     if (!item) break
     const [first] = batch
     if (first && (size + item.file.size > BATCH_BYTES || first.projectId !== item.projectId)) break
     if (first && goesAlone(first) !== goesAlone(item)) break
-    from.pop()
+    from.take()
     item.announced = true
     size += item.file.size
     batch.push(item)
@@ -557,6 +628,7 @@ async function announce(mine: number) {
       const { upload, existingId, error, status } = answers[index]
       if (upload) {
         begun.set(item.file, { projectId, init: upload })
+        outstanding.add(item)
         item.fresh = true
         ready.push(item)
       } else if (existingId) change(item, { state: 'known', sent: item.file.size })
@@ -574,7 +646,7 @@ async function announce(mine: number) {
 /** The next photo to send. Others are announced meanwhile, so that nobody waits for it. */
 async function takeNext(mine: number): Promise<Item | undefined> {
   while (!halt && mine === team) {
-    const more = quick.length + slow.length > 0
+    const more = quick.peek() || slow.peek()
     if (more && !announcing && ready.length < PARALLEL_UPLOADS)
       announcing = announce(mine).finally(() => {
         if (mine === team) announcing = null
@@ -645,32 +717,36 @@ export function stopImport() {
   clearTimeout(probeTimer)
   // These few wait for Wi-Fi as well.
   if (halt?.by !== 'data') halt = null
-  quick = []
-  slow = []
+  quick = new Waiting()
+  slow = new Waiting()
   setItems([...items].filter(({ state: at, announced }) => at !== 'waiting' || announced))
   if (client) run(client)
 }
 
-type NewItem = Pick<Item, 'file' | 'projectId' | 'about'>
-
-function add(added: NewItem[], queryClient: QueryClient) {
+function add(added: File[] | MovedPhoto[], queryClient: QueryClient, projectId?: string) {
   if (!added.length) return
   round += 1
   // What is finished is not counted again.
-  const open = state?.running ? [...items] : [...items].filter(({ state: at }) => at === 'failed')
   if (!state?.running) {
+    setItems([...failures].sort(byPosition))
     projects.clear()
     batchSize = FIRST_BATCH
   }
-  const fresh = added.map((item): Item => ({
-    ...item,
-    folder: folderOf(item.file),
-    state: 'waiting',
-    sent: 0,
-  }))
-  for (const { projectId } of fresh) if (projectId) projects.add(projectId)
-  setItems([...open, ...fresh])
-  enqueue(fresh)
+  if (projectId) projects.add(projectId)
+  for (const photo of added) {
+    const file = 'file' in photo ? photo.file : photo
+    const item: Item = {
+      file,
+      projectId,
+      about: 'about' in photo ? photo.about : undefined,
+      folder: folderFor(folderOf(file)),
+      position: items.size,
+      state: 'waiting',
+      sent: 0,
+    }
+    append(item)
+    queueFor(item).append(item)
+  }
   // Only the user takes back a pause.
   if (halt?.by === 'server') halt = null
   run(queryClient)
@@ -690,12 +766,7 @@ function ifAllowed(files: readonly File[], start: () => void) {
 
 /** Imports photos in the background, after those that are already waiting. */
 export const startImport = (files: File[], queryClient: QueryClient, projectId?: string) =>
-  ifAllowed(files, () =>
-    add(
-      files.map((file) => ({ file, projectId })),
-      queryClient
-    )
-  )
+  ifAllowed(files, () => add(files, queryClient, projectId))
 
 export type MovedPhoto = { file: File; about: () => Promise<AboutPhoto> }
 
@@ -717,8 +788,10 @@ function retryNow(queryClient: QueryClient) {
   const again = [...failures].filter((item) => items.has(item))
   failures.clear()
   if (!state?.running) setItems(again)
-  for (const item of again) change(item, { state: 'waiting' })
-  enqueue(again)
+  for (const item of again) {
+    change(item, { state: 'waiting' })
+    queueFor(item).append(item)
+  }
   if (halt?.by === 'server') halt = null
   run(queryClient)
 }
@@ -743,8 +816,8 @@ export function forgetImport() {
   clearTimeout(probeTimer)
   halt = null
   noSpace = false
-  quick = []
-  slow = []
+  quick = new Waiting()
+  slow = new Waiting()
   failures.clear()
   projects.clear()
   ready = []
@@ -757,19 +830,23 @@ export function forgetImport() {
   publish()
 }
 
-const isUnsent = ({ state: at }: Item) => at === 'waiting' || at === 'sending' || at === 'failed'
-
-/** The photos that the server expects from this page. */
-const expected = () =>
-  [...items].flatMap((item) => (isUnsent(item) && begun.get(item.file)?.init.assetId) || [])
+const byPosition = (a: Item, b: Item) => a.position - b.position
 
 /** Whether this page still sends the photo, for example after a long pause. */
-export const isExpected = (assetId: string) =>
-  Boolean(state?.running) && expected().includes(assetId)
+export function isExpected(assetId: string) {
+  if (!state?.running) return false
+  for (const { file } of outstanding) if (begun.get(file)?.init.assetId === assetId) return true
+  return false
+}
 
 /** Otherwise their places would say for ten minutes that they are being processed. */
 function sayGoodbye() {
-  const left = expected().slice(0, MOST_LEFT)
+  const left: string[] = []
+  for (const { file } of [...outstanding].sort(byPosition)) {
+    const id = begun.get(file)?.init.assetId
+    if (id) left.push(id)
+    if (left.length === MOST_LEFT) break
+  }
   if (left.length) void leaveUploads(left).catch(() => {})
 }
 
@@ -799,30 +876,18 @@ export type ImportQueue = {
 
 const SHOWN_NEXT = 5
 
-/** Looks at every photo, so only ask while somebody looks at the queue. */
+/** Take a snapshot of the folders and the few active photos in their original order. */
 export function readQueue(): ImportQueue {
-  const now: ImportQueue['now'] = []
-  const folders = new Map<string, QueueFolder>()
-  for (const { file, folder, state: at, sent } of items) {
-    let entry = folders.get(folder)
-    if (!entry) folders.set(folder, (entry = { name: folder, total: 0, done: 0, failed: 0 }))
-    entry.total += 1
-    if (at === 'added' || at === 'known') entry.done += 1
-    else if (at === 'failed') entry.failed += 1
-    else if (at === 'sending') {
-      const percent = file.size ? Math.floor((100 * sent) / file.size) : 0
-      now.push({ key: `${folder}/${file.name}`, name: file.name, percent })
-    }
-  }
-  const next = [
-    ...ready,
-    ...quick.slice(-SHOWN_NEXT).reverse(),
-    ...slow.slice(-SHOWN_NEXT).reverse(),
-  ]
+  const now = [...sending].sort(byPosition).map(({ file, folder, sent }) => {
+    const { name, size } = file
+    const percent = size ? Math.floor((100 * sent) / size) : 0
+    return { key: `${folder.name}/${name}`, name, percent }
+  })
+  const next = [...ready, ...quick.next(), ...slow.next()]
   return {
     now,
     next: next.slice(0, SHOWN_NEXT).map(({ file }) => file.name),
     waiting: counts.waiting,
-    folders: [...folders.values()],
+    folders: Array.from(folders.values(), (folder) => ({ ...folder })),
   }
 }

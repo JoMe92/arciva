@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as api from '../../../shared/api/photoStacks'
 import { GridView } from '../components/Views'
-import { arrangeStacks, stacksByPhoto, withStacked } from '../photoStacks'
+import { arrangeStacks, countWithStacks, stacksByPhoto, withStacked } from '../photoStacks'
 import type { Photo } from '../types'
 import { usePhotoStacks } from '../usePhotoStacks'
 
@@ -43,6 +43,21 @@ describe('arrangeStacks', () => {
     const raw = photo('raw', { type: 'RAW', pairedAssetId: 'd' })
     const stacks = stacksByPhoto([{ cover_id: 'd', asset_ids: ['a', 'd', 'raw'] }])
     expect(ids(arrangeStacks([PHOTOS[0], raw], stacks, closed))).toBe('raw')
+  })
+
+  it('keeps interleaved stacks in order and counts the same photos as the grid', () => {
+    const stacks = stacksByPhoto([
+      { cover_id: 'c', asset_ids: ['a', 'c'] },
+      { cover_id: 'd', asset_ids: ['b', 'd', 'e'] },
+    ])
+    const open = new Set(['d'])
+    const shown = arrangeStacks(PHOTOS, stacks, open)
+    expect(ids(shown)).toBe('cdbe')
+    expect(countWithStacks(PHOTOS, stacks, open)).toBe(shown.length)
+    const filtered = PHOTOS.slice(1)
+    expect(ids(arrangeStacks(filtered, stacks, closed))).toBe('dc')
+    expect(countWithStacks(filtered, stacks, closed)).toBe(2)
+    expect(countWithStacks(PHOTOS, new Map(), closed)).toBe(PHOTOS.length)
   })
 
   it('takes along what lies below a closed stack, but not from an open one', () => {
@@ -121,6 +136,28 @@ describe('usePhotoStacks', () => {
     await waitFor(() => expect(result.current.byPhoto.get('b')?.cover_id).toBe('d'))
     expect(api.dissolveStacks).toHaveBeenCalledWith('p', ['a', 'b'])
     expect(vi.mocked(api.makeStack).mock.calls[1]).toEqual(['p', before[0]])
+  })
+
+  it('restores each affected stack once in its original order, independent of selection order', async () => {
+    const before = [
+      { cover_id: 'a', asset_ids: ['a', 'b'] },
+      { cover_id: 'c', asset_ids: ['c', 'd'] },
+      { cover_id: 'e', asset_ids: ['e', 'f'] },
+    ]
+    vi.mocked(api.fetchStacks).mockResolvedValue(before)
+    vi.mocked(api.dissolveStacks).mockResolvedValue([before[1]])
+    vi.mocked(api.makeStack).mockResolvedValue(before)
+    const pushStep = vi.fn()
+    const { result } = start(undefined, pushStep)
+    await waitFor(() => expect(result.current.byPhoto.size).toBe(6))
+    act(() => result.current.unstack(['f', 'e', 'b', 'other']))
+    await waitFor(() => expect(pushStep).toHaveBeenCalledOnce())
+    act(() => pushStep.mock.calls[0][0].undo())
+    await waitFor(() => expect(api.makeStack).toHaveBeenCalledTimes(2))
+    expect(vi.mocked(api.makeStack).mock.calls).toEqual([
+      ['p', before[0]],
+      ['p', before[2]],
+    ])
   })
 
   it('reports an error', async () => {

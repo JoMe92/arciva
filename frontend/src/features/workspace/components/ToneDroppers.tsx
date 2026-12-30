@@ -14,19 +14,19 @@ export function ToneDroppers({
   local: LocalEdits
   disabled: boolean
 }) {
-  // Without its button in sight, nobody would know what a tap on the photo does.
-  const latest = useRef(local)
+  const active = local.tool?.type === 'tone' ? JSON.stringify(local.tool.target) : null
+  const chosen = options.find(({ target }) => JSON.stringify(target) === active)
+  // Closing Curves must leave a picker in Levels alone, and vice versa.
+  const latest = useRef<LocalEdits | null>(null)
   useEffect(() => {
-    latest.current = local
-  }, [local])
+    latest.current = chosen ? local : null
+  }, [chosen, local])
   useEffect(
     () => () => {
-      if (latest.current.tool?.type === 'tone') latest.current.selectTool(null)
+      latest.current?.selectTool(null)
     },
     []
   )
-  const active = local.tool?.type === 'tone' ? JSON.stringify(local.tool.target) : null
-  const chosen = options.find(({ target }) => JSON.stringify(target) === active)
   return (
     <div className="space-y-1">
       <div className={`grid gap-2 ${options.length > 1 ? 'grid-cols-2' : ''}`}>
@@ -39,7 +39,7 @@ export function ToneDroppers({
             onClick={() =>
               local.selectTool(option === chosen ? null : { type: 'tone', target: option.target })
             }
-            className="btn btn--secondary btn--compact aria-pressed:border-text aria-pressed:bg-surface-muted"
+            className="btn btn--secondary btn--compact"
           >
             <DropperIcon className="h-4 w-4" />
             {option.label}

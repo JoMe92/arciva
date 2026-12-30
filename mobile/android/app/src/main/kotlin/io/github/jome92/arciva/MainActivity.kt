@@ -51,6 +51,8 @@ class MainActivity : BridgeActivity() {
             .setAndroidScheme(scheme)
             .setHostname(host)
             .setHTML5mode(true)
+            // On by default, also in a release. The log of the phone gets no contents, see `forLog`.
+            .setLoggingEnabled(false)
             // The list of devices then says that this is the app, see `devices.py`.
             .setAppendedUserAgentString("ArcivaApp")
             // The WebView does not always tell the page about the system bars, and the clock would
@@ -109,9 +111,11 @@ class MainActivity : BridgeActivity() {
      */
     private fun allowOnly(bridge: Bridge, plugins: List<String>) {
         val usual = bridge.getCallInterceptor("message") ?: return
+        val parked = Server.isParked(this)
         bridge.registerInterceptor("message") { call ->
-            // Without a name, Capacitor answers that there is no such plugin.
-            usual.intercept(if (call.optString("pluginId") in plugins) call else call.put("pluginId", ""))
+            // Until the activity closes, the old page must not act for the new library.
+            val allowed = parked == Server.isParked(this) && call.optString("pluginId") in plugins
+            usual.intercept(if (allowed) call else call.put("pluginId", ""))
         }
     }
 

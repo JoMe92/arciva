@@ -13,8 +13,8 @@ import { formatNumber } from '../../../shared/format'
 import LoadFailed from '../../../components/LoadFailed'
 import { chooseWithArrows, tabStops } from '../../../components/choiceKeys'
 
-const headingClasses = 'mb-2 text-xs font-medium text-[var(--text-muted,#6B645B)]'
-const noteClasses = 'text-xs text-[var(--text-muted,#6B645B)]'
+const headingClasses = 'mb-2 text-xs font-medium text-text-muted'
+const noteClasses = 'text-xs text-text-muted'
 
 /** Reading a RAW file is work, so not for photos that are only passed by. */
 const SETTLED_MS = 300
@@ -86,6 +86,22 @@ export function ProfileTool({
   const data = early ?? checked.data
   const isPlaceholderData = !early && checked.isPlaceholderData
   const [allShown, setAllShown] = useState(false)
+  // An edit can be copied or restored after the catalog was loaded. Only look up
+  // a missing ID, keeping the camera's own catalog in place throughout.
+  const matches = (profile: CameraProfile) => profile.id === value || profile.previous?.id === value
+  const listed = data?.profiles.find(matches)
+  const missing =
+    data?.available && !isPlaceholderData && !replaced && !listed ? value : null
+  const copied = useQuery({
+    enabled: !!missing && settledOn === photo.id,
+    queryKey: ['photo-profiles', photo.id, 'copied', missing],
+    queryFn: async ({ signal }) => {
+      const result = await fetchProfileNames(photo.id, signal, missing ?? undefined)
+      return result.profiles.find(matches) ?? null
+    },
+    staleTime: Infinity,
+    retry: false,
+  })
 
   if (isError) {
     return <LoadFailed onRetry={refetch}>{t('The profiles could not be loaded.')}</LoadFailed>
@@ -105,12 +121,26 @@ export function ProfileTool({
     .filter((profile) => profile.in_camera)
     .sort((a, b) => Number(b.id === data.used) - Number(a.id === data.used))
   const newer = others.filter((profile) => !profile.in_camera)
-  const current = data.profiles.find((profile) => profile.id === value)
+  const saved = listed ?? copied.data
+  const current =
+    saved?.previous?.id === value
+      ? {
+          ...saved.previous,
+          name: t('v1 · {name}', { name: saved.name }),
+          in_camera: saved.in_camera,
+        }
+      : saved
+  if (current && !replaced && !data.profiles.includes(current)) {
+    // A different maker does not belong under “other cameras of this maker”.
+    if (copied.data || current.in_camera) own.push(current)
+    else newer.push(current)
+  }
   // Also after the profile was copied from a photo of another camera.
   const newerShown = allShown || newer.some((profile) => profile.id === value)
 
+  const lookingUp = missing && copied.isPending
   const isChosen = (profile: CameraProfile) =>
-    !replaced && (profile === standard ? value === null || !current : value === profile.id)
+    !replaced && !lookingUp && (current ?? standard) === profile
   const shownProfiles = [standard, ...own, ...(newerShown ? newer : [])]
   const stops = tabStops(shownProfiles, isChosen)
   const option = (profile: CameraProfile) => {
@@ -137,11 +167,11 @@ export function ProfileTool({
         onClick={() => onChange(id)}
         className={`flex min-w-0 flex-col overflow-hidden rounded-xl border text-left disabled:opacity-60 ${
           active
-            ? 'border-[var(--primary,#A56A4A)] bg-[var(--sand-100,#F3EBDD)] ring-1 ring-[var(--primary,#A56A4A)]'
-            : 'border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)]'
+            ? 'border-primary bg-surface-muted ring-1 ring-primary'
+            : 'border-border bg-surface'
         }`}
       >
-        <span className="relative block aspect-[3/2] w-full bg-[var(--surface-muted,#F3EBDD)]">
+        <span className="relative block aspect-[3/2] w-full bg-surface-muted">
           {isPlaceholderData ? null : (
             <img
               src={
@@ -164,10 +194,10 @@ export function ProfileTool({
             <span className="badge badge--photo absolute left-1 top-1">{t('In camera')}</span>
           ) : null}
         </span>
-        <span className="block truncate px-2 py-1.5 text-[12px] font-semibold text-[var(--text,#1F1E1B)]">
+        <span className="block truncate px-2 py-1.5 text-[12px] font-semibold text-text">
           {profile.name}
           {profile.measured ? null : (
-            <span aria-hidden="true" className="font-normal text-[var(--text-muted,#6B645B)]">
+            <span aria-hidden="true" className="font-normal text-text-muted">
               {' '}
               ≈
             </span>
@@ -218,13 +248,13 @@ export function ProfileTool({
         )
       ) : null}
       <p className={noteClasses}>
-        {replaced ? null : (
+        {replaced || lookingUp ? null : (
           <>
             <span className="font-semibold">{shown.name}:</span> {fromServer(shown.description)}.
           </>
         )}
-        {data.profiles.some((profile) => !profile.measured)
-          ? ` ${t('≈ is an approximation from the description of the maker, the others were measured from photos.')}`
+        {shownProfiles.some((profile) => !profile.measured)
+          ? ` ${t('≈ marks an approximation. The other profiles were measured from photos.')}`
           : null}
       </p>
     </div>

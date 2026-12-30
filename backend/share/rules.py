@@ -39,6 +39,7 @@ class Visitor(BaseModel):
 
 
 class Mark(BaseModel):
+    version: Annotated[int, Field(ge=1)] | None = None
     chosen: bool = False
     stars: Annotated[int, Field(ge=0, le=5)] = 0
 
@@ -66,6 +67,7 @@ class Shape(BaseModel):
 
 
 class Comment(BaseModel):
+    version: Annotated[int, Field(ge=1)] | None = None
     number: int | None = None
     text: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
@@ -86,7 +88,7 @@ class Message(BaseModel):
 
 
 class Limits:
-    """Counts in memory. The host is one process, and an address is never written down."""
+    """One process counts in memory. Addresses are never written to disk."""
 
     def __init__(self) -> None:
         self._times: dict[tuple[str, str], deque[float]] = {}

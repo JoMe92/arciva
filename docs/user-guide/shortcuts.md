@@ -1,6 +1,14 @@
 # Keyboard shortcuts and right-click
 
-Press `?` on any page to see its shortcuts. On a Mac, use `Cmd` instead of `Ctrl`.
+Press `?` on a page to see its shortcuts. Leave text fields and close menus and dialogs first. On a Mac, use `Cmd` instead of `Ctrl` and the key above Return for `Delete`.
+
+## Menus and choices
+
+The three dots **⋮** beside a name open the actions for that item. On a phone the menu opens at the bottom. With the keyboard, focus the button and press ↓ for the first command or ↑ for the last. Use the arrow keys or the first letter to move, Enter to choose and Esc to return to the button. Right-clicking in the menu leaves this menu open.
+
+Choose a row with a switch anywhere along the row. The setting changes and the menu closes. Commands that remove or delete are grouped at the end. An entry ending in “…” asks for more information or a decision.
+
+A field that lists options shows its current value. An arrow before a heading shows or hides details in place. Closing the details keeps the values you entered.
 
 ## Right-click
 
@@ -18,177 +26,319 @@ A right-click shows what you can do, with the shortcut beside it:
 - If you right-click one of several selected photos, the menu is for **all of them**. The top line says how many.
 - Videos can be neither turned nor edited, so their menu leaves these entries out.
 - **Without a mouse:** `Shift`+`F10` or the menu key opens the menu, the arrow keys move in it, `Enter` chooses and `Esc` closes it.
-- **On an Android phone or tablet**, hold a finger on a photo in the grid to select it. The actions are then at the bottom.
+- **On a touch screen**, hold a finger on a photo in the grid to select it. On a phone the actions appear at the bottom. A right-click with a mouse or pen opens the menu.
 - In text fields and on selected text, the menu of the browser appears, to copy and to correct the spelling. `Shift` with a right-click shows it everywhere.
 
 ## Everywhere
 
+An inner edge marks the current choice, both under **Appearance** in the settings and on **Grid** or **List** in the library. Press `Tab` to move the outer focus ring from **Grid** to **List** without changing the view.
+
 | Key | Effect |
 | --- | --- |
 | `?` | Show the shortcuts of this page |
-| `Shift`+`P` | Projects |
-| `Shift`+`L` | Library |
-| `Shift`+`A` | Archive |
-| `A` | Open or close the [assistant](suggestions.md#assistant), once it is switched on. Also beside a dialog |
-| `Shift`+`F10` | Open the menu of what has the focus |
+| `Shift` + `P` | Projects |
+| `Shift` + `L` | Library |
+| `Shift` + `A` | Archive |
+| `Shift` + `F10` | Open the menu of what has the focus |
+| Menu key | Open the same menu |
 
-## In a project
+## Assistant
 
 | Key | Effect |
 | --- | --- |
-| `G` / `D` | Grid / detail view |
-| `←` `→` | Move between photos |
-| `↑` `↓` | Photo above / below (grid) |
+| `A` | Open or close the [assistant](suggestions.md#assistant) when AI functions are on. Also beside a dialog, except when Arciva asks before deleting |
+
+### Assistant divider
+
+When the assistant is beside the page, use `Tab` to reach its divider.
+
+| Key | Effect |
+| --- | --- |
+| Left / Right arrows | Change the width of the assistant |
+| `Home` / `End` | Set the smallest or largest width |
+
+## Projects
+
+| Key | Effect |
+| --- | --- |
+| `N` | New project |
+| `/` | Search the projects |
+
+## Archive
+
+| Key | Effect |
+| --- | --- |
+| `/` | Search the archived projects |
+
+## In a project
+
+### Look and move
+
+On a phone or in a narrow window, `Ctrl`+`A` selects all photos shown in the grid. The arrow keys, `Home` and `End` select one photo, or a range with `Shift`. The ticks and count show which photos you can rate or remove, even after resizing the window. Press `Esc` or choose **Done** to end the selection.
+
+| Key | Effect |
+| --- | --- |
+| `/` | Go to the search in **Filters** |
+| `Enter` in the search | [Search by meaning](suggestions.md#search-by-meaning), if it is ready |
+| `G` | Grid view |
+| `D` | Detail view |
+| Left / Right arrows | Move between photos |
+| Up / Down arrows | Photo above / below in the grid |
 | `Home` / `End` | First / last photo |
-| `Shift` with an arrow key, `Home` or `End` | Select all photos on the way (grid) |
-| `Enter` | Open the photo (grid) |
+| `Shift` + arrow keys | Select all photos on the way in the grid |
+| `Shift` + `Home` / `End` | Select to the first or last photo in the grid |
+| `Shift` + click | Select a range of photos |
+| `Enter` | Open the photo in the grid |
 | `F` | Show only the photo |
-| `Z`, or a double click | Show every pixel (100 %), and back to the whole photo |
+| `Z` | Show every pixel (100 %) and back to the whole photo, as with a double click |
 | `+` / `-` | Zoom in / zoom out |
 | `I` | Info |
-| `1` to `5` | Stars. The same key again removes them |
-| `Shift`+`1` to `5` | Stars, and on to the next photo |
+| Hold `B` | Show the photo without edits while **Photo** is selected in the layers |
+| `H` | Histogram |
+| `J` | Mark lost highlights and shadows while the histogram is shown |
+| `S` | Slideshow of the selected photos, or of all |
+| `Esc` | Close, or show the controls again. In the desktop project grid, return to one selected photo |
+
+### Choose and rate
+
+| Key | Effect |
+| --- | --- |
+| `1-5` | Stars. The same key again takes them away. With `Shift`, go on to the next photo |
 | `0` | Remove the stars |
 | `P` / `X` | Pick / reject. The same key again takes it back |
 | `U` | Remove pick and reject |
-| `6` `7` `8` `9` | Red, yellow, green, blue label. The same key again removes it. Purple has no key |
-| `N` | [Film development](film.md), if **Analog photography** is switched on |
-| `Q` | Edit the photo |
-| `Shift`+`Q` | Automatic corrections for all photos (grid) |
-| `B` (hold) | Show the photo without edits |
-| `Y` | Before and after side by side |
-| `H` | Histogram |
-| `J` | Mark lost highlights and shadows, while the histogram is shown |
-| `C` / `V` | Copy / paste edits |
-| `Shift`+`V` | Choose which edits to paste |
-| `R` / `Shift`+`R` | Turn right / left |
-| `Shift`+`C` | Compare two to four selected photos |
-| `S` | Slideshow of the selected photos, or of all |
-| `Ctrl`+`A` | Select all photos |
-| `Ctrl`+`G` / `Ctrl`+`Shift`+`G` | Stack the selected photos / dissolve the stack |
-| `Shift`+`S` | Open or close the stack |
-| `Ctrl`+`Z` / `Ctrl`+`Shift`+`Z` | Undo / redo. Counts for edits, stars, labels, picks, rejects and stacks |
-| `E` | Export |
-| `Ctrl`+`S` | Save the edits now |
-| `Delete` | Remove from the project (the photo stays in the library) |
-| `Alt`+`[` / `Alt`+`]` | Hide / show the left panel |
-| `Esc` | Close, or show the controls again |
+| `6` / `7` / `8` / `9` | Red, yellow, green, blue label. The same key again removes it. Purple has no key |
+| `Ctrl` + `A` | Select all photos in the grid |
+| `Esc` | On a desktop, return to one selected photo in the grid. On a phone, end selection |
+| `Shift` + `C` | Compare two to four selected photos |
+| `Ctrl` + `G` | Stack the selected photos. Add `Shift` to dissolve the stack |
+| `Shift` + `S` | Open or close the stack |
 
-While a layer is chosen, its mask has keys of its own. To see the photo without edits or to export with `E`, choose **Photo** in the layers first.
+### Edit
+
+| Key | Effect |
+| --- | --- |
+| `Q` | Edit the photo |
+| `Shift` + `Q` | Automatic corrections for all photos in the grid |
+| `C` / `V` | Copy / paste edits |
+| `Shift` + `V` | Choose which edits to paste |
+| `R` / `Shift` + `R` | Turn right / left |
+| `Ctrl` + `Z` | Undo edits, stars, labels, picks, rejects and stacks. Add `Shift` to redo |
+| `Ctrl` + `S` | Save the edits now |
+| `E` | Export with no layer selected |
+| `Delete` | Remove from the project. The photo stays in the library |
+
+### Film development
+
+| Key | Effect |
+| --- | --- |
+| `N` | Open [Film development](film.md) when **Analog photography** is on or the photo already has a development. The photo must be on the server |
+
+### With a layer chosen
+
+To see the photo without edits or to export with `E`, choose **Photo** in the layers first.
 
 | Key | Effect |
 | --- | --- |
 | `B` | Brush |
 | `E` | Brush that removes |
-| `Alt` (hold) | Change between adding and removing |
+| Hold `Alt` | Switch between adding and removing while brushing |
 | `M` | Show or hide the mask |
-| `O` | Dodge & Burn: change between lightening and darkening |
+| `O` | Switch between lightening and darkening in Dodge & Burn |
+| Up / Down arrows | Move a layer when its handle has the focus |
+
+### Mask and repair tools
+
+| Key | Effect |
+| --- | --- |
 | `[` / `]` | Smaller / larger brush, also for repairs |
+| `,` / `.` | Harder / softer edge of the mask brush |
+| `Esc` | Put the tool away |
 
-While a mask or a repair is being made, `Esc` puts the tool away.
+If your keyboard needs `AltGr` to type `[` or `]`, use it as usual to change the brush size.
 
-If you choose **Object**, **Gradient** or **Circle** with `Enter`, you go on at the photo at once: move the cross or the handle with the arrow keys. `Tab` leads to the next handle, and `Esc` back to the tool.
+While a tool is active on the photo, the arrow keys, `Home` and `End` stay on that photo. Rating shortcuts are paused too. Use `Tab` to reach a handle, such as the source of a repair, and the arrow keys to move it. Press `Esc` to put the tool away. Closing its section or the editing panel also ends it. The mask brush stays ready while you adjust the same layer.
 
-While cropping: arrow keys move the frame, `Shift` with arrow keys changes its size, `Enter` confirms, `Esc` cancels. To use the arrow keys, press `Tab` until the frame has the focus, or click it.
+### Mask and repair handles
 
-## Sliders and curves
+Choose **Gradient** or **Circle** with the keyboard to go straight to the photo.
+
+| Key | Effect |
+| --- | --- |
+| `Enter` / `Space` | Place a new gradient or circle in the middle of the photo |
+| `Tab` | Go to the next handle |
+| Arrow keys | Move the focused handle of a gradient, ellipse or repair source |
+| `Shift` + arrow keys | Move five times as far |
+| `Esc` | Return to the tool |
+
+### Choosing a point on the photo
+
+Choose **Object** or a colour picker with the keyboard to move a cross on the photo.
+
+| Key | Effect |
+| --- | --- |
+| Arrow keys | Move the cross |
+| `Shift` + arrow keys | Move five times as far |
+| `Enter` / `Space` | Choose the point under the cross |
+| `Esc` | Return to the tool |
+
+### Lines in Geometry
+
+In [Geometry](editing.md#straighten-buildings), add an upright or level line, or choose **Change lines**.
+
+| Key | Effect |
+| --- | --- |
+| `Tab` | Go to the next end of a line |
+| Arrow keys | Move the focused end |
+| `Shift` + arrow keys | Move five times as far |
+| `Delete` | Remove the line whose end has the focus |
+| `Esc` | Finish changing lines |
+
+### Before and after
+
+| Key | Effect |
+| --- | --- |
+| `Y` | Show before and after side by side |
+| Left / Right arrows | Move the line between the two views when it has the focus |
+
+### Side panels
+
+On a wide screen, use `Tab` to reach a divider.
+
+| Key | Effect |
+| --- | --- |
+| `Alt` + `[` / `]` | Hide / show the left panel |
+| Left / Right arrows | Resize the panel at the focused divider |
+| `Enter` / `Space` | Hide or show the panel at the divider |
+
+Left and Right move the divider in the direction of the arrow. When a panel is closed, the arrow towards the photo opens it at its previous width. Your photo and selection stay the same.
+
+### Sliders and curves
 
 These work on the slider or the point of a curve that has the focus. `Tab` leads there.
 
 | Key | Effect |
 | --- | --- |
 | Arrow keys | Move the slider by one step, or the point |
-| `←` `→` and `↑` `↓` on a colour wheel | Change its hue and its saturation |
-| `Shift` with an arrow key | Move it ten times as far |
-| `Alt` with an arrow key | Move the slider by a tenth of a step |
-| `Delete` | Remove the point of the curve |
+| `Shift` + arrow keys | Move it ten times as far |
+| `Alt` + arrow keys | Move the slider by a tenth of a step |
+| `Delete` | Remove an inner point of the curve |
 
-## Comparing photos
+### Color wheels
+
+| Key | Effect |
+| --- | --- |
+| Arrow keys | On the focused wheel, change the hue with `←` and `→`, the saturation with `↑` and `↓` |
+| `Shift` + arrow keys | Move ten times as far |
+
+### While cropping
+
+Press `Tab` until the frame has the focus, or click it.
+
+| Key | Effect |
+| --- | --- |
+| Arrow keys | Move the frame |
+| `Shift` + arrow keys | Change the size of the frame |
+| `Enter` | Crop the photo |
+| `Esc` | Cancel |
+
+### Comparing photos
 
 | Key | Effect |
 | --- | --- |
 | `+` / `-` / `0` | Zoom in / zoom out / fit |
 | `Esc` | Close |
 
-## Slideshow
+### Slideshow
 
 | Key | Effect |
 | --- | --- |
+| `Tab` / `Shift`+`Tab` | Show the controls and move through them forwards / backwards |
 | `Space` | Pause / play |
-| `←` `→` | Photo before / after |
+| Left / Right arrows | Photo before / after |
 | `Esc` | Close |
 
 ## Library
+
+In the grid or list, use `Tab` or click a photo to give it the focus.
 
 | Key | Effect |
 | --- | --- |
 | `/` | Search |
 | `Enter` in the search | [Search by meaning](suggestions.md#search-by-meaning), if it is ready |
-| Arrow keys, `Home`, `End` | Move between the photos, once one of them has the focus (`Tab` or a click) |
+| Arrow keys | Move between photos |
+| `Home` / `End` | First / last photo |
 | `Enter` | Open the photo |
 | `Space` | Select the photo |
-| `Shift` with an arrow key | Select all photos on the way |
-| `Ctrl`+`A` | Select all photos |
+| `Shift` + arrow keys | Select all photos on the way |
+| `Shift` + `Home` / `End` | Select to the first or last photo |
+| `Shift` + click | Select all photos from the last one you clicked |
+| `Ctrl` + `A` | Select all photos |
 | `L` | Add the selected photos to a project |
 | `E` | Export the selected photos |
-| `R` / `Shift`+`R` | Turn the selected photos right / left |
+| `R` / `Shift` + `R` | Turn the selected photos right / left |
 | `Delete` | **Move the selected photos to the trash** |
 | `Esc` | End the selection |
+
+When choosing photos from the library for a project, `Ctrl` + `A` and `Shift` + click also work in the picker.
 
 ## Open photo in the library
 
 | Key | Effect |
 | --- | --- |
-| `←` `→` | Move between photos |
+| Left / Right arrows | Move between photos |
 | `+` / `-` / `0` | Zoom in / zoom out / fit |
 | `F` | Show only the photo |
 | `I` | Info |
 | `L` | Add to a project |
 | `E` | Export |
-| `R` / `Shift`+`R` | Turn right / left |
+| `R` / `Shift` + `R` | Turn right / left |
 | `Delete` | **Move to trash** |
 | `Esc` | Close |
-
-## Choosing photos in the library, or for a project
-
-| Key | Effect |
-| --- | --- |
-| `Ctrl`+`A` | Select all photos that are shown |
-| `Shift`+click | Select all photos from the last one you clicked |
 
 ## Trash
 
 | Key | Effect |
 | --- | --- |
-| Arrow keys, `Home`, `End` | Move between the photos, once one of them has the focus |
+| Arrow keys | Move between photos once one has the focus |
+| `Home` / `End` | First / last photo |
 | `Enter` | Open the photo |
 | `Space` | Select the photo |
-| `Shift` with an arrow key | Select all photos on the way |
-| `Ctrl`+`A` | Select all photos |
+| `Shift` + arrow keys | Select all photos on the way |
+| `Shift` + `Home` / `End` | Select to the first or last photo |
+| `Shift` + click | Select a range of photos |
+| `Ctrl` + `A` | Select all photos |
 | `Delete` | **Delete the selected photos for good.** Arciva asks before |
 | `Esc` | End the selection |
 
-In an open photo of the trash, `←` `→`, `+` / `-` / `0`, `F` and `Esc` work as in the library, and `Delete` deletes the photo for good, after a question.
-
-## Similar photos
-
-These work in an open photo.
+## Open photo in the trash
 
 | Key | Effect |
 | --- | --- |
-| `←` `→` | Move between photos |
-| `X` or `Delete` | Mark for the trash, or remove the mark |
+| Left / Right arrows | Move between photos |
+| `+` / `-` / `0` | Zoom in / zoom out / fit |
+| `F` | Show only the photo |
+| `Delete` | **Delete the photo for good.** Arciva asks before |
+| `Esc` | Close |
+
+## Open photo in the similar photos
+
+| Key | Effect |
+| --- | --- |
+| Left / Right arrows | Move between photos |
+| `X` / `Delete` | Mark for the trash, or remove the mark |
 | `+` / `-` / `0` | Zoom in / zoom out / fit |
 | `Esc` | Back to the groups |
 
-## Sorting out one by one
+## Sort out one by one
 
 | Key | Effect |
 | --- | --- |
-| `↑` | Keep the photo |
-| `↓` or `Delete` | Move to the trash |
-| `←` `→` | Move between photos |
-| `Ctrl`+`Z` | Take back the last decision |
+| Up arrow | Keep the photo |
+| Down arrow | Move to the trash |
+| `Delete` | Move to the trash |
+| Left / Right arrows | Move between photos |
+| `Ctrl` + `Z` | Take back the last decision |
 | `+` / `-` / `0` | Zoom in / out / fit |
 | `Esc` | Back to the groups |
 
@@ -197,16 +347,9 @@ These work in an open photo.
 | Key | Effect |
 | --- | --- |
 | `Tab` | Go to the next photo or text |
-| `←` `→` `↑` `↓` | Move what is chosen by one millimetre or pixel, with `Shift` by ten |
+| Arrows | Move what is chosen by one millimetre or pixel, with `Shift` by ten |
 | `Delete` | Remove it from the page |
 | `Esc` | Choose nothing |
 | `Alt` + drag | Move without snapping to lines |
 | `Shift` + drag a corner | Keep the proportions |
-| `Ctrl`+`Z` | Undo, with `Shift` redo |
-
-## Projects page
-
-| Key | Effect |
-| --- | --- |
-| `N` | New project |
-| `/` | Search |
+| `Ctrl` + `Z` | Undo, with `Shift` redo |

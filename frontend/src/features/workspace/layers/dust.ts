@@ -1,12 +1,16 @@
 import type { FoundDust } from '../../../shared/api/editTools'
 import type { QuickFixState } from '../quickFixState'
 import type { Position, Repair, RetouchStep, Stroke } from './types'
+import type { PhotoTool } from './useLocalEdits'
 
 /** The server takes no more. */
 const MAX_STEPS = 500
 /** How certain the server has to be at both ends of the slider. */
 const [STRICT, OPEN] = [0.75, 0.25]
 export const DEFAULT_SENSITIVITY = 0.5
+
+export const isRetouchTool = (tool: PhotoTool | null) =>
+  tool != null && ['heal', 'clone', 'remove', 'dust'].includes(tool.type)
 
 export const isDust = (step: RetouchStep): step is Repair => step.type !== 'patch' && !!step.dust
 

@@ -1,9 +1,8 @@
-import { FIRST_PHOTOS, projectAssetsPath } from '../shared/api/assets'
+import { requestFirstPhotos } from '../shared/api/assets'
 import { requestEarly, requestKept } from '../shared/api/early'
 import { libraryStartPath } from '../shared/api/hub'
 import { similarPath } from '../shared/api/similar'
 import { rememberedFilters, rememberedSource } from '../shared/sourceFilter'
-import { storedPhotoOrder } from '../shared/photoOrder'
 
 /** The code of each page, loaded when it is needed. */
 export const pages = {
@@ -40,7 +39,7 @@ export function startPage(pathname: string) {
   if (project) {
     code = pages.workspace
     requestEarly(`/v1/projects/${project}`)
-    requestEarly(projectAssetsPath(project, storedPhotoOrder(), FIRST_PHOTOS))
+    requestFirstPhotos(project)
   } else if (pathname === '/' || pathname === '/archive') {
     requestKept('/v1/projects')
   } else if (pathname === '/library' || pathname === '/hub') {

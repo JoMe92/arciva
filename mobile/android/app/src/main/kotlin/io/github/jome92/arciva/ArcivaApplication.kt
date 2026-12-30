@@ -13,6 +13,7 @@ class ArcivaApplication : Application() {
             if (!Server.isAlone(this)) Server.startAlone(this)
             return
         }
+        if (Server.isParked(this)) return
         OldCookies.cleanOnce(this)
         thread(name = "backup-catch-up") {
             Downloads.takeOver(this)

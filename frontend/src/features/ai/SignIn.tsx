@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { cancelCodexSignIn, startCodexSignIn, waitingForCodex } from '../../shared/api/ai'
 import { useServerCan } from '../../shared/hooks/useServerCan'
 import { useAuth } from '../auth/AuthContext'
 import { AI_KEY, SEARCH_KEY } from './useAi'
+import CopyButton from '../../components/CopyButton'
 import LoadFailed from '../../components/LoadFailed'
 import HelpLink from '../../components/HelpLink'
 import { rich, t } from '../../shared/i18n'
@@ -28,34 +29,10 @@ export default function SignIn({ program, command, codex }: Props) {
   )
 }
 
-function Copy({ value, label }: { value: string; label: string }) {
-  const [copied, setCopied] = useState(false)
-  useEffect(() => {
-    if (!copied) return
-    const timer = window.setTimeout(() => setCopied(false), 2000)
-    return () => window.clearTimeout(timer)
-  }, [copied])
-
-  if (!navigator.clipboard) return null
-  return (
-    <button
-      type="button"
-      className="btn btn--secondary"
-      onClick={() =>
-        void navigator.clipboard.writeText(value).then(
-          () => setCopied(true),
-          () => undefined
-        )
-      }
-    >
-      {copied ? t('Copied') : label}
-    </button>
-  )
-}
-
 type Details = Pick<Props, 'command' | 'program'>
 
 function Command({ program, command }: Details) {
+  const shown = useRef<HTMLElement>(null)
   return (
     <>
       <ol className="list-decimal space-y-1 pl-5 text-footnote">
@@ -68,11 +45,14 @@ function Command({ program, command }: Details) {
         </li>
         <li>{t('Open the link it shows, sign in, and come back here.')}</li>
       </ol>
-      <code className="block select-all rounded-card border border-border bg-surface-subtle px-3 py-2.5 text-caption [overflow-wrap:anywhere]">
+      <code
+        ref={shown}
+        className="block select-all rounded-card border border-border bg-surface-subtle px-3 py-2.5 text-caption [overflow-wrap:anywhere]"
+      >
         {command}
       </code>
       <div className="flex flex-wrap items-center gap-3">
-        <Copy value={command} label={t('Copy command')} />
+        <CopyButton key={command} shown={shown} text={command} label={t('Copy command')} />
         <span role="status" className="text-footnote text-text-muted">
           {t('Waiting for your sign-in…')}
         </span>
@@ -89,6 +69,7 @@ function Command({ program, command }: Details) {
 }
 
 function DeviceSignIn({ program, command }: Details) {
+  const shown = useRef<HTMLElement>(null)
   const { user } = useAuth()
   const [terminal, setTerminal] = useState(false)
   const client = useQueryClient()
@@ -122,8 +103,10 @@ function DeviceSignIn({ program, command }: Details) {
             )}
           </p>
           <div className="flex flex-wrap items-center gap-3">
-            <code className="select-all font-semibold">{login.code}</code>
-            <Copy value={login.code} label={t('Copy code')} />
+            <code ref={shown} className="select-all font-semibold">
+              {login.code}
+            </code>
+            <CopyButton key={login.id} shown={shown} text={login.code} label={t('Copy code')} />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <a

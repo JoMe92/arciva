@@ -1,12 +1,12 @@
+// @vitest-environment node
+import { sourceFiles } from '../../shared/__tests__/sourceFiles'
 import { expect, it } from 'vitest'
 
 /* Keeps D169 to D171 of docs/design-system/findings.md from coming back. */
 
-const SOURCES = import.meta.glob<string>('/src/features/{workspace,hub}/**/*.tsx', {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-})
+const SOURCES = sourceFiles(
+  import.meta.glob('/src/features/{workspace,hub}/**/*.tsx', { query: '?raw' })
+)
 const source = (name: string) => {
   const text = SOURCES[`/src/features/workspace/components/${name}.tsx`]
   if (text === undefined) throw new Error(`${name} is gone: take it out of this test`)

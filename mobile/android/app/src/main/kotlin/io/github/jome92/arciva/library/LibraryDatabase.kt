@@ -75,6 +75,45 @@ class LibraryDatabase @VisibleForTesting constructor(
             },
             // Asked with each change of a photo.
             { it.execSQL("CREATE INDEX photosRemoved ON photos (scope) WHERE state = 'removed'") },
+            // A file can be in several libraries. Each photo ID belongs to just one of them.
+            { db ->
+                db.execSQL("ALTER TABLE places RENAME TO oldPlaces")
+                db.execSQL(
+                    """CREATE TABLE places (
+                        photo TEXT NOT NULL,
+                        volume TEXT NOT NULL,
+                        mediaId INTEGER NOT NULL,
+                        folder TEXT,
+                        name TEXT,
+                        size INTEGER,
+                        taken INTEGER,
+                        version TEXT,
+                        dated INTEGER,
+                        PRIMARY KEY (volume, mediaId, photo)
+                    )""",
+                )
+                db.execSQL("INSERT INTO places SELECT * FROM oldPlaces")
+                db.execSQL("DROP TABLE oldPlaces")
+                db.execSQL("CREATE INDEX placesOfPhoto ON places (photo)")
+                // Android may reuse the place of another file. Only this library has seen the change.
+                db.execSQL(
+                    """CREATE TRIGGER placeOfFile AFTER INSERT ON places BEGIN
+                        DELETE FROM places WHERE volume = NEW.volume AND mediaId = NEW.mediaId AND photo <> NEW.photo
+                        AND (SELECT scope FROM photos WHERE id = places.photo) = (SELECT scope FROM photos WHERE id = NEW.photo);
+                    END""",
+                )
+                // On taking a library back, the account may already have seen the same file.
+                db.execSQL(
+                    """CREATE TRIGGER movePlace BEFORE UPDATE OF scope ON photos WHEN OLD.scope <> NEW.scope BEGIN
+                        DELETE FROM places WHERE rowid IN (
+                            SELECT other.rowid FROM places mine
+                            JOIN places other ON other.volume = mine.volume AND other.mediaId = mine.mediaId
+                            JOIN photos p ON p.id = other.photo
+                            WHERE mine.photo = OLD.id AND p.scope = NEW.scope
+                        );
+                    END""",
+                )
+            },
         )
 
         /** Version 1. Never change it: whoever has it gets only the steps after it. */

@@ -6,6 +6,7 @@ import {
   formatOf,
   itemAt,
   moveItem,
+  needsItemPicker,
   newDocument,
   newPhoto,
   newText,
@@ -60,6 +61,20 @@ describe('arrange', () => {
     // The sliders begin with this space when the draft is opened again.
     expect(spacingOf({ ...page, items }, PAGE)).toEqual({ border: 0.1, gap: 0.04 })
     expect(spacingOf({ ...page, items: [photo(300, 20)] }, PAGE)).toEqual(NORMAL_SPACING)
+  })
+})
+
+describe('choosing items in a draft preview', () => {
+  it('only adds the picker below 44 px of visible width or height or for a covered centre', () => {
+    const first = photo(0, 0)
+    const second = photo(200, 0)
+    expect(needsItemPicker([first, second], PAGE, 440)).toBe(false)
+    expect(needsItemPicker([first, second], PAGE, 439)).toBe(true)
+    expect(needsItemPicker([photo(960, 0)], PAGE, 1000)).toBe(true)
+    expect(needsItemPicker([photo(0, -70)], PAGE, 1000)).toBe(true)
+    expect(needsItemPicker([first, photo(99, 0)], PAGE, 1000)).toBe(true)
+    expect(needsItemPicker([first, photo(120, 0)], PAGE, 1000)).toBe(false)
+    expect(needsItemPicker([], PAGE, 100)).toBe(false)
   })
 })
 

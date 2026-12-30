@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import Field from '../../components/Field'
 import ModalShell from '../../components/modals/ModalShell'
 import OptionCards from '../../components/OptionCards'
 import { addColorProfile, type FilmDocument } from '../../shared/api/colorProfiles'
@@ -71,39 +72,42 @@ export function NewFilmDialog({
           if (ready) create.mutate()
         }}
       >
-        <label className="field-label">
-          {t('Name')}
-          <input
-            className="field"
-            value={name}
-            maxLength={80}
-            autoFocus
-            autoComplete="off"
-            placeholder={t('Portra 400, my scanner')}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </label>
+        <Field label={t('Name')}>
+          {(field) => (
+            <input
+              {...field}
+              value={name}
+              maxLength={80}
+              autoFocus
+              autoComplete="off"
+              placeholder={t('Portra 400, my scanner')}
+              onChange={(event) => setName(event.target.value)}
+            />
+          )}
+        </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="field-label">
-            {t('Film')}
-            <input
-              className="field"
-              value={film}
-              maxLength={80}
-              autoComplete="off"
-              onChange={(event) => setFilm(event.target.value)}
-            />
-          </label>
-          <label className="field-label">
-            {t('Light', undefined, 'that shines')}
-            <input
-              className="field"
-              value={light}
-              maxLength={80}
-              autoComplete="off"
-              onChange={(event) => setLight(event.target.value)}
-            />
-          </label>
+          <Field label={t('Film')}>
+            {(field) => (
+              <input
+                {...field}
+                value={film}
+                maxLength={80}
+                autoComplete="off"
+                onChange={(event) => setFilm(event.target.value)}
+              />
+            )}
+          </Field>
+          <Field label={t('Light', undefined, 'that shines')}>
+            {(field) => (
+              <input
+                {...field}
+                value={light}
+                maxLength={80}
+                autoComplete="off"
+                onChange={(event) => setLight(event.target.value)}
+              />
+            )}
+          </Field>
         </div>
         <OptionCards
           legend={t('Made from')}

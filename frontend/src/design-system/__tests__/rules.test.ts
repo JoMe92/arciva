@@ -1,12 +1,12 @@
+// @vitest-environment node
+import { sourceFiles } from '../../shared/__tests__/sourceFiles'
 import { describe, expect, it } from 'vitest'
 
 /* Keeps the findings of docs/design-system/findings.md from coming back. */
 
-const SOURCES = import.meta.glob<string>(['/src/**/*.{ts,tsx}', '!/src/**/__tests__/**'], {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-})
+const SOURCES = sourceFiles(
+  import.meta.glob(['/src/**/*.{ts,tsx}', '!/src/**/__tests__/**'], { query: '?raw' })
+)
 const FINDINGS = Object.values(
   import.meta.glob<string>('../../../../docs/design-system/findings.md', {
     query: '?raw',
@@ -29,30 +29,23 @@ const found = (pattern: RegExp, only: (path: string) => boolean = () => true) =>
       const count = [...text.matchAll(pattern)].length
       return count ? [{ path, count }] : []
     })
-const total = (places: { count: number }[]) => places.reduce((sum, { count }) => sum + count, 0)
 
-/** Pages that are part of the navigation. Those for visitors, for the login
- * and for photos that another application sends are not. */
-const inNavigation = (path: string) =>
-  path.includes('/pages/') && SOURCES[path].includes('<AppHeader') && !path.endsWith('/Share.tsx')
+const withAppHeader = (path: string) =>
+  path.includes('/pages/') && SOURCES[path].includes('<AppHeader')
 
 const SHARED_BUTTON = /\b(btn|icon-button|chip|nav-link|color-swatch|choice-tile)\b/
-const ownButtons = () =>
-  Object.values(SOURCES)
-    .flatMap((text) => text.match(/<button\b[^>]*?className=(?:"[^"]*"|\{`[^`]*`\})/g) ?? [])
-    .filter((button) => /\b(rounded|border)\b/.test(button) && !SHARED_BUTTON.test(button)).length
 
 describe('rules of the design system', () => {
   it.each([
     [
       'titles of pages outside of PageTitle',
       /<h1[^>]*className="[^"]*\btext-(xl|2xl|lg)\b/g,
-      inNavigation,
+      withAppHeader,
     ],
     [
       'own edges of a page instead of .page',
       /mx-auto[^"]*max-w-(6xl|3xl|2xl)[^"]*lg:p/g,
-      inNavigation,
+      withAppHeader,
     ],
     [
       'requests without the words for a missing connection',
@@ -60,16 +53,14 @@ describe('rules of the design system', () => {
       // Files are loaded by the editor and its workers, which say themselves what failed.
       (path: string) => /shared\/api\/(?!send|files)/.test(path),
     ],
-    [
-      'alerts of the browser',
-      /window\.(alert|confirm)\(/g,
-      (path: string) => !path.endsWith('shared/downloads.ts'),
-    ],
+    ['alerts of the browser', /window\.(alert|confirm)\(/g, () => true],
     [
       'dates in the language of the browser instead of the interface',
       /(DateTimeFormat|toLocale(Date|Time)?String)\((undefined|'default'|\))/g,
       () => true,
     ],
+    ['colors with a hex fallback (COL-2)', /var\(--[\w-]+,\s*#/g, () => true],
+    ['numeric layer overrides (SHAPE-3)', /\bz-\[-?\d+\]/g, () => true],
     ['texts below 11 px', /text-\[(\d|10)px\]/g, () => true],
     [
       'words in the bars of a phone that do not grow with the letters',
@@ -83,13 +74,13 @@ describe('rules of the design system', () => {
     expect(found(pattern, where)).toEqual([])
   })
 
-  // What older code still does. Lower the number when you repair some, never raise it.
-  it.each([
-    ['colors with a value behind the comma', 356, () => total(found(/\[var\(--[\w-]+,\s*#/g))],
-    ['levels as numbers', 15, () => total(found(/\bz-\[\d+\]/g))],
-    ['buttons from single classes', 19, ownButtons],
-  ])('has not more %s than before', (_, limit, count) => {
-    expect(count()).toBeLessThanOrEqual(limit)
+  it('has no buttons built from border and rounding classes (BTN-2)', () => {
+    const own = Object.entries(SOURCES).flatMap(([path, text]) =>
+      (text.match(/<button\b[^>]*?className=(?:"[^"]*"|\{`[^`]*`\})/g) ?? [])
+        .filter((button) => /\b(rounded|border)\b/.test(button) && !SHARED_BUTTON.test(button))
+        .map(() => path)
+    )
+    expect(own).toEqual([])
   })
 
   it('knows every finding by one number, and the test that guards it', () => {

@@ -2,14 +2,21 @@
 
 ## From your device
 
-1. Open **Import** in a project, or in the library.
-2. Choose **From this device**, or on a computer **A whole folder**. You can also drop photos, videos and folders onto the window.
-3. Check the photos and take out those you do not want.
-4. Start the import.
+Where you start decides where the photos go.
+
+- **In a project**, choose **Import** in the header above the photos. The window shows the project name. You can also add photos [from the library](#from-the-library).
+- **In the library**, choose **Import** in the header. The photos go into the library without a project, even when you are looking at one project's photos. On a touch screen, choosing files starts the import right away. When importing a [memory card](phone.md#import-a-memory-card), you can also name a new project.
+- **On the Projects page**, open **Import** beside **New project**, or **+** on a phone. Choose **Import photos into the library**. As soon as you choose the files, the import starts and the library opens.
+
+When the import window opens, choose **From this device**. With a mouse you can also choose **A whole folder** or drop photos, videos and folders onto the window. Check the photos, take out any you want to leave out and start the import.
+
+If Arciva cannot read a file or folder, **Show more names** reveals any paths that did not fit in the warning. Check whether you can open them on your device and choose them again. You can import the other photos meanwhile.
 
 ![The import window with the choice between device and library](images/import.webp "Choose files, drop them, or take photos from the library.")
 
-The import continues in the background while you look at other pages, and photos appear as soon as they are ready. **Keep Arciva open**, as a tab of the browser or as a program, until all photos are uploaded. If you close it earlier, the photos that are not uploaded yet are left out. A browser asks before that, **the window of the [desktop application](../desktop.md) does not**. To go on, import the folder again: what arrived is not stored twice. Only the app for Android can [send photos while it is closed](phone.md#get-photos-from-the-phone-into-arciva).
+The import continues in the background while you look at other pages, and photos appear as soon as they are ready. **Keep Arciva open** until all photos are uploaded. If you close it earlier, the browser or the [desktop application](../desktop.md) asks first, even if the import is paused. In the desktop application, choose **Cancel** on Windows or **Keep working** on Linux, or press **Escape**. The import continues or stays paused as before.
+
+If you close Arciva anyway, photos that have not arrived are left out. Import the folder again to add them. Arciva skips the photos it already has. Only the app for Android can [send photos while it is closed](phone.md#get-photos-from-the-phone-into-arciva).
 
 Once all photos are uploaded, nothing is lost any more. The server prepares them alone, also when the browser is closed. In the desktop application, the server ends with the window, and prepares the rest at the next start.
 
@@ -29,6 +36,10 @@ Press the ring in the header, then **Show queue**. You see:
 - which photos are being sent now, and what comes next
 - the progress of each folder
 - photos that failed, with the reason and **Try again**
+
+Use **Show more failed uploads** or **Show more folders** to see the rest of a long list. **Try again** retries every failed upload, including those further down the list. The result stays visible while you read it.
+
+**Hide queue** closes the details. A running import continues and a paused one stays paused.
 
 **Pause** holds the import until you press **Go on**, for example while you need the connection for something else. **Stop import** leaves out the photos that still wait. What arrived stays, and if you import the folder again later, nothing is stored twice.
 

@@ -2,6 +2,8 @@
 
 The screenshots show a test library, not photos of users. The photos come from [StockSnap](https://stocksnap.io/) and are free to use without conditions ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)). Camera data, dates and projects are made up. Some photos were changed to show duplicates, a tilted horizon and a dark photo, or turned into scans of film. The places on the map are made up as well.
 
+The shared gallery in [gallery.webp](gallery.webp) uses the [coast illustration](../../../frontend/src/design-system/coast.svg) from the design system.
+
 | Photo | By |
 | --- | --- |
 | [Mountains Lake](https://stocksnap.io/photo/mountains-lake-WL4Q1JLUDJ) | Bonnie Moreland |

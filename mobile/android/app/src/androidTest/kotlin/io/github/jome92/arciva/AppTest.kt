@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Process
 import android.provider.DocumentsContract
 import android.provider.MediaStore
+import android.util.Log
 import android.webkit.CookieManager
 import androidx.core.content.FileProvider
 import androidx.exifinterface.media.ExifInterface
@@ -25,6 +26,8 @@ import androidx.webkit.ProxyConfig
 import androidx.webkit.ProxyController
 import androidx.webkit.WebViewFeature
 import androidx.work.ExistingWorkPolicy
+import com.getcapacitor.CapConfig
+import com.getcapacitor.Logger
 import io.github.jome92.arciva.backup.BackupLog
 import io.github.jome92.arciva.backup.BackupQueue
 import io.github.jome92.arciva.backup.BackupSchedule
@@ -180,6 +183,7 @@ class AppTest {
                 }
                 "/v1/uploads/complete" -> json.setBody("""{"status": "QUEUED"}""")
                 "/auth/me" -> if (signedIn) json.setBody("""{"id": "me", "email": "me@example.com"}""") else json.setResponseCode(401).setBody("""{"detail": "Not logged in"}""")
+                "/auth/signup" -> json.setBody("""{"open": false, "needs_code": false}""")
                 else -> upload(request)?.let(json::setBody) ?: json.setResponseCode(404).setBody("""{"detail": "From the server"}""")
             }
         }
@@ -367,6 +371,102 @@ class AppTest {
         await("Capacitor.nativePromise('$fact: \"DELETE FROM facts WHERE scope = '' AND name = 'test'\"}]})")
     }
 
+    /** A phone that was updated with a server and login already in place. */
+    @Test
+    fun switchesLibrariesWhileTheServerIsOff() {
+        val identity = newKey()
+        key = identity
+        openSignedIn()
+        val library = Library(context)
+        val account = library.scope()!!
+        val cookie = WebCookies(context, origin)
+        val rules = BackupSettings(context)
+        val mine = Rule("mine", emptySet(), "7", "Only in the account", mobileData = false, from = 5)
+        val state = "Capacitor.nativePromise('ArcivaServer', 'state').then(s => [s.alone, s.parked, s.canSwitch].join())"
+        fun switch(phone: Boolean) {
+            val label = if (phone) "Phone|Handy" else "Cloud"
+            val button = "[...document.querySelectorAll('button[aria-pressed=false]')].find(b => /^($label)$/.test(b.textContent))"
+            waitFor("choice of $label", "!!$button")
+            run("$button.click()")
+            val page = if (phone) Server.NONE else origin
+            waitFor("library at $page", "location.origin === '$page' && document.readyState === 'complete'")
+        }
+        try {
+            assertEquals("ok:false,false,true", await(state))
+            assertEquals(TestIdentity.publicKey(identity), Server.key(context))
+            assertEquals("session=me", cookie.read())
+            putShared(1, Offline.known(context))
+            rules.connect("me", listOf(mine))
+            reachable = false
+            switch(true)
+            assertEquals("ok:true,true,true", await(state))
+            assertNull(Server.saved(context))
+            assertNull(Offline.owner)
+            assertNull(Offline.account(context))
+            assertNull(cookie.read())
+            assertNull(library.scopeOf("me"))
+            assertEquals("", library.scope())
+            assertEquals("ok:", sharedNow())
+            assertFalse(rules.enabled)
+            assertEquals(BackupWork.End.WAITS, BackupWork(context, false, { false }, {}).run())
+            assertThrows(IOException::class.java) { Server.check(context, origin) }
+            assertThrows(IOException::class.java) { Server.check(context, "https://example.invalid") }
+            assertTrue(await("Capacitor.nativePromise('ArcivaServer', 'disconnect', {})").startsWith("error:"))
+            assertTrue(await("Capacitor.nativePromise('ArcivaServer', 'connect', {address: '$origin'})").startsWith("error:"))
+
+            val asked = paths.size
+            putShared(2, Offline.known(context))
+            openAgain()
+            assertEquals("ok:true,true,true", await(state))
+            assertEquals("ok:2.jpg", sharedNow())
+            assertEquals("ok:504", await("fetch('/auth/me').then(r => r.status)"))
+            assertEquals(asked, paths.size)
+            await("Capacitor.nativePromise('ArcivaShare', 'forget', {})")
+
+            // Still without a server response. The kept answer opens the account.
+            switch(false)
+            waitFor("project list from this phone", "!!document.querySelector('a[href=\"/library\"]')")
+            assertEquals("ok:false,false,true", await(state))
+            assertEquals(origin, Server.saved(context))
+            assertEquals(TestIdentity.publicKey(identity), Server.key(context))
+            assertEquals("session=me", WebCookies(context, origin).read())
+            assertEquals(account, library.scope())
+            assertEquals("ok:1.jpg", sharedNow())
+            assertTrue(rules.enabled)
+            assertEquals(listOf(mine), rules.rules)
+            assertTrue(loggedOut.isEmpty())
+            assertTrue(announced.isEmpty())
+        } finally {
+            rules.disconnect()
+            rules.save("me", emptyList())
+            BackupSchedule.update(context)
+            SharedPhotos.folder(context).forgetAll(Offline.known(context))
+        }
+    }
+
+    @Test
+    fun aLateAnswerCannotChangeTheLoginAfterSwitchingTwice() {
+        openSignedIn()
+        val old = Offline.server!!
+        val release = CountDownLatch(1)
+        late.set(release)
+        val answer = CompletableFuture.supplyAsync { old.answer("/auth/me")!!.status }
+        try {
+            val until = System.currentTimeMillis() + 20_000
+            while (late.get() != null && System.currentTimeMillis() < until) Thread.sleep(50)
+            assertNull("Nobody asked the server.", late.get())
+            assertTrue(Offline.switchLibrary(context, phone = true, moved = null))
+            assertFalse(Offline.switchLibrary(context, phone = true, moved = null))
+            assertTrue(Offline.switchLibrary(context, phone = false, moved = null))
+            openAgain()
+        } finally {
+            release.countDown()
+        }
+        assertEquals(200, answer.get(20, TimeUnit.SECONDS))
+        assertEquals("me", Offline.account(context))
+        assertEquals("session=me", WebCookies(context, origin).read())
+    }
+
     /** After a logout that leaves the library to the phone. */
     @Test
     fun leavingAServerCanLeadToThePhoneAlone() {
@@ -425,7 +525,7 @@ class AppTest {
     fun interfaceComesFromTheAppAndDataFromTheServer() {
         Server.save(context, origin)
         open()
-        waitFor("login", "!!document.querySelector('input[type=password]')")
+        waitFor("login", "!!document.querySelector('input[autocomplete=current-password]')")
         assertEquals("ok:200", await("fetch('/v1/login', {method: 'POST'}).then(r => r.status)"))
         val echo = await("fetch('/v1/echo', {method: 'POST', body: 'hello'}).then(r => r.text())")
         assertEquals("ok:session=secret|hello", echo)
@@ -434,6 +534,7 @@ class AppTest {
 
         val paths = generateSequence { server.takeRequest(1, TimeUnit.SECONDS) }.map { it.path!!.substringBefore('?') }.toList()
         assertTrue(paths.toString(), "/auth/me" in paths)
+        assertTrue(paths.toString(), "/auth/signup" in paths)
         assertTrue(paths.toString(), paths.all(ServerRequests::isForServer))
     }
 
@@ -665,6 +766,59 @@ class AppTest {
         assertEquals(emptyList<String>(), paths.toList())
     }
 
+    /**
+     * What the page asks the app, and what the page itself writes. `quiet-log.sh` looks at the same
+     * for an app as users get it. Then once more with the log of Capacitor on: only a test that
+     * finds the contents there can say that they are missing.
+     */
+    @Test
+    fun writesNoContentsIntoTheLogOfThePhone() {
+        val before = shell("getprop log.tag").trim()
+        try {
+            openSignedIn()
+            val quiet = logOf("quiet")
+            assertEquals(quiet, emptyList<String>(), CONTENTS.filter { "$it-quiet" in quiet })
+            assertFalse(quiet, "methodData" in quiet || "Capacitor/Console" in quiet)
+
+            Logger.init(CapConfig.Builder(context).setLoggingEnabled(true).create())
+            try {
+                logOf("loud") { log -> CONTENTS.all { "$it-loud" in log } }
+            } finally {
+                Logger.init(CapConfig.Builder(context).setLoggingEnabled(false).create())
+            }
+        } finally {
+            shell("setprop log.tag ${before.ifEmpty { "V" }}")
+        }
+    }
+
+    /**
+     * The log of this app, after the page has asked and written something with this name. The
+     * questions have the lowest level. Some phones leave it out, and set `log.tag` back by themselves
+     * after some seconds. So the page does it again until the log has the own lines of that level
+     * from before and after it.
+     */
+    private fun logOf(name: String, isEnough: (String) -> Boolean = { true }): String {
+        val end = System.currentTimeMillis() + 60_000
+        var log = ""
+        while (System.currentTimeMillis() < end) {
+            shell("setprop log.tag V")
+            val round = System.nanoTime()
+            Log.v("ArcivaTest", "before-$round")
+            assertEquals(
+                "ok:true",
+                await("Capacitor.nativePromise('ArcivaLibrary', 'loginMark', {email: 'asked-$name@example.com'}).then(x => !!x.mark)"),
+            )
+            run("console.log('said-$name'); console.error('failed-$name', new Error('picture.jpg')); 1")
+            // The page hands over its lines by itself, a little later than the script ends.
+            Thread.sleep(1_000)
+            Log.v("ArcivaTest", "after-$round")
+            Thread.sleep(500)
+            log = shell("logcat -d --pid=${Process.myPid()}")
+            if ("before-$round" in log && "after-$round" in log && isEnough(log)) return log
+        }
+        throw AssertionError("The log of $name does not show enough: ${log.takeLast(2_000)}")
+    }
+
     /** `safeBrowsingEnabled` is off there, because the WebView only shows files of the app. */
     @Test
     fun linksLeaveThePageToTheBrowserOfThePhone() {
@@ -835,7 +989,11 @@ class AppTest {
                     .putParcelableArrayListExtra(Intent.EXTRA_STREAM, arrayListOf(shared, own))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
             )
-            waitFor("import", "location.pathname === '/share' && document.body.innerText.includes('Import 1 photo')")
+            waitFor(
+                "import",
+                "location.pathname === '/share' && document.querySelector('h1')?.innerText === 'Import' && " +
+                    "document.querySelector('main h2[aria-label=\"Import 1 photo\"]')?.innerText === '1 photo'",
+            )
             val first = "Capacitor.nativePromise('ArcivaShare', 'photos', {}).then(x => x.photos.length + ' ' + x.photos[0].name)"
             assertEquals("ok:1 ${target.substringAfterLast('/')}", await(first))
             val size = "Capacitor.nativePromise('ArcivaShare', 'photos', {}).then(x => fetch('/_phone/shared/' + x.photos[0].key)).then(r => r.blob()).then(b => b.size)"
@@ -1089,7 +1247,8 @@ class AppTest {
         reachable = false
         run("window.isOld = true")
         open()
-        waitFor("login without a connection", "!window.isOld && !!document.querySelector('input[type=password]')")
+        waitFor("retry without a connection", "!window.isOld && !!document.querySelector('[role=alert] button')")
+        assertEquals("false", run("!!document.querySelector('form, input')"))
         assertEquals("ok:true", leaving("{}"))
         for (path in listOf("/auth/me", "/v1/projects")) assertEquals(path, "ok:401", status(path))
         assertNull("The backup has a login", cookies.read())
@@ -1400,6 +1559,29 @@ class AppTest {
             assertEquals("here 800x1200 0", rows("state || ' ' || width || 'x' || height || ' ' || onServer", "jpg"))
             assertEquals("ok: true", await("$call'status', {}).then(a => a.scope + ' ' + (a.version === ${1 + LibraryDatabase.UPGRADES.size} && a.photos >= 3))"))
 
+            val region = "?part=0.25,0.5,0.5,0.25,800"
+            Server.startAlone(context)
+            assertEquals("image/jpeg 400x300", picture("region/$id", region))
+            assertEquals("400", picture("region/$id", "?part=0,0,2,1,800"))
+            assertEquals("415", picture("region/${rows("id", "dng")}", region))
+            assertEquals("ok:no-store", await("fetch('/_phone/library/region/$id$region').then(a => a.headers.get('Cache-Control'))"))
+
+            // Same file and ID, but moved to another account, removed or already on the server.
+            val db = LibraryDatabase.of(context).writableDatabase
+            fun change(scope: String, state: String, sent: Int) = db.execSQL(
+                "UPDATE photos SET scope = ?, state = ?, onServer = ? WHERE id = ?", arrayOf<Any>(scope, state, sent, id),
+            )
+            try {
+                change("other account", "here", 0)
+                assertEquals("404", picture("region/$id", region))
+                change("", "removed", 0)
+                assertEquals("404", picture("region/$id", region))
+                change("", "here", 1)
+                assertEquals("404", picture("region/$id", region))
+            } finally {
+                change("", "here", 0)
+            }
+
             // Upright, whatever the file says.
             for ((address, expected) in listOf("?size=512" to "341x512", "?size=1024" to "682x1024", "?pixels=15000" to "100x150", "?pixels=9000000" to "800x1200")) {
                 assertEquals(address, "image/jpeg $expected", picture(id, address))
@@ -1462,6 +1644,7 @@ class AppTest {
             assertEquals("here", rows("state", "jpg").split(',').minus("old").single())
             val next = await("$call'run', {steps: [{sql: 'SELECT replacedBy AS x FROM photos WHERE id = ?', values: ['$id']}]}).then(a => a.results[0].rows[0].x)").removePrefix("ok:")
             assertEquals("no longer this content", "404", picture(id, "?size=256"))
+            assertEquals("404", picture("region/$id", region))
             assertEquals("cannot be decoded", "415", picture(next, "?pixels=100"))
             waitFor("event", "window.told > 0")
         } finally {
@@ -1987,6 +2170,9 @@ class AppTest {
 
     private companion object {
         const val DNG_ORIENTATION = 126
+
+        /** What the page of `logOf` asks the app, says and complains about. */
+        val CONTENTS = listOf("asked", "said", "failed")
         val UPLOAD = Regex("/v1/uploads/([0-9]+)")
     }
 }

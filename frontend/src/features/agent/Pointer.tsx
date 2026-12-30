@@ -19,7 +19,7 @@ const nameOf = (element: Element) =>
     .replace(/\s+/g, ' ')
     .trim()
 
-/** "Share gallery of {n} photos" for any number. */
+/** "Share gallery of {n} photos…" for any number. */
 const isNamed = (element: Element, name: string) => {
   const said = nameOf(element)
   const [before, after] = name.split('{n}')

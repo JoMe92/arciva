@@ -18,10 +18,10 @@ const API_BASE = (() => {
 
 export function withBase(path: string | null | undefined): string | null {
   if (!path) return null
+  // API_BASE already has no trailing slash. Most photos have several such paths.
+  if (path.startsWith('/')) return API_BASE + path
   if (/^(https?|arciva):\/\//i.test(path)) return path
-  const trimmedBase = API_BASE.replace(/\/+$/, '')
-  const trimmedPath = path.startsWith('/') ? path : `/${path}`
-  return `${trimmedBase}${trimmedPath}`
+  return `${API_BASE}/${path}`
 }
 
 export function requireBase(path: string): string {

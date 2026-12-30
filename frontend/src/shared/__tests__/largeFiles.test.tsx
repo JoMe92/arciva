@@ -12,6 +12,7 @@ import { startDownloads, triggerBrowserDownload } from '../downloads'
 import { noteMobileData, resetMobileData } from '../mobileData'
 import type { MobileDataStatus } from '../offline'
 import MobileDataQuestion from '../../features/phone/MobileDataQuestion'
+import DownloadNotice from '../../features/phone/DownloadNotice'
 
 const metered: MobileDataStatus = {
   network: 'metered',
@@ -29,6 +30,8 @@ let reason: string
 let calls: [method: string, options: Record<string, unknown>][]
 let sent: string[]
 let clicked: string[]
+let filenames: string[]
+let fail: string | null
 const permits = () => calls.filter(([method]) => method === 'permit').map(([, options]) => options)
 
 beforeEach(() => {
@@ -36,10 +39,13 @@ beforeEach(() => {
   calls = []
   sent = []
   clicked = []
+  filenames = []
+  fail = null
   app.Capacitor = {
     isNativePlatform: () => true,
     nativePromise: async (_: string, method: string, options: Record<string, unknown>) => {
       calls.push([method, options])
+      if (method === fail) throw new Error('internal detail')
       if (method === 'status') return { data: metered }
       return method === 'may' ? { allowed: false, reason } : { id: '1' }
     },
@@ -71,6 +77,7 @@ beforeEach(() => {
     this: HTMLAnchorElement
   ) {
     clicked.push(this.getAttribute('href')!)
+    filenames.push(this.download)
   })
   noteMobileData(metered)
 })
@@ -151,6 +158,76 @@ it('asks once for an export of many photos, and knows how much that is', async (
   expect(await cancelled).toBe('AbortError')
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(loaded).toHaveLength(3)
+})
+
+function Downloads() {
+  return (
+    <>
+      <DownloadNotice />
+      <MobileDataQuestion />
+    </>
+  )
+}
+
+it('asks again if the phone could not grant permission for the download', async () => {
+  fail = 'permit'
+  render(<Downloads />)
+  triggerBrowserDownload('/v1/a.zip', 'photos.zip')
+  await answer('Use mobile data')
+  const failure = await screen.findByRole('alert')
+  expect(clicked).toEqual([])
+  expect(failure).toHaveTextContent('Could not start the download')
+  expect(failure).not.toHaveTextContent('internal detail')
+  fail = null
+  await answer('Try again')
+  expect(await screen.findByRole('dialog')).toHaveTextContent('6.68 MB')
+  expect(clicked).toEqual([])
+  await answer('Use mobile data')
+  expect(await screen.findByRole('status')).toHaveTextContent('The download has started.')
+  expect(clicked).toEqual(['/v1/a.zip'])
+  expect(filenames).toEqual(['photos.zip'])
+  expect(permits()).toHaveLength(2)
+
+  act(() => triggerBrowserDownload('/v1/b.zip'))
+  await answer('Cancel')
+  expect(screen.queryByRole('status')).toBeNull()
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(clicked).toEqual(['/v1/a.zip'])
+})
+
+it('gives back an unused permission when the download cannot start', async () => {
+  vi.mocked(HTMLAnchorElement.prototype.click).mockImplementationOnce(() => {
+    throw new Error('internal detail')
+  })
+  render(<Downloads />)
+  triggerBrowserDownload('/v1/a.zip')
+  await answer('Use mobile data')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not start the download')
+  expect(screen.queryByRole('status')).toBeNull()
+  expect(document.querySelector('a[data-asked]')).toBeNull()
+  expect(calls.at(-1)).toEqual(['release', { id: '1' }])
+})
+
+it('checks the network again when retrying a download held back by the app', async () => {
+  startDownloads()
+  noteMobileData({ ...metered, network: 'free', state: 'full', reason: null })
+  fail = 'status'
+  render(<Downloads />)
+  const event = Object.assign(new Event('arciva:download'), { url: '/v1/a.zip', bytes: 7000000 })
+  await act(async () => {
+    window.dispatchEvent(event)
+  })
+  expect(screen.getByRole('alert')).toHaveTextContent('Could not start the download')
+  expect(clicked).toEqual([])
+  fail = null
+  await answer('Try again')
+  expect(await screen.findByRole('dialog')).toHaveTextContent('6.68 MB')
+  expect(calls.filter(([method]) => method === 'status')).toHaveLength(2)
+  await answer('Cancel')
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.queryByRole('status')).toBeNull()
+  expect(permits()).toEqual([])
+  expect(clicked).toEqual([])
 })
 
 it('asks before each download, also for a plain link, and once for each file', async () => {

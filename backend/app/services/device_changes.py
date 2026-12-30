@@ -14,10 +14,12 @@ from typing import Any, NamedTuple
 from uuid import UUID
 
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import Select, or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
 from .. import models, schemas
+from ..db import belongs_to
 from ..storage import PosixStorage
 from . import annotations, edit_images, quick_fixes
 from .metadata_states import ensure_states_for_links, has_rating
@@ -66,35 +68,66 @@ def _utc(time: datetime) -> datetime:
     return time if time.tzinfo else time.replace(tzinfo=timezone.utc)
 
 
-async def _keep_version(
+class _Conflict(NamedTuple):
+    source: str
+    time: datetime
+    edits: dict[str, Any]
+
+
+async def _keep_versions(
     db: AsyncSession,
-    link_id: UUID,
-    source: str,
-    time: datetime,
-    payload: dict[str, Any],
-) -> str:
-    """Also beyond the number of versions that a user can save: nothing gets lost."""
-    versions = await db.scalars(
-        select(models.EditVersion)
-        .where(models.EditVersion.link_id == link_id)
-        .order_by(models.EditVersion.created_at)
+    conflicts: dict[UUID, tuple[_Conflict, schemas.MergedPhoto]],
+) -> None:
+    """Save losing edits, even beyond the number of versions a user can save."""
+    if not conflicts:
+        return
+    version = models.EditVersion
+    # A retry may have a different time because of clock correction. Compare
+    # the edits, keeping just the names as we read through the versions.
+    names: dict[UUID, set[str]] = {link_id: set() for link_id in conflicts}
+    # At most two sources (the device and Arciva). Leave unrelated edits in
+    # the database and avoid a temporary sort of all these large JSON values.
+    sources = {conflict.source for conflict, _ in conflicts.values()}
+    versions = await db.stream(
+        select(version.link_id, version.name, version.created_at, version.edits)
+        .where(
+            version.link_id.in_(conflicts),
+            or_(
+                *(
+                    version.name.startswith(f"{source}, ", autoescape=True)
+                    for source in sources
+                )
+            ),
+        )
+        .execution_options(yield_per=32)
     )
-    known = {version.name: version.edits for version in versions}
-    # A device sends a change again if the answer got lost. Its time is another one
-    # then, as the time on the way counts as an error of the clock.
-    for name, edits in known.items():
-        if name.startswith(f"{source}, ") and _same(_stored(edits), payload):
-            return name
-    name = f"{source}, {time.astimezone(timezone.utc):%Y-%m-%d %H:%M:%S} UTC"
-    numbered = next(
-        numbered
-        for number in count(1)
-        if (numbered := name if number == 1 else f"{name} ({number})") not in known
-    )
-    db.add(
-        models.EditVersion(link_id=link_id, name=numbered, edits={"quick_fix": payload})
-    )
-    return numbered
+    earliest: dict[UUID, datetime] = {}
+    async for link_id, name, created, edits in versions:
+        conflict, answer = conflicts[link_id]
+        if not name.startswith(f"{conflict.source}, "):
+            continue
+        names[link_id].add(name)
+        if (link_id not in earliest or created < earliest[link_id]) and _same(
+            _stored(edits), conflict.edits
+        ):
+            earliest[link_id] = created
+            answer.version = name
+
+    for link_id, (conflict, answer) in conflicts.items():
+        if answer.version is not None:
+            continue
+        time = conflict.time.astimezone(timezone.utc)
+        name = f"{conflict.source}, {time:%Y-%m-%d %H:%M:%S} UTC"
+        numbered = next(
+            numbered
+            for number in count(1)
+            if (numbered := name if number == 1 else f"{name} ({number})")
+            not in names[link_id]
+        )
+        db.add(
+            version(link_id=link_id, name=numbered, edits={"quick_fix": conflict.edits})
+        )
+        answer.version = numbered
 
 
 def _flag(state: models.MetadataState) -> schemas.PhotoFlag:
@@ -110,7 +143,7 @@ class _Times(NamedTuple):
     edited: datetime
 
 
-def _times(state: models.MetadataState) -> _Times:
+def _times(state: models.MetadataState, *, marks_only: bool = False) -> _Times:
     # The columns are empty for older changes. A photo that nobody touched never wins.
     never = datetime.min.replace(tzinfo=timezone.utc)
     marks = (
@@ -120,7 +153,9 @@ def _times(state: models.MetadataState) -> _Times:
         or state.color_label not in (None, models.ColorLabel.NONE)
     )
     marked = state.marked_at or (state.updated_at if marks else None)
-    edited = state.edited_at or (state.updated_at if state.edits else None)
+    edited = state.edited_at or (
+        state.updated_at if not marks_only and state.edits else None
+    )
     return _Times(
         marked=_utc(marked) if marked else never,
         edited=_utc(edited) if edited else never,
@@ -163,16 +198,15 @@ def _apply_marks(
     return bool(values)
 
 
-async def _apply_edits(
-    db: AsyncSession,
+def _apply_edits(
     asset: models.Asset,
     state: models.MetadataState,
     change: schemas.EditsChange,
     changed_at: datetime,
     known_at: datetime,
     device: str,
-) -> str | None:
-    """Returns the name of the version that keeps the edits that lost."""
+) -> _Conflict | None:
+    """Return losing edits for the batch of versions."""
     turn = ((asset.turn or 0) - change.turn) % 4
     base = _turned(_payload(change.base), turn)
     new = _turned(_payload(change.now), turn)
@@ -182,27 +216,34 @@ async def _apply_edits(
     kept = None
     if not _same(base, current):
         if changed_at < known_at:
-            return await _keep_version(db, state.link_id, device, changed_at, new)
-        kept = await _keep_version(db, state.link_id, "Arciva", known_at, current)
+            return _Conflict(device, changed_at, new)
+        kept = _Conflict("Arciva", known_at, current)
     others = {k: v for k, v in (state.edits or {}).items() if k != "quick_fix"}
     state.edits = {**others, **({"quick_fix": new} if new else {})} or None
     state.edited_at = changed_at
     return kept
 
 
+def _links(user_id: UUID) -> Select:
+    # Uploads keep using these same photos when merging duplicates. Leave
+    # their fields available, but skip the large EXIF payload.
+    asset, link = models.Asset, models.ProjectAsset
+    return (
+        select(asset, link)
+        .options(defer(asset.metadata_json, raiseload=True))
+        .join(link, link.asset_id == asset.id)
+        .where(belongs_to(link.user_id, user_id), belongs_to(asset.user_id, user_id))
+    )
+
+
 async def _find_links(
     db: AsyncSession, user_id: UUID, photos: Iterable[schemas.PhotoChange]
 ) -> dict[tuple[UUID, UUID], tuple[models.Asset, models.ProjectAsset]]:
+    # Two independent IN lists can turn 200 changes into 40,000 matching links.
     link = models.ProjectAsset
+    wanted = [(photo.project_id, photo.asset_id) for photo in photos]
     rows = await db.execute(
-        select(models.Asset, link)
-        .join(link, link.asset_id == models.Asset.id)
-        .where(
-            link.user_id == user_id,
-            models.Asset.user_id == user_id,
-            link.project_id.in_({photo.project_id for photo in photos}),
-            link.asset_id.in_({photo.asset_id for photo in photos}),
-        )
+        _links(user_id).where(tuple_(link.project_id, link.asset_id).in_(wanted))
         # The pair may have changed since the session read the photo.
         .execution_options(populate_existing=True)
     )
@@ -210,18 +251,14 @@ async def _find_links(
 
 
 async def _partners(
-    db: AsyncSession, links: Iterable[models.ProjectAsset]
+    db: AsyncSession, user_id: UUID, links: Iterable[models.ProjectAsset]
 ) -> dict[UUID, tuple[models.Asset, models.ProjectAsset]]:
     """The other photo of each pair, which has the same stars, by link."""
     link = models.ProjectAsset
     pairs = {row.pair_id: row for row in links if row.pair_id}
     if not pairs:
         return {}
-    rows = await db.execute(
-        select(models.Asset, link)
-        .join(link, link.asset_id == models.Asset.id)
-        .where(link.pair_id.in_(pairs))
-    )
+    rows = await db.execute(_links(user_id).where(link.pair_id.in_(pairs)))
     by_pair: dict[UUID, list[tuple[models.Asset, models.ProjectAsset]]] = {}
     for asset, row in rows:
         by_pair.setdefault(row.pair_id, []).append((asset, row))
@@ -232,23 +269,6 @@ async def _partners(
         for other in photos
         if other[1].id != row.id
     }
-
-
-async def _locked_states(
-    db: AsyncSession, links: Iterable[models.ProjectAsset]
-) -> dict[UUID, models.MetadataState]:
-    """By link. Two devices can send changes of the same photo at once."""
-    states = await ensure_states_for_links(
-        db, list({row.id: row for row in links}.values())
-    )
-    await db.execute(
-        select(models.MetadataState)
-        .where(models.MetadataState.link_id.in_(states))
-        .order_by(models.MetadataState.id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
-    return states
 
 
 Marked = tuple[models.Asset, models.MetadataState]
@@ -283,7 +303,7 @@ async def take_over_marks(
     """
     if not has_rating(other):
         return None, None
-    state = (await _locked_states(db, [link]))[link.id]
+    state = (await ensure_states_for_links(db, [link], lock=True))[link.id]
     # A mark that this photo does not have is added, also if it is older. But if the
     # user has taken all marks away here, older ones do not come back.
     cleared = _was_touched(state) and not has_rating(state)
@@ -341,13 +361,23 @@ async def merge(
     ahead = _utc(body.sent_at) - now
     storage = PosixStorage.from_env()
     links = await _find_links(db, user_id, body.photos)
-    partners = await _partners(db, [link for _, link in links.values()])
+    marked_links = [
+        links[key][1]
+        for photo in body.photos
+        if photo.marks and (key := (photo.project_id, photo.asset_id)) in links
+    ]
+    partners = await _partners(db, user_id, marked_links)
     rows = [
         *(link for _, link in links.values()),
         *(row for _, row in partners.values()),
     ]
-    states = await _locked_states(db, rows)
-    times = {link_id: _times(state) for link_id, state in states.items()}
+    marks_only = not any(photo.edits for photo in body.photos)
+    states = await ensure_states_for_links(db, rows, lock=True, marks_only=marks_only)
+    times = {
+        link_id: _times(state, marks_only=marks_only)
+        for link_id, state in states.items()
+    }
+    conflicts: dict[UUID, tuple[_Conflict, schemas.MergedPhoto]] = {}
     merged: list[schemas.MergedPhoto] = []
     marked: dict[UUID, Marked] = {}
     edited: list[UUID] = []
@@ -385,11 +415,10 @@ async def merge(
                 known_at = times[row.id].marked
                 if _apply_marks(states[row.id], photo.marks, changed_at, known_at):
                     marked[row.id] = (one, states[row.id])
-        version = None
+        answer = schemas.MergedPhoto(**ids, result="saved")
         if edits:
             edited.append(asset.id)
-            version = await _apply_edits(
-                db,
+            conflict = _apply_edits(
                 asset,
                 state,
                 edits,
@@ -397,7 +426,10 @@ async def merge(
                 times[link.id].edited,
                 body.device,
             )
-        merged.append(schemas.MergedPhoto(**ids, result="saved", version=version))
+            if conflict:
+                conflicts[link.id] = (conflict, answer)
+        merged.append(answer)
+    await _keep_versions(db, conflicts)
     await quick_fixes.edits_arrived(db, edited)
     await db.commit()
     annotations.write_later(marked.values())

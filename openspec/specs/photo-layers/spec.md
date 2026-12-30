@@ -56,7 +56,7 @@ On a wide screen, the layers SHALL be above the tools and SHALL stay in sight wh
 
 #### Scenario: Phone
 - **WHEN** a user chooses a layer on a phone, which has no room for all of it
-- **THEN** its mask opens as the part "Mask", which is the first one with the same tools as on a wide screen, and the part "Layers" has the list
+- **THEN** its mask opens as the part "Mask", which is the first one with the same tools as on a wide screen, and the last part "Layers" has the list
 - **AND** a layer for the whole photo opens its sliders instead, as it has no mask to change
 - **AND** both parts are in sight without scrolling
 
@@ -72,6 +72,13 @@ On a wide screen, the layers SHALL be above the tools and SHALL stay in sight wh
 #### Scenario: Choosing
 - **WHEN** a user clicks on the layer that is already chosen
 - **THEN** it stays chosen, and only the row for the photo leads back to the whole photo
+
+#### Scenario: Reset the values of one layer
+- **WHEN** a user presses the reset beside the name of a layer with changed values
+- **THEN** its active adjustments return to their defaults and its opacity to 100 %, in one undoable step
+- **AND** its mask, visibility, name, position, colour mode and values set aside for the other mode stay
+- **AND** other layers and the adjustments of the whole photo stay as they are
+- **AND** with "Edit all" on, only copies of the same layer on the other photos are reset, without adding or replacing layers
 
 #### Scenario: Deleting
 - **WHEN** a user deletes a layer or a part of its mask
@@ -123,6 +130,17 @@ A mask SHALL consist of parts that add to, subtract from or intersect with the p
 - **THEN** `B` takes the brush, `E` lets the brush take away, Alt changes between both while it is held, `M` shows or hides the mask, `O` changes between lightening and darkening on a layer of Dodge & Burn, and `[` and `]` change the size of the brush
 - **AND** without a layer, `B` shows the photo without edits and `E` exports
 
+#### Scenario: Brush size on a keyboard with AltGr
+- **WHEN** a mask or repair brush is active and the user types `[` or `]` with AltGr, including when the browser reports Ctrl + Alt
+- **THEN** the brush size changes, the panel stays in place and the chosen painting mode stays active
+- **AND** Alt with a bracket still hides or shows the left panel when AltGr is absent
+
+#### Scenario: Set the soft edge on the photo
+- **WHEN** the brush of a mask is active for adding or removing, even while another part of the layer is open
+- **THEN** `,` makes the edge harder and `.` makes it softer by five points on the scale from 0 to 100
+- **AND** the photo shows the brush, the open part and focus stay where they are, and only future strokes use the new edge
+- **AND** these keys do nothing to the brush while the user types or a menu or dialog is open
+
 #### Scenario: Opposite mask
 - **WHEN** a user inverts a mask of several parts
 - **THEN** the layer applies where it did not before, and nowhere else
@@ -166,6 +184,30 @@ The editor SHALL find the object at a clicked place and use it as a mask. The mo
 - **WHEN** a photo with such a mask is exported
 - **THEN** the stored mask is used, and no model runs
 
+### Requirement: Portrait masks
+For photos on the server, **New layer** SHALL offer **Portrait** alongside Tools and Templates. Only opening Portrait SHALL start the search. It SHALL use the preview of the current user's photo on the Arciva server, without identification, library indexing or sending photos to another service.
+
+#### Scenario: Choose a person and areas
+- **WHEN** the server finds faces
+- **THEN** the photographer can choose among up to six of the largest faces from left to right, see the areas on the photo and inspect the face up close
+- **AND** they can select the available facial skin, eyes, eyebrows, lips, hair and clothing of one person, up to the remaining layer limit
+- **AND** changing the person clears the selection
+
+#### Scenario: Keep a selection
+- **WHEN** the photographer confirms the selection
+- **THEN** each chosen area becomes a named layer with a neutral look and an editable image mask in the upright photo
+- **AND** the top layer is selected, all new layers can be undone in one step and export uses their saved masks
+- **AND** adding or editing a portrait layer leaves the layers of other selected photos unchanged, even with Edit all
+
+#### Scenario: No change
+- **WHEN** the dialog is dismissed, the photo changes or an upload fails
+- **THEN** no partial selection is added to the photo or to another photo
+- **AND** the search alone saves no mask
+
+#### Scenario: No result
+- **WHEN** a photo has no detected face or a model cannot be loaded
+- **THEN** the editor explains the empty result or offers a retry and the manual tools remain available
+
 ### Requirement: Layers are edits
 Layers SHALL be saved, undone, reset, turned and exported like the other edits.
 
@@ -183,7 +225,7 @@ Layers SHALL be saved, undone, reset, turned and exported like the other edits.
 - **THEN** saving and exporting say so instead of leaving the mask out
 
 ### Requirement: Ready layers
-Where a new layer begins, the editor SHALL also offer templates, in sight at once on every screen: Dodge & Burn, darken the sky, brighten a face, softer skin, clearer eyes, bring back highlights and mute the background, and before them the templates of the user. A template SHALL make named layers with one press, and one line SHALL say what to do next. The templates that come with Arciva MUST NOT change the photo before the user has painted, drawn or tapped something, and their values SHALL be so weak that the photo does not show that a template was used. What they made SHALL be ordinary layers, which preview, zoom and export show alike.
+Where a new layer begins, the editor SHALL also offer templates, in sight at once on every screen: Dodge & Burn, darken the sky, brighten a face, softer skin, clearer eyes, bring back highlights and mute the background, and before them the templates of the user. A template SHALL make named layers with one press, and one line SHALL say what to do next. The built-in templates for local adjustments MUST NOT change the photo before the user has painted, drawn or tapped something, and their values SHALL be so weak that the photo does not show that a template was used. What they made SHALL be ordinary layers, which preview, zoom and export show alike.
 
 #### Scenario: Dodge & Burn
 - **WHEN** a user chooses Dodge & Burn
@@ -227,6 +269,30 @@ Where a new layer begins, the editor SHALL also offer templates, in sight at onc
 - **WHEN** a user renames, moves or deletes an own template
 - **THEN** this happens in the list where layers begin, and deleting asks before
 - **AND** with a name that is taken, the field stays open with what was typed and says why, until something is changed
+
+### Requirement: Optional photo effects
+Under New layer → Templates, the editor SHALL offer photo effects for the whole photo, off by default. This device SHALL remember whether to offer them and which of them to show. The effects SHALL work on a phone photo without a connection.
+
+#### Scenario: Choose the library
+- **WHEN** a user turns the library on
+- **THEN** it offers Orton glow, Golden hour, Matte film and Bleach bypass
+- **AND** turning the library or any of its entries off changes no layer or personal template
+
+#### Scenario: Use a photo effect
+- **WHEN** a user chooses an effect
+- **THEN** one named layer is added above the other layers, with an editable starting opacity and no mask
+- **AND** Light opens with the opacity of this layer, also for a personal template that ends in a whole-photo layer
+- **AND** the eye switches the effect off and on, its menu can save a variation as a personal template, and one undo takes back the addition
+
+#### Scenario: Orton glow
+- **WHEN** a user applies Orton glow
+- **THEN** the sharp photo shows through a bright blurred layer at 30 % opacity, and preview and export agree
+
+#### Scenario: Small pictures
+- **WHEN** a template has several ready layers
+- **THEN** its small picture uses their masks, order and opacity over the portable edits of the photo
+- **AND** the editor waits until New layer opens to load the user's templates and reuses a fresh list
+- **AND** moving a layer in the stack does not calculate its mask again
 
 ### Requirement: Templates for layers
 The server SHALL keep templates for layers with a name, their adjustments, opacity, the way a layer starts, a mask and a brush, or several such layers together, in an order the user chooses. They belong to one account and MUST NOT be visible to others. A layer can say from which template it is.

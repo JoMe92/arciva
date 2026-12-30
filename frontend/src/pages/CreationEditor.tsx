@@ -1,17 +1,22 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useBlocker, useNavigate, useParams } from 'react-router-dom'
 import Loading from '../components/Loading'
+import ModalShell from '../components/modals/ModalShell'
 import { OverflowMenu } from '../components/OverflowMenu'
+import { useHeaderMenu } from '../components/useHeaderMenu'
 import { AgentButton } from '../features/agent/Agent'
 import { useNarrowPage } from '../features/agent/agentSize'
 import AddPhotosDialog from '../features/creations/AddPhotosDialog'
 import {
   arrange,
   formatOf,
+  itemName,
   MAX_ITEMS,
   MAX_PAGES,
   moved,
+  needsItemPicker,
   newPhoto,
   newText,
   photoIdsOf,
@@ -25,15 +30,24 @@ import ExportCreationDialog from '../features/creations/ExportCreationDialog'
 import FilmPreview from '../features/creations/FilmPreview'
 import { FilmPanel, ItemPanel, PagePanel } from '../features/creations/Panel'
 import Stage from '../features/creations/Stage'
-import { openDraft, useDraft, type SaveState } from '../features/creations/useDraft'
+import { useDraft, type SaveState } from '../features/creations/useDraft'
 import PageOverview from '../features/creations/PageOverview'
 import { usePictures } from '../features/creations/usePictures'
 import { ProgressSlot } from '../features/hub/progressSlot'
 import { pageSeconds } from '../features/creations/videoLength'
 import MusicDialog, { SOUNDS_KEY } from '../features/creations/MusicDialog'
-import { ChevronLeftIcon, ChevronRightIcon } from '../features/workspace/components/icons'
+import { UndoIcon } from '../features/workspace/components/EditActions'
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  CopyIcon,
+  ExportIcon,
+  LayoutListIcon,
+  PlusIcon,
+} from '../features/workspace/components/icons'
 import {
   createCreation,
+  fetchCreation,
   type Creation,
   type CreationItem,
   type CreationPage,
@@ -43,12 +57,15 @@ import type { ImageHubAsset } from '../shared/api/hub'
 import { fetchSounds } from '../shared/api/sounds'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import CollageIcon from '../shared/icons/CollageIcon'
+import TrashIcon from '../shared/icons/TrashIcon'
 import { isTyping, keyLabel } from '../shared/keyboard'
 import { t } from '../shared/i18n'
 import LoadFailed from '../components/LoadFailed'
+import './CreationEditor.css'
 
 const SAVE_LABELS: Record<SaveState, string> = {
   saved: t('Saved'),
+  unsaved: t('Not saved'),
   saving: t('Saving…'),
   conflict: t('Not saved'),
   failed: t('Not saved'),
@@ -59,12 +76,10 @@ export default function CreationEditor() {
   const { id = '' } = useParams()
   const query = useQuery({
     queryKey: ['creation', id],
-    queryFn: () => openDraft(id),
-    // The editor keeps the content from here on. A draft opened again is read again.
+    queryFn: () => fetchCreation(id),
+    // A background refresh on reconnect must not replace the open draft.
     gcTime: 0,
-    staleTime: Infinity,
-    refetchOnReconnect: false,
-    refetchOnWindowFocus: false,
+    staleTime: 'static',
   })
   if (query.data)
     return (
@@ -98,9 +113,14 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const draft = useDraft(creation)
+  const menu = useHeaderMenu({ settingsInMenu: true, save: draft.save })
+  const loggingOut = menu.pending === 'logout'
   const { document: doc, change } = draft
   const { size, pages } = doc
   const [pageShown, setPageShown] = useState(0)
+  const preview = useRef<HTMLDivElement>(null)
+  const settings = useRef<HTMLElement>(null)
+  const [pageWidth, setPageWidth] = useState(0)
   const [chosenItem, setChosenItem] = useState<number | null>(null)
   const [spacing, setSpacing] = useState<Spacing>(() => spacingOf(pages[0], size))
   const [safeShown, setSafeShown] = useState(false)
@@ -119,6 +139,19 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
   const page = pages[current]
   const chosen = chosenItem !== null && chosenItem < page.items.length ? chosenItem : null
   const covered = formatOf(size)?.covered
+  const picker = needsItemPicker(page.items, size, pageWidth)
+  const position = t('{value} of {length}', { value: current + 1, length: pages.length })
+
+  // A new selection starts with its own tools, even after scrolling down the page settings.
+  useEffect(() => {
+    if (settings.current) settings.current.scrollTop = 0
+  }, [chosen, current])
+
+  const done = () => {
+    setChosenItem(null)
+    preview.current?.focus({ preventScroll: true })
+    preview.current?.scrollIntoView?.({ block: 'nearest' })
+  }
 
   const photosHere = useMemo(() => {
     const ids = new Set(photoIdsOf([page]))
@@ -215,8 +248,8 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
       setPage(arrange({ ...page, items }, size, known, spacing))
     }
     setAdding(false)
-    // The answer has the edits of the new photos. The change is there after this moment.
-    window.setTimeout(() => void draft.save())
+    // The answer has the edits of the new photos.
+    void draft.save()
   }
   const addText = () => {
     setPage({ items: [...page.items, newText(size, page.background)] })
@@ -232,19 +265,42 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
     showPage(to)
   }
 
+  const copied = useRef<{ path: string; title: string; document: Creation['document'] } | null>(
+    null
+  )
   const copy = useMutation({
-    mutationFn: () =>
-      createCreation({
+    mutationFn: async () => {
+      const { id } = await createCreation({
         kind: creation.kind,
         title: t('{title} (copy)', { title: draft.title.trim() || t('Untitled') }).slice(0, 120),
         project_id: creation.project_id,
         document: doc,
-      }),
-    onSuccess: ({ id }) => navigate(`/creations/${id}`, { replace: true }),
+      })
+      return { path: `/creations/${id}`, title: draft.title, document: doc }
+    },
+    onSuccess: (result) => {
+      copied.current = result
+      navigate(result.path, { replace: true })
+    },
   })
+
+  const { saveState, save } = draft
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => {
+    if (saveState === 'saved' || currentLocation.pathname === nextLocation.pathname) return false
+    // A copy resolves a conflict only if it includes every change made while it was saving.
+    const snapshot = copied.current
+    if (saveState !== 'conflict' || snapshot?.path !== nextLocation.pathname) return true
+    return snapshot.title !== draft.title || snapshot.document !== doc
+  })
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return
+    if (saveState === 'unsaved') void save()
+    if (saveState === 'saved') blocker.proceed()
+  }, [blocker, saveState, save])
 
   const { undo, redo } = draft
   useEffect(() => {
+    if (loggingOut) return
     const press = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.altKey || isTyping(event.target)) return
       if (document.querySelector('[role="dialog"], [role="menu"]')) return
@@ -256,39 +312,76 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
     }
     window.addEventListener('keydown', press)
     return () => window.removeEventListener('keydown', press)
-  }, [undo, redo])
+  }, [undo, redo, loggingOut])
 
   const full = page.items.length >= MAX_ITEMS
   /** For more scenes. */
   const room = MAX_PAGES - pages.length + (page.items.length ? 0 : 1)
   const inProject = Boolean(creation.project_id && creation.project_title)
+  const canExport = photoIdsOf(pages).length > 0
+  const openExport = () => setExporting(true)
   const pageItems = [
+    ...(compact && canExport
+      ? [
+          {
+            key: 'export',
+            label: t('Export…'),
+            icon: <ExportIcon className="h-5 w-5" aria-hidden="true" />,
+            onSelect: openExport,
+          },
+        ]
+      : []),
     ...(pages.length > 1
-      ? [{ key: 'all', label: t('All pages'), onSelect: () => setAllShown(true) }]
+      ? [
+          {
+            key: 'all-pages',
+            label: t('All pages'),
+            icon: <LayoutListIcon className="h-5 w-5" />,
+            onSelect: () => setAllShown(true),
+          },
+        ]
       : []),
     {
       key: 'new-page',
       label: t('New page'),
+      icon: <PlusIcon className="h-5 w-5" />,
       onSelect: () => addPage({ background: page.background, items: [] }),
       disabled: pages.length >= MAX_PAGES,
     },
     {
       key: 'copy-page',
       label: t('Duplicate page'),
+      icon: <CopyIcon className="h-5 w-5" />,
       onSelect: () => addPage(page),
       disabled: pages.length >= MAX_PAGES,
     },
     ...(current > 0
-      ? [{ key: 'earlier', label: t('Move page forward'), onSelect: () => movePage(current - 1) }]
+      ? [
+          {
+            key: 'earlier',
+            label: t('Move page forward'),
+            icon: <ChevronLeftIcon className="h-5 w-5" />,
+            onSelect: () => movePage(current - 1),
+          },
+        ]
       : []),
     ...(current < pages.length - 1
-      ? [{ key: 'later', label: t('Move page back'), onSelect: () => movePage(current + 1) }]
+      ? [
+          {
+            key: 'later',
+            label: t('Move page back'),
+            icon: <ChevronRightIcon className="h-5 w-5" />,
+            onSelect: () => movePage(current + 1),
+          },
+        ]
       : []),
     ...(pages.length > 1
       ? [
           {
             key: 'remove-page',
+            danger: true,
             label: t('Remove page'),
+            icon: <TrashIcon className="h-5 w-5" />,
             onSelect: () => {
               setPages(pages.filter((_, index) => index !== current))
               showPage(Math.max(0, current - 1))
@@ -300,6 +393,7 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
       key: 'copy',
       separated: true,
       label: t('Save as a copy'),
+      icon: <CopyIcon className="h-5 w-5" />,
       onSelect: () => copy.mutate(),
       disabled: copy.isPending,
     },
@@ -307,7 +401,7 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
     ...(inProject
       ? [
           {
-            key: 'all',
+            key: 'all-drafts',
             separated: true,
             label: t('All collages, books and films'),
             icon: <CollageIcon className="h-5 w-5" />,
@@ -325,12 +419,29 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
     : { to: '/creations', label: t('To all drafts') }
 
   const beside = !compact || short
+  const icons = compact || narrow
+  const problem =
+    saveState === 'conflict' ? (
+      t('This draft was changed on another device. Your changes here are not saved.')
+    ) : saveState === 'failed' ? (
+      <>
+        {t('Could not save the draft.')} {draft.problem}
+      </>
+    ) : null
+  const retry = (
+    <button type="button" onClick={() => void save()} className="btn btn--secondary">
+      {t('Try again')}
+    </button>
+  )
   return (
-    <div className="app-screen flex flex-col bg-surface-subtle text-text">
-      <header className="safe-top safe-x flex-shrink-0 border-b border-border bg-surface">
+    <div className="draft-editor app-screen flex min-w-0 flex-col overflow-y-auto bg-surface-subtle text-text">
+      <header
+        inert={loggingOut}
+        className="safe-top safe-x flex-shrink-0 border-b border-border bg-surface"
+      >
         <h1 className="sr-only">{t('Edit {title}', { title: draft.title })}</h1>
         <div
-          className={`flex h-14 items-center gap-1 px-2 lg:gap-2 lg:px-4 ${compact ? 'phone-bar' : ''}`}
+          className={`flex min-h-14 flex-wrap items-center gap-x-1 px-2 py-1 lg:gap-x-2 lg:px-4 ${compact ? 'phone-bar' : ''}`}
         >
           <Link to={back.to} aria-label={back.label} title={back.label} className="icon-button">
             <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
@@ -347,33 +458,56 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
             }}
             className="field min-w-0 flex-1 font-semibold lg:max-w-sm"
           />
-          <span role="status" className="field-hint hidden flex-none px-1 sm:block lg:mr-auto">
-            {SAVE_LABELS[draft.saveState]}
-          </span>
-          {/* A phone upright has no room for it beside the title. The other pages show it. */}
-          {beside ? <ProgressSlot /> : null}
-          <AgentButton compact={compact || narrow} />
-          <button
-            type="button"
-            onClick={() => setExporting(true)}
-            disabled={!photoIdsOf(pages).length}
-            title={photoIdsOf(pages).length ? undefined : t('Add a photo first')}
-            className="btn btn--primary btn--compact"
+          <span
+            role="status"
+            className={`field-hint mt-0 flex-none px-1 ${!beside || narrow ? 'order-last w-full text-center' : 'mr-auto w-36'}`}
           >
-            {t('Export')}
-          </button>
-          <OverflowMenu items={pageItems} />
+            {SAVE_LABELS[saveState]}
+          </span>
+          <ProgressSlot />
+          {!compact ? (
+            <button
+              type="button"
+              onClick={openExport}
+              disabled={!canExport}
+              title={canExport ? undefined : t('Add a photo first')}
+              className="btn btn--primary btn--compact"
+            >
+              {t('Export')}
+            </button>
+          ) : null}
+          <AgentButton compact={compact || narrow} />
+          <OverflowMenu items={[...pageItems, ...menu.items]} disabled={!!menu.pending} />
         </div>
       </header>
+      {menu.dialogs}
+      {menu.pending ? (
+        <p role="status" className={loggingOut ? 'message m-2' : 'message m-2 sm:hidden'}>
+          {loggingOut ? t('Logging out…') : t('Saving…')}
+        </p>
+      ) : null}
 
-      {draft.saveState === 'conflict' ? (
+      {blocker.state === 'blocked' && problem ? (
+        createPortal(
+          <ModalShell
+            danger
+            title={t('Unsaved changes')}
+            onClose={blocker.reset}
+            primaryLabel={t('Discard changes')}
+            onPrimary={blocker.proceed}
+            footerLeft={saveState === 'failed' ? retry : null}
+          >
+            <p role="alert">{problem}</p>
+            <p className="mt-2">{t('If you leave now, you will lose your unsaved changes.')}</p>
+          </ModalShell>,
+          document.body
+        )
+      ) : saveState === 'conflict' ? (
         <div
           role="alert"
           className="message message--warning m-2 flex flex-wrap items-center gap-2"
         >
-          <span className="min-w-48 flex-1">
-            {t('This draft was changed on another device. Your changes here are not saved.')}
-          </span>
+          <span className="min-w-0 grow basis-48">{problem}</span>
           <button
             type="button"
             onClick={() => copy.mutate()}
@@ -386,18 +520,10 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
             {t('Open the other version')}
           </button>
         </div>
-      ) : draft.saveState === 'failed' ? (
+      ) : saveState === 'failed' ? (
         <div role="alert" className="message message--danger m-2 flex flex-wrap items-center gap-2">
-          <span className="min-w-48 flex-1">
-            {t('Could not save the draft.')} {draft.problem}
-          </span>
-          <button
-            type="button"
-            onClick={() => void draft.save()}
-            className="btn btn--secondary btn--compact"
-          >
-            {t('Try again')}
-          </button>
+          <span className="min-w-0 grow basis-48">{problem}</span>
+          {retry}
         </div>
       ) : null}
       {copy.error ? (
@@ -406,10 +532,20 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
         </p>
       ) : null}
 
-      <main className={`safe-x flex min-h-0 flex-1 ${beside ? 'flex-row' : 'flex-col'}`}>
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <main
+        inert={loggingOut}
+        className={`draft-work safe-x flex min-w-0 flex-1 overflow-y-auto ${beside ? 'flex-row' : 'flex-col'}`}
+      >
+        <div
+          ref={preview}
+          role="group"
+          aria-label={t('Page')}
+          tabIndex={-1}
+          className="draft-page flex min-h-0 min-w-0 flex-1 flex-col focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+        >
           <div className="min-h-0 flex-1">
             <Stage
+              onWidth={setPageWidth}
               size={size}
               page={page}
               pictures={pictures}
@@ -422,29 +558,31 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
               onRemove={removeItem}
             />
           </div>
-          <div className="flex flex-none items-center justify-between gap-1 border-t border-border bg-surface px-2 py-1">
-            <div className="flex">
+          <div className="draft-actions flex flex-none flex-wrap items-center justify-between gap-1 border-t border-border bg-surface px-2 py-1">
+            <div className="flex gap-1">
               <button
                 type="button"
                 onClick={undo}
                 disabled={!undo}
-                className="btn btn--plain btn--compact"
+                aria-label={t('Undo')}
+                className={icons ? 'icon-button' : 'btn btn--plain btn--compact'}
                 title={keyLabel(t('Undo (Ctrl + Z)'))}
               >
-                {t('Undo')}
+                {icons ? <UndoIcon className="h-5 w-5" /> : t('Undo')}
               </button>
               <button
                 type="button"
                 onClick={redo}
                 disabled={!redo}
-                className="btn btn--plain btn--compact"
+                aria-label={t('Redo')}
+                className={icons ? 'icon-button' : 'btn btn--plain btn--compact'}
                 title={keyLabel(t('Redo (Ctrl + Shift + Z)'))}
               >
-                {t('Redo')}
+                {icons ? <UndoIcon className="h-5 w-5 -scale-x-100" /> : t('Redo')}
               </button>
             </div>
             {pages.length > 1 ? (
-              <div className="flex items-center">
+              <div className="ml-auto flex min-w-0 items-center">
                 <button
                   type="button"
                   aria-label={t('Previous page')}
@@ -457,12 +595,13 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
                 </button>
                 <button
                   type="button"
+                  aria-label={`${t('All pages')}, ${position}`}
                   title={t('All pages')}
                   onClick={() => setAllShown(true)}
                   className="btn btn--plain btn--compact px-2"
                 >
                   <span aria-live="polite" className="text-footnote tabular-nums">
-                    {t('{value} of {length}', { value: current + 1, length: pages.length })}
+                    {position}
                   </span>
                 </button>
                 <button
@@ -481,11 +620,13 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
         </div>
 
         <aside
+          ref={settings}
           aria-label={t('Settings')}
-          className={`flex-none space-y-4 overflow-y-auto border-border bg-surface p-4 ${
-            beside ? 'w-72 border-l lg:w-80' : 'safe-bottom h-[38dvh] border-t'
+          className={`draft-settings min-w-0 flex-none space-y-4 overflow-y-auto border-border bg-surface p-4 ${
+            beside ? 'w-72 max-w-[48%] border-l lg:w-80' : 'safe-bottom h-[42%] border-t'
           }`}
         >
+          <h2 className="sr-only">{t('Settings')}</h2>
           {missingHere ? (
             <div className="message message--warning space-y-2">
               <p>
@@ -509,6 +650,26 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
               </button>
             </div>
           ) : null}
+          {picker ? (
+            <label className="field-label">
+              {t('Edit on this page')}
+              <select
+                className="field"
+                value={chosen ?? ''}
+                onChange={({ target }) => {
+                  if (target.value) setChosenItem(Number(target.value))
+                  else done()
+                }}
+              >
+                <option value="">{t('Page')}</option>
+                {page.items.map((item, index) => (
+                  <option key={index} value={index}>
+                    {index + 1}. {itemName(item, names)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           {chosen !== null ? (
             <ItemPanel
               key={`${current} ${chosen}`}
@@ -523,7 +684,7 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
                 setChosenItem(to)
               }}
               onRemove={() => removeItem(chosen)}
-              onDone={() => setChosenItem(null)}
+              onDone={done}
             />
           ) : (
             <>

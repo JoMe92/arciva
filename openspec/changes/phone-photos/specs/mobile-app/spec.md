@@ -95,6 +95,20 @@ If the server does not answer in the network of the phone, the backup and the im
 ### Requirement: State of the backup
 The app SHALL show for each rule how many photos are backed up, wait and failed, why photos wait, and when the last one arrived.
 
+Settings SHALL distinguish failed files and files over the server limit from waiting uploads, explain missing access and lead to **This phone** for the details. Only matching counts for the current account and selection MAY be reported as having no pending uploads. An empty queue MUST NOT be taken as evidence that every file on the phone is on the server.
+
+#### Scenario: No files waiting after a failure
+- **WHEN** one selected file could not be read, another was too large and all other uploads finished
+- **THEN** Settings shows both problems and the link to the details
+
+#### Scenario: Counts unavailable
+- **WHEN** access to photos was revoked, a rule is being counted or the latest status request failed
+- **THEN** Settings says why the status is uncertain and makes no claim that the backup finished
+
+#### Scenario: Older app
+- **WHEN** the app has no rules
+- **THEN** the controls and any known failures remain in Settings, and missing counts do not mean the albums are empty
+
 #### Scenario: On the way
 - **WHEN** a user took photos without Wi-Fi, and the rule does not allow mobile data
 - **THEN** the page and the tiles of these photos say that they wait for Wi-Fi
@@ -207,6 +221,38 @@ The app SHALL say that there is no connection while the phone has no network or 
 - **WHEN** Android finds no internet in the Wi-Fi, and the server answers
 - **THEN** the app shows no message
 
+### Requirement: Lists without a connection
+Without a connection, the library and the projects SHALL show what the app has kept of the server together with every photo whose file is on the phone, whether it was sent or not. A photo MUST NOT disappear from a list because it was taken, or sent, after the list was kept. If the app has kept nothing of a list, the phone SHALL show what it has itself, say that photos and projects of the server are missing, and mark the numbers in it as those of the phone. The rest SHALL appear by itself once the server answers.
+
+This SHALL only happen while there is no connection. If the server answers, also with an error or with the end of a login, its answer counts. Another account SHALL see nothing of it. A filter that only the server can answer SHALL say that there is no connection.
+
+#### Scenario: New photos on the way
+- **WHEN** a user has opened the library at home, takes photos without a connection, and starts the app again
+- **THEN** the library shows the new photos and all that it showed before
+
+#### Scenario: Sent in the meantime
+- **WHEN** photos were sent while the app was closed, and the user then opens it without a connection
+- **THEN** these photos are in the library and open
+
+#### Scenario: Nothing was kept
+- **WHEN** a user opens the library or a project for the first time without a connection
+- **THEN** it shows the photos of it that are on the phone, "{n} photos on this phone" as their number, and that the rest is missing until the server can be reached
+
+#### Scenario: The connection is back
+- **WHEN** the server answers again while such a list is open
+- **THEN** the photos of the server appear in it without anything the user does, and the number is that of the whole list
+
+#### Scenario: Login has ended
+- **WHEN** the server answers with 401
+- **THEN** no list shows photos of the phone in place of the answer
+
+### Requirement: Log of the phone
+The app SHALL NOT write contents into the log of the phone, with or without a server: no names of files, albums or projects, no addresses, no accounts, and nothing of what its page asks or answers. It MAY write what kind of error happened where.
+
+#### Scenario: Error report of the phone
+- **WHEN** a user makes an error report of Android after working with the app
+- **THEN** the lines of the app in it name no photo, no project, no server and no account
+
 ### Requirement: Server that is older than the app
 The app can be newer than its server, which leaves out fields that it does not know and answers that the edits are saved. The app SHALL ask what the server can do before it sends such fields, on every way: at once, late, while the page is closed, for many photos, and for versions and saved looks. It SHALL never leave a part out by itself without a word, and SHALL send everything that the server knows.
 
@@ -249,9 +295,13 @@ A photo that is on the server and has no picture on the phone SHALL stay at its 
 - **WHEN** a user taps a blurred tile and chooses to load it
 - **THEN** this photo is loaded and opened, and the amount counts for the month
 
-#### Scenario: Only on this phone
-- **WHEN** a user chooses to see only what is on this phone
-- **THEN** only photos that have a picture on this phone are shown, and the filter is named above them
+#### Scenario: Only those with a picture
+- **WHEN** a user chooses "With a picture on this phone"
+- **THEN** only photos that have a picture on this phone are shown, and the filter is named like that above them. It does not say that a photo is nowhere else, nor that it opens in full size without the server, which the sign on each photo says
+
+#### Scenario: Not sent yet, and no connection
+- **WHEN** a user of a server opens a photo that is only on this phone, while there is no connection
+- **THEN** the large picture from the gallery is shown, and nothing says that the photo is not on this phone
 
 #### Scenario: Rate without a picture
 - **WHEN** a user selects blurred tiles and moves them to a project
@@ -330,6 +380,10 @@ The app SHALL offer to be used on the phone alone, with no server and no account
 #### Scenario: Deleted from the phone as well
 - **WHEN** the user chooses in the same dialog to delete the photo from the phone, and agrees when Android asks
 - **THEN** the file is in the trash of the phone, and if it is restored there, the photo has its stars and edits again
+
+#### Scenario: Phone without a trash
+- **WHEN** the phone has a version before Android 11
+- **THEN** the dialog offers to remove the photo from Arciva only, says that these versions have no trash, and names the gallery app for deleting
 
 #### Scenario: Removed from Arciva, then restored in the gallery
 - **WHEN** a photo was removed from Arciva, and its file goes to the trash of the phone and is restored there

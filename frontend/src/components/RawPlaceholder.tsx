@@ -56,15 +56,15 @@ export function RawPlaceholder({
       className={className}
       style={{
         display: 'block',
-        background: 'var(--placeholder-bg-beige,#F3EBDD)',
+        background: 'var(--placeholder-bg-beige)',
         ...sizeStyle,
       }}
     >
       <title>{title}</title>
       <defs>
         <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="var(--placeholder-bg-start,#FBF7EF)" />
-          <stop offset="100%" stopColor="var(--placeholder-bg-stop,#EADFCB)" />
+          <stop offset="0%" stopColor="var(--placeholder-bg-start)" />
+          <stop offset="100%" stopColor="var(--placeholder-bg-stop)" />
         </linearGradient>
       </defs>
       <rect width={width} height={height} fill={`url(#${gradientId})`} />
@@ -74,14 +74,14 @@ export function RawPlaceholder({
         width={barWidth}
         height={barHeight}
         rx={barRadius}
-        fill="var(--placeholder-motif-bar,#4A463F)"
+        fill="var(--placeholder-motif-bar)"
         opacity={0.9}
       />
       <circle
         cx={circleCx}
         cy={circleCy}
         r={circleRadius}
-        fill="var(--placeholder-motif-circle,#A56A4A)"
+        fill="var(--placeholder-motif-circle)"
         opacity={0.9}
       />
     </svg>
@@ -102,7 +102,7 @@ type FrameProps = {
 export function RawPlaceholderFrame({ ratio = '1x1', className = '', title }: FrameProps) {
   return (
     <div
-      className={`relative flex items-center justify-center bg-[var(--placeholder-bg-beige,#F3EBDD)] ${className}`}
+      className={`relative flex items-center justify-center bg-(--placeholder-bg-beige) ${className}`}
     >
       <RawPlaceholder
         ratio={ratio}

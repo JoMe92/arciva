@@ -51,49 +51,54 @@ export default function ProjectFields({
           />
         )}
       </Field>
-      <div role="group" aria-label={t('Tags')}>
-        <p className="field-label" aria-hidden="true">
-          {t('Tags')}
-        </p>
+      <div role="group" aria-label={t('Tags')} className="space-y-2">
         {allTags.length ? (
-          <div className="mt-1 flex flex-wrap gap-2">
-            {allTags.map((tag) => (
-              <button
-                key={tag}
-                type="button"
-                aria-pressed={tags.includes(tag)}
-                onClick={() => toggleTag(tag)}
-                className="chip"
-              >
-                {tag}
-              </button>
-            ))}
+          <div>
+            <p className="field-label" aria-hidden="true">
+              {t('Tags')}
+            </p>
+            <div className="mt-1 flex flex-wrap gap-2">
+              {allTags.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  aria-pressed={tags.includes(tag)}
+                  onClick={() => toggleTag(tag)}
+                  className="chip"
+                >
+                  {tag}
+                </button>
+              ))}
+            </div>
           </div>
         ) : null}
-        <div className="mt-2 flex items-center gap-2">
-          <input
-            value={newTag}
-            maxLength={64}
-            onChange={(event) => onChange({ newTag: event.target.value })}
-            onKeyDown={(event) => {
-              // Without a tag, Enter saves the project as in the other fields.
-              if (event.key !== 'Enter' || !newTag.trim()) return
-              event.preventDefault()
-              addTag()
-            }}
-            aria-label={t('New tag')}
-            placeholder={t('New tag')}
-            className="field min-w-0 flex-1"
-          />
-          <button
-            type="button"
-            onClick={addTag}
-            disabled={!newTag.trim()}
-            className="btn btn--secondary"
-          >
-            {t('Add')}
-          </button>
-        </div>
+        <Field label={t('New tag')}>
+          {(field) => (
+            <div className="flex items-center gap-2">
+              <input
+                {...field}
+                value={newTag}
+                maxLength={64}
+                onChange={(event) => onChange({ newTag: event.target.value })}
+                onKeyDown={(event) => {
+                  // Without a tag, Enter saves the project as in the other fields.
+                  if (event.key !== 'Enter' || !newTag.trim()) return
+                  event.preventDefault()
+                  addTag()
+                }}
+                className="field min-w-0 flex-1"
+              />
+              <button
+                type="button"
+                onClick={addTag}
+                disabled={!newTag.trim()}
+                className="btn btn--secondary"
+              >
+                {t('Add')}
+              </button>
+            </div>
+          )}
+        </Field>
       </div>
     </>
   )

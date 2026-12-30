@@ -53,13 +53,33 @@ The library and smart albums SHALL filter by kinds of things, and by named peopl
 ### Requirement: Where else
 For each person, animal or thing found in an open photo, the system SHALL show other photos that probably show the same one, the closest first. It SHALL separate what is certain from what is only similar.
 
+While waiting for matches, the page SHALL show that it is comparing photos. When the server returns matches only at the end, the page SHALL show an indeterminate bar and the elapsed wait in seconds. It SHALL NOT guess a percentage or time left.
+
+#### Scenario: Waiting for matches
+- **WHEN** a user opens "Where else?" or chooses "Compare with everything" and the comparison takes several seconds
+- **THEN** the page names the comparison, shows the elapsed seconds without announcing every tick and replaces the progress with the result when it arrives
+
+#### Scenario: Comparison failed
+- **WHEN** the comparison fails
+- **THEN** the page replaces the progress with an error and "Try again", and shows no empty result
+
 #### Scenario: Same car
 - **WHEN** a user chooses the car in a photo and asks where else it is
 - **THEN** photos with this car come before photos with other cars
 
+#### Scenario: Clothes at two events
+- **WHEN** the user asks where else a person appears
+- **THEN** clothing can suggest a similar photo only when both shots have a body and their capture times are known and at most six hours apart
+- **AND** this limit applies to each confirmed or refused example separately, while faces can match across years
+
 #### Scenario: Nothing found
 - **WHEN** nothing is close enough
 - **THEN** the user learns this, and can still see similar ones
+
+#### Scenario: Compare another set
+- **WHEN** a selected match is absent from the new comparison
+- **THEN** the count and the next answer include only matches visible in that comparison
+- **AND** while sending an answer the choice is stable, and a failure leaves it selected for a retry
 
 ### Requirement: Photos that look alike
 For a photo that was looked at, the system SHALL show the photos of the account that look most like it, the closest first, without sending anything.
@@ -80,12 +100,31 @@ The system SHALL group faces by itself, and SHALL only suggest which photos show
 - **THEN** the photo is not suggested for this person again
 
 #### Scenario: New face
-- **WHEN** at least three photos show a clear face that is nobody known
+- **WHEN** clear faces in three separate photos each resemble both others and fit nobody known
 - **THEN** they become a group without a name, which the user can name, hide or let the system forget
+
+#### Scenario: Ambiguous face
+- **WHEN** a face fits two known people equally well within the precision of the stored vectors
+- **THEN** it stays unassigned and cannot start another group with either person's photos
+
+#### Scenario: An update to People and things fails
+- **WHEN** a refresh fails after a list has been shown
+- **THEN** the last available entries and their visibility switch remain usable alongside the retry, without an invitation to start over
+
+#### Scenario: Every person and thing is hidden
+- **WHEN** a user opens People and things with all entries hidden, even if recognition is off
+- **THEN** the page explains that the entries are hidden, without showing their names or pictures
+- **AND** the user can show and hide them with one toggle that keeps keyboard focus and leaves the saved choices unchanged
+- **AND** each hidden entry says it is hidden both in the caption and in the accessible name of the link
 
 #### Scenario: Several photos at the same time
 - **WHEN** the server and helpers bring photos of the same new face at the same time
 - **THEN** they become one group
+
+#### Scenario: A queue of photos
+- **WHEN** several photos of one account await comparison
+- **THEN** the server can compare them together, checking known people before starting a new group
+- **AND** finishing a comparison leaves any newer request for the same photo pending
 
 #### Scenario: Interrupted
 - **WHEN** the server ends after the faces of a photo were stored, and before they were compared
@@ -94,6 +133,10 @@ The system SHALL group faces by itself, and SHALL only suggest which photos show
 #### Scenario: One face in front of two people
 - **WHEN** a face lies in the place of two people
 - **THEN** it belongs to the one it fits best, and nobody else in the photo gets it
+
+#### Scenario: A second face in the same crop
+- **WHEN** a closer look finds both a neighbour's face and a face that fits the person being checked
+- **THEN** the neighbour keeps their face and the other person gets the best remaining match
 
 #### Scenario: Close to a later photo only
 - **WHEN** a face was close to nobody, and a photo joins that connects it to a person
@@ -106,6 +149,7 @@ The system SHALL group faces by itself, and SHALL only suggest which photos show
 #### Scenario: Large group
 - **WHEN** a group has hundreds of faces, also some of other people
 - **THEN** a new face is compared with at most 60 of them, those the user confirmed first, so that the group does not take in more and more strangers
+- **AND** the examples make room for different confirmed views among many nearly identical shots
 
 #### Scenario: Similar to a refused face
 - **WHEN** a user says that a face is not this person
@@ -122,6 +166,12 @@ The system SHALL group faces by itself, and SHALL only suggest which photos show
 #### Scenario: Looked at again
 - **WHEN** a photo is analyzed again
 - **THEN** names, answers and removed things stay as they were
+- **AND** when only people need another look, current findings for the whole photo, animals and things are reused
+
+#### Scenario: A refused face is missed
+- **WHEN** a new scan misses a face that the user said was someone else
+- **THEN** the refusal still counts against similar faces and the missing detection cannot start or join a group
+- **AND** when the face is found again it keeps the refusal even if its body is framed differently
 
 ### Requirement: Correct a person
 Each person, animal and thing SHALL have a page with all its photos. What nobody confirmed SHALL come first, the least certain at the top. The user SHALL be able to select several photos and say that they belong there, do not belong there, or show somebody else.
@@ -137,6 +187,10 @@ Each person, animal and thing SHALL have a page with all its photos. What nobody
 #### Scenario: Unknown faces
 - **WHEN** clear faces belong to nobody
 - **THEN** the user finds them on a page of their own, and can give several of them a name at once
+
+#### Scenario: More faces fail to load
+- **WHEN** a user selects a face and the next page fails to load
+- **THEN** the previous faces and their selection remain visible and retry asks for the missing page
 
 ### Requirement: Ask about similar groups
 The system SHALL ask whether two groups are the same person if their faces are similar and they are not together in photos. It SHALL never join them by itself.

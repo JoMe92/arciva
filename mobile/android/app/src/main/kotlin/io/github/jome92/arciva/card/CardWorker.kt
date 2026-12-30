@@ -32,6 +32,7 @@ import io.github.jome92.arciva.data.MobileData
 import io.github.jome92.arciva.data.NetworkGate
 import io.github.jome92.arciva.data.PhoneData
 import io.github.jome92.arciva.data.UploadCounter
+import io.github.jome92.arciva.forLog
 import java.io.IOException
 
 /** Imports a memory card or drive, as [CardSettings] says. */
@@ -51,6 +52,7 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
 
     override fun doWork(): Result {
         val card = settings.current ?: return Result.success()
+        if (!card.copy && Server.isParked(applicationContext)) return Result.retry()
         return try {
             settings.clearFailures()
             keptRunning { import(card) }
@@ -58,7 +60,7 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
             // Whoever has stopped it does not wait for an answer, and another import may have begun.
             if (isStopped) throw error
             // Otherwise the interface would say forever that the import goes on.
-            Log.e("ArcivaCard", "The import has stopped", error)
+            Log.e("ArcivaCard", "The import has stopped", error.forLog())
             end("unexpected")
         }
     }
@@ -193,7 +195,7 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
         done.forEach(count::finish)
         settings.problem = null
         val counter = UploadCounter(data::addUpload)
-        val sender = Sender(api, log, { mustStop || gate.isShut() }, onFinished = { file, reason ->
+        val sender = Sender(api, log, { mustStop || Server.isParked(applicationContext) || gate.isShut() }, onFinished = { file, reason ->
             if (reason != null) {
                 if (!isThere(card)) throw CardGone()
                 settings.addFailure(file.name, reason)

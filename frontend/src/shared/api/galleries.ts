@@ -4,6 +4,42 @@ import { requireBase } from './base'
 import { requireFeature } from './features'
 import { request } from './request'
 
+export type ClientFilter = {
+  gallery?: string
+  visitor?: number
+  /** Zero finds every rating. Absence also permits an unrated photo. */
+  stars?: number
+  chosen?: boolean
+  comment?: 'any' | 'open' | 'done'
+  marked?: boolean
+  mine?: number
+}
+
+export type ClientReview = {
+  gallery: string
+  number: number
+  visitor: number
+  stars: number
+  chosen: boolean
+  open: number
+  done: number
+  open_marked: number
+  done_marked: number
+  /** Stars from earlier servers have no known photo version. */
+  version: number | null
+  current_version: number
+}
+
+export type FeedbackGallery = {
+  id: string
+  title: string
+  selection_new: boolean
+  on_host: boolean
+  feedback_revision: number
+  feedback_checked_at: string | null
+  visitors: { id: number; name: string; earlier: boolean }[]
+}
+
 export type GalleryOptions = {
   title: string
   downloads: boolean
@@ -44,6 +80,8 @@ export type Gallery = Omit<GalleryOptions, 'password'> & {
   selection_sent_at: string | null
   /** It was sent, and the owner has not looked at it. */
   selection_new: boolean
+  feedback_revision?: number
+  feedback_checked_at?: string | null
   chosen: number
   /** An older server does not know the rest. */
   on_host?: boolean
@@ -62,6 +100,7 @@ export type Gallery = Omit<GalleryOptions, 'password'> & {
 }
 
 export type GalleryPhoto = {
+  reviews?: ClientReview[]
   number: number
   asset_id: string
   version: number
@@ -74,6 +113,8 @@ export type GalleryPhoto = {
 }
 
 export type GalleryComment = {
+  visitor_id?: number | null
+  version?: number | null
   id: number
   /** Null: about the whole gallery. */
   number: number | null
@@ -118,6 +159,7 @@ export type GallerySelection = {
 const PATH = '/v1/galleries'
 
 export type GalleryPhotoFeedback = {
+  reviews?: ClientReview[]
   asset_id: string
   chosen: boolean
   open_comments: number
@@ -125,7 +167,16 @@ export type GalleryPhotoFeedback = {
 }
 
 export const fetchProjectFeedback = (id: string, signal: AbortSignal) =>
-  request<GalleryPhotoFeedback[]>(`${PATH}/project/${id}`, { signal })
+  request<GalleryPhotoFeedback[]>(`${PATH}/project/${id}?reviews=true`, { signal })
+
+export const fetchAssetFeedback = (id: string, signal: AbortSignal) =>
+  request<GalleryPhotoFeedback[]>(`${PATH}/asset/${id}`, { signal })
+
+export const fetchFeedbackGalleries = (projectId?: string, signal?: AbortSignal) =>
+  request<FeedbackGallery[]>(
+    `${PATH}/feedback/list?fresh=true${projectId ? `&project_id=${projectId}` : ''}`,
+    { signal }
+  )
 
 export const fetchGalleries = () => request<Gallery[]>(PATH)
 
@@ -140,7 +191,9 @@ const change = (path: string, method: string, body?: unknown) =>
     body: body === undefined ? undefined : JSON.stringify(body),
   })
 
-export const markGallerySeen = (id: string) => change(`${id}/seen`, 'POST')
+export const markGallerySeen = (id: string, revision?: number) =>
+  change(`${id}/seen${revision === undefined ? '' : `?revision=${revision}`}`, 'POST')
+export const syncGalleryFeedback = (id: string) => change(`${id}/sync`, 'POST')
 export const addToGallery = (id: string, photo_ids: string[]) =>
   change(`${id}/photos`, 'POST', { photo_ids })
 export const removeFromGallery = (id: string, number: number) =>

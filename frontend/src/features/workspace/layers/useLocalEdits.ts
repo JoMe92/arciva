@@ -6,6 +6,7 @@ import {
   MAX_POINT_COLORS,
   NEW_POINT_COLOR,
   renderedPayload,
+  resetLayerValues,
   unfocusLayer,
   type QuickFixState,
 } from '../quickFixState'
@@ -18,12 +19,13 @@ import {
   type FoundDust,
   type FoundObject,
   type ObjectPoint,
+  type PortraitPart,
 } from '../../../shared/api/editTools'
 import { answersBySize, bestAnswer, exactMask } from '../models/objectMask'
 import { findObject, prepareFilling, prepareFinding } from '../models/objectModels'
 import { removeFromPhoto, type Unwanted } from '../models/removal'
 import { findHealSource, renderColor, renderLayerMask, type PhotoSource } from '../worker/client'
-import { avoidDust, coverDust, DEFAULT_SENSITIVITY, isDust } from './dust'
+import { avoidDust, coverDust, DEFAULT_SENSITIVITY, isDust, isRetouchTool } from './dust'
 import {
   createMaskPart,
   emptyMask,
@@ -60,10 +62,12 @@ import {
   type Tones,
 } from './templates'
 import { colorAt, loadPixels, photoPixels } from './photoPixels'
+import { portraitName } from './portrait'
 import type { ImageMask, Layer, MaskPart, MaskType, Position, RetouchStep, Stroke } from './types'
 import { useBrushes } from './useBrushes'
 import { NothingFound, useEditWork, type Job } from './useEditWork'
 import { t } from '../../../shared/i18n'
+import { formatNumber } from '../../../shared/format'
 
 export type RetouchKind = 'heal' | 'clone' | 'remove' | 'dust'
 /** What a finger or the mouse does on the photo. */
@@ -132,7 +136,11 @@ const maskChanged = (layer: Layer | null) =>
     : t('Change mask')
 
 /** Gives back the step of the history, for a notice with "Undo". */
-type Change = (updater: (prev: QuickFixState) => QuickFixState, description?: string) => unknown
+type Change = (
+  updater: (prev: QuickFixState) => QuickFixState,
+  description?: string,
+  scope?: 'each'
+) => unknown
 const PREVIEW_EDGE = 1024
 /** Who only looks through photos with an open tool does not prepare each of them. */
 const PREPARE_AFTER_MS = 300
@@ -161,9 +169,9 @@ async function covers(
 }
 
 /** A layer on top of the others that changes nothing yet. */
-const newLayer = (start: LayerStart, mask: MaskPart[], { layers }: QuickFixState): Layer => ({
+const newLayer = (name: string, mask: MaskPart[], { layers }: QuickFixState): Layer => ({
   id: newId(),
-  name: freeName(START_NAMES[start], layers),
+  name: freeName(name, layers),
   enabled: true,
   opacity: 1,
   look: createLayerLook(),
@@ -252,9 +260,7 @@ export function useLocalEdits({
   /** Whether a finger on the photo paints. */
   const paints =
     chosenPart?.type === 'brush' ||
-    (tool !== null &&
-      ['heal', 'clone', 'remove', 'dust'].includes(tool.type) &&
-      !(tool.type === 'remove' && removeBy === 'object'))
+    (isRetouchTool(tool) && !(tool?.type === 'remove' && removeBy === 'object'))
 
   const findsObjects = tool?.type === 'object' || (tool?.type === 'remove' && removeBy === 'object')
   const fillsGaps = tool?.type === 'remove'
@@ -295,13 +301,14 @@ export function useLocalEdits({
   }
 
   const changeLayer = useCallback(
-    (id: string, change: (layer: Layer) => Layer, description = t('Change layer')) =>
+    (id: string, change: (layer: Layer) => Layer, description = t('Change layer'), scope?: 'each') =>
       onChange(
         (prev) => ({
           ...prev,
           layers: prev.layers.map((entry) => (entry.id === id ? change(entry) : entry)),
         }),
-        description
+        description,
+        scope
       ),
     [onChange]
   )
@@ -330,7 +337,11 @@ export function useLocalEdits({
           step: null,
           hideMask: false,
         })
-      const created = newLayer(start, start === 'whole' ? [] : [createMaskPart(start)], state)
+      const created = newLayer(
+        START_NAMES[start],
+        start === 'whole' ? [] : [createMaskPart(start)],
+        state
+      )
       onChange((prev) => ({ ...prev, layers: [...prev.layers, created] }), added(created.name))
       update({
         layerId: created.id,
@@ -341,7 +352,7 @@ export function useLocalEdits({
       })
     }
 
-    /** Adds all layers of a template. They change nothing until the user goes on in the photo. */
+    /** Add the entire template as one undo step. Only a mask that needs a gesture starts a tool. */
     const addTemplate = (template: LayerTemplate) => {
       if (!state) return
       const { layers } = state
@@ -622,11 +633,63 @@ export function useLocalEdits({
       endTool,
       selectStep: (step: number | null) => update({ step }),
       addLayer,
+      /** Keep the selection together in history, even if an upload needs another try. */
+      addPortrait: (parts: PortraitPart[], person: number | null) => {
+        if (!source || source.onPhone || !state || working || !parts.length) return
+        if (state.layers.length + parts.length > MAX_LAYERS) return
+        work(
+          async ({ signal }) => {
+            const masks: ImageMask[] = []
+            for (const { png } of parts) {
+              signal.throwIfAborted()
+              const pixels = Uint8Array.from(atob(png), (char) => char.charCodeAt(0))
+              const file = new Blob([pixels], { type: 'image/png' })
+              const image = await storeEditImage(source.assetId, file, signal)
+              masks.push({ type: 'image', image, quarters: 0, feather: 0 })
+            }
+            signal.throwIfAborted()
+            const current = latest.current.state
+            if (!current || current.layers.length + masks.length > MAX_LAYERS)
+              throw new NothingFound(t('No room for more layers'))
+            const made = parts.map(({ kind }, at) => {
+              const area = portraitName(kind)
+              const name =
+                person === null
+                  ? area
+                  : t('Person {number} · {area}', { area, number: formatNumber(person) })
+              return newLayer(name, [masks[at]], current)
+            })
+            setErase(false)
+            update({
+              layerId: made.at(-1)!.id,
+              tool: { type: 'mask', part: 0 },
+              step: null,
+              showMask: true,
+              hideMask: false,
+              askMask: false,
+            })
+            return (prev) => ({ ...prev, layers: [...prev.layers, ...made] })
+          },
+          t('Adding portrait layers'),
+          { title: t('Adding portrait layers…'), place: 'photo' }
+        )
+      },
       addTemplate,
       swapTone,
       setTones,
       changeLayer,
       notify: onNotice,
+      resetLayer: (entry: Layer) => {
+        const name = entry.name || t('Layer')
+        // A copy has the same id. Never replace another photo's stack to reset one layer.
+        const step = changeLayer(
+          entry.id,
+          resetLayerValues,
+          t('Reset values of layer “{name}”', { name }),
+          'each'
+        )
+        onNotice?.(t('Values of layer “{name}” reset.', { name }), step)
+      },
       removeLayer: (id: string) => {
         const name = state?.layers.find((entry) => entry.id === id)?.name || t('Layer')
         const step = onChange(
@@ -865,7 +928,7 @@ export function useLocalEdits({
             show({ tool: { type: 'mask', part: at } })
             return withPart(at, { ...part, op })
           }
-          const created = newLayer(background ? 'background' : 'object', [part], state)
+          const created = newLayer(START_NAMES[background ? 'background' : 'object'], [part], state)
           show({ layerId: created.id, tool: { type: 'mask', part: 0 } })
           return (prev) => ({ ...prev, layers: [...prev.layers, created] })
         }

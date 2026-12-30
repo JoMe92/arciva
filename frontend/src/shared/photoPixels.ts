@@ -2,6 +2,9 @@ import { useLayoutEffect, useState, type RefObject } from 'react'
 
 /* At 100 %, one pixel of the photo is exactly one pixel of the screen (PHOTO-11). */
 
+/** One step of the buttons, keys or mouse wheel on an open photo. */
+export const PHOTO_ZOOM_STEP = 1.2
+
 type Point = { x: number; y: number }
 type Size = { width: number; height: number }
 type Box = Size & { left: number; top: number }
@@ -50,12 +53,12 @@ export function boxOfPart(
   }
 }
 
-/** Where an element begins on the screen, which can be between two pixels. */
-export function useOrigin(ref: RefObject<HTMLElement | null>): Point {
+/** Pass null while the photo needs no pixel alignment, to avoid measuring layout. */
+export function useOrigin(ref: RefObject<HTMLElement | null> | null): Point {
   const [origin, setOrigin] = useState<Point>({ x: 0, y: 0 })
   // After each render, because other elements move it without changing its size.
   useLayoutEffect(() => {
-    const box = ref.current?.getBoundingClientRect()
+    const box = ref?.current?.getBoundingClientRect()
     if (!box) return
     // eslint-disable-next-line react-hooks/set-state-in-effect -- before the screen shows it
     setOrigin((prev) =>

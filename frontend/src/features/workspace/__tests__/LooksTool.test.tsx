@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { LooksTool } from '../components/LooksTool'
-import { applyLook, type Look } from '../lookSteps'
-import { createDefaultQuickFixState, type QuickFixState } from '../quickFixState'
+import { applyLook, previewOf, type Look } from '../lookSteps'
+import { createDefaultQuickFixState, createLayerLook, type QuickFixState } from '../quickFixState'
+import { useThumbRender } from '../worker/useThumbRender'
 import { deleteLook, fetchLooks, saveLook, updateLook } from '../../../shared/api/looks'
 
 vi.mock('../../../shared/api/looks', () => ({
@@ -13,6 +14,7 @@ vi.mock('../../../shared/api/looks', () => ({
   updateLook: vi.fn(),
   deleteLook: vi.fn(),
 }))
+vi.mock('../lookSteps', { spy: true })
 
 // Which file a tile starts from.
 vi.mock('../worker/useThumbRender', () => ({
@@ -78,6 +80,44 @@ describe('LooksTool', () => {
     vi.mocked(deleteLook).mockResolvedValue()
   })
 
+  afterEach(() => {
+    act(() => onlineManager.setOnline(true))
+  })
+
+  it('keeps built-in looks usable while the first answer waits for the network', async () => {
+    onlineManager.setOnline(false)
+    const { state } = renderTool()
+    expect(fetchLooks).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: 'Mono' })).toBeInTheDocument()
+    expect(screen.getByText('No connection')).toBeVisible()
+    expect(screen.getByText(/Your looks will load automatically/)).toBeVisible()
+    fireEvent.click(look('Own'))
+    expect(screen.queryByText(/You have no looks/)).not.toBeInTheDocument()
+    fireEvent.click(look('All'))
+    fireEvent.click(look('Mono'))
+    expect(state().look?.id).toBe('mono')
+
+    act(() => onlineManager.setOnline(true))
+    expect(look('Mono')).toHaveAttribute('aria-pressed', 'true')
+    expect(await screen.findByRole('button', { name: 'Evening' })).toBeEnabled()
+    expect(screen.queryByText('No connection')).not.toBeInTheDocument()
+    act(() => onlineManager.setOnline(false))
+    expect(screen.queryByText('No connection')).not.toBeInTheDocument()
+    fireEvent.click(look('Evening'))
+    expect(state().look?.id).toBe('l1')
+  })
+
+  it('offers built-in looks while loading and lets the user retry a failed request', async () => {
+    vi.mocked(fetchLooks).mockRejectedValueOnce(new Error('unavailable'))
+    renderTool()
+    expect(screen.queryByRole('button', { name: 'Mono' })).toBeInTheDocument()
+    expect(screen.getByText('Loading your looks…')).toBeVisible()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your looks could not be loaded.')
+    fireEvent.click(look('Try again'))
+    expect(look('Mono')).toBeEnabled()
+    expect(await screen.findByRole('button', { name: 'Evening' })).toBeEnabled()
+  })
+
   it('marks the look in use, also after other edits, and "None" takes it away', async () => {
     const { state } = renderTool((edit) => (edit.exposure.exposure = 0.5))
     await screen.findByRole('button', { name: 'Evening' })
@@ -105,6 +145,76 @@ describe('LooksTool', () => {
     fireEvent.change(slider, { target: { value: 40 } })
     expect(state().look?.strength).toBeCloseTo(0.4)
     expect(look('Evening')).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('only prepares pictures for the visible group and keeps them while strength changes', async () => {
+    const saved = applyLook(createDefaultQuickFixState(), evening, false)
+    const client = new QueryClient()
+    const photo = { id: 'a1', type: 'JPEG' as const, thumbSrc: '/thumb' }
+    const tool = (strength: number, withPhoto = true) => (
+      <QueryClientProvider client={client}>
+        <LooksTool
+          state={{ ...saved, look: { ...saved.look!, strength } }}
+          saved={saved}
+          disabled={false}
+          photo={withPhoto ? photo : null}
+          onApply={vi.fn()}
+          onSlide={vi.fn()}
+        />
+      </QueryClientProvider>
+    )
+    const { rerender } = render(tool(1, false))
+    await screen.findByRole('button', { name: 'Evening' })
+    expect(previewOf).not.toHaveBeenCalled()
+    fireEvent.click(look('Own'))
+    rerender(tool(1))
+    expect(vi.mocked(previewOf).mock.calls.map(([, entry]) => entry?.name)).toEqual([
+      undefined,
+      'Evening',
+    ])
+    rerender(tool(0.6))
+    expect(previewOf).toHaveBeenCalledTimes(2)
+    fireEvent.click(look('All'))
+  })
+
+  it('previews effects at their opacity without reading strokes of a painted mask', async () => {
+    const state = createDefaultQuickFixState()
+    const layer = { id: 'a', name: 'Glow', opacity: 0.3, enabled: true, look: createLayerLook() }
+    layer.look.detail.clarity = -1
+    const strokes = vi.fn(() => [])
+    state.layers = [
+      { ...layer, mask: [] },
+      {
+        ...layer,
+        id: 'b',
+        mask: [
+          {
+            type: 'brush',
+            get strokes() {
+              return strokes()
+            },
+          },
+        ],
+      },
+    ]
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <LooksTool
+          state={state}
+          disabled={false}
+          photo={{ id: 'a1', type: 'JPEG', thumbSrc: '/thumb' }}
+          onApply={vi.fn()}
+          onSlide={vi.fn()}
+        />
+      </QueryClientProvider>
+    )
+    await screen.findByRole('button', { name: 'Evening' })
+    expect(strokes).not.toHaveBeenCalled()
+    const tiles = vi.mocked(useThumbRender).mock.calls
+    for (const id of ['', 'l1', 'mono'])
+      expect(tiles.find(([key]) => key === `a1:look:${id}`)?.[2]?.layers).toMatchObject([
+        { opacity: 0.3, adjustments: { clarity: { amount: -1 } } },
+      ])
   })
 
   it('shows a RAW photo with the camera profile it has after a tap', async () => {

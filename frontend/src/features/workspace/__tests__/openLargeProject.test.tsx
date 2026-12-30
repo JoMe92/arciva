@@ -3,11 +3,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useEffect } from 'react'
-import ProjectWorkspace from '../ProjectWorkspace'
+import ProjectWorkspace, { mapAssetToPhoto } from '../ProjectWorkspace'
+import * as grid from '../../../shared/api/gridImages'
+import * as changes from '../photoChanges'
+import * as payload from '../edits/payload'
 import { FIRST_PHOTOS, type AssetListItem } from '../../../shared/api/assets'
 import { openOutbox, outboxState } from '../../../shared/saving/outbox'
 import { listenForBack } from '../../../shared/back'
 import { ThemeProvider } from '../../../shared/theme'
+import { forgetGaps, noteGap } from '../../../shared/serverGaps'
 import { forgetImport, startImport } from '../../hub/importPhotos'
 
 const logout = vi.hoisted(() => vi.fn())
@@ -56,7 +60,11 @@ let fail: () => void
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
 
-function serve(assetCount: number) {
+function serve(
+  assetCount: number,
+  onSave: Partial<AssetListItem> = {},
+  gallery?: (url: URL, init?: RequestInit) => Response | undefined
+) {
   const later = () => {
     let answer!: (response: Response) => void
     const promise = new Promise<Response>((resolve) => (answer = resolve))
@@ -71,6 +79,8 @@ function serve(assetCount: number) {
     'fetch',
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input), 'http://localhost')
+      const response = gallery?.(url, init)
+      if (response) return response
       if (url.pathname.endsWith('/assets/changes'))
         return json({
           until: 'now',
@@ -83,7 +93,7 @@ function serve(assetCount: number) {
       if (url.pathname.endsWith('/interactions:apply')) {
         const { asset_ids, ...marks } = JSON.parse(String(init?.body))
         const saved = files(assetCount).filter(({ id }) => asset_ids.includes(id))
-        return json({ items: saved.map((item) => ({ ...item, ...marks })) })
+        return json({ items: saved.map((item) => ({ ...item, ...marks, ...onSave })) })
       }
       if (url.pathname.endsWith('/projects/p/assets'))
         return (url.searchParams.has('limit') ? start : rest).promise.then((r) => r.clone())
@@ -111,13 +121,18 @@ function BrowserButtons() {
   return null
 }
 
-function open(address = '/projects/p') {
+function open(
+  address: string | { pathname: string; state: unknown } = '/projects/p',
+  photo?: string
+) {
+  const initial =
+    typeof address === 'string' && photo ? { pathname: address, state: { photo } } : address
   return render(
     <ThemeProvider>
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
       >
-        <MemoryRouter initialEntries={[address]}>
+        <MemoryRouter initialEntries={[initial]}>
           <BrowserButtons />
           <Routes>
             <Route path="/projects/:id" element={<ProjectWorkspace />} />
@@ -134,6 +149,7 @@ const setPhone = (phone: boolean) => {
 }
 
 beforeEach(() => {
+  Element.prototype.scrollTo ??= () => {}
   localStorage.clear()
   sessionStorage.clear()
   vi.stubGlobal('matchMedia', () => ({
@@ -149,7 +165,48 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+it('keeps the previous grid choices for a partial update and replaces them together', () => {
+  const [file] = files(1)
+  const first = mapAssetToPhoto({ ...file, thumb_url: '/s', grid_url: '/l' })
+  const partial = mapAssetToPhoto({ ...file, thumb_url: '/new' }, first)
+  expect(partial.gridImages).toBe(first.gridImages)
+  const next = mapAssetToPhoto({ ...file, medium_url: '/m', grid_url: '/new-l' }, partial)
+  expect(grid.gridSrcSet(next.gridImages!)).toMatch(/\/m 512w, .*\/new-l 1024w$/)
+})
+
 for (const phone of [false, true]) {
+  it(`formats preview choices only for mounted tiles, ${phone ? 'phone' : 'desktop'}`, async () => {
+    setPhone(phone)
+    const format = vi.spyOn(grid, 'gridSrcSet')
+    const items = files(4000).map((file) => ({
+      ...file,
+      thumb_url: `/${file.id}/small`,
+      grid_url: `/${file.id}/large`,
+    }))
+    serve(items.length)
+    open()
+    await act(async () => first(items.slice(0, FIRST_PHOTOS)))
+    await screen.findByText(phone ? '100 photos so far' : /of 100 so far/)
+    await act(async () => complete(items))
+    await waitFor(() => expect(screen.queryByText(/so far/)).toBeNull())
+    expect(format).toHaveBeenCalled()
+    expect(format.mock.calls.length).toBeLessThan(items.length / 2)
+    expect(format.mock.results.some(({ value }) => value?.includes('/large 1024w'))).toBe(true)
+  })
+
+  it(`opens the exact shot from the library after it loads, ${phone ? 'phone' : 'desktop'}`, async () => {
+    setPhone(phone)
+    serve(TOTAL)
+    open('/projects/p', phone ? 'jpeg-150' : 'raw-150')
+    await act(async () => first(files(FIRST_PHOTOS)))
+    await screen.findByText(phone ? '100 photos so far' : /of 100 so far/)
+
+    const all = files(302)
+    all[301].rejected = true
+    await act(async () => complete(all))
+    expect((await screen.findAllByText(/151 of 151/))[0]).toBeInTheDocument()
+  })
+
   it(`never says that a project is empty while it loads, ${phone ? 'phone' : 'desktop'}`, async () => {
     setPhone(phone)
     serve(TOTAL)
@@ -160,6 +217,9 @@ for (const phone of [false, true]) {
 
     await act(async () => first(files(FIRST_PHOTOS)))
     expect(await screen.findByText('200 of 10,900 files loaded…')).toBeInTheDocument()
+    const bar = screen.getByRole('progressbar', { name: 'Loading photos…' })
+    expect(bar).toHaveAttribute('max', String(TOTAL))
+    expect(bar).toHaveAttribute('value', String(FIRST_PHOTOS))
     expect(screen.queryByTestId('photos-loading')).toBeNull()
     expect(
       await screen.findByText(phone ? '100 photos so far' : /of 100 so far/)
@@ -167,9 +227,55 @@ for (const phone of [false, true]) {
 
     await act(async () => complete(files(600)))
     await waitFor(() => expect(screen.queryByText(/so far|files loaded/)).toBeNull())
+    expect(bar).not.toBeInTheDocument()
     expect(screen.getByText(phone ? '300 photos' : /of 300/)).toBeInTheDocument()
   })
 }
+
+it('expands edits for the grid window and a distant photo only when opened', async () => {
+  const count = 50_000
+  const items = files(count)
+  for (let index = 4; index < count; index += 5) {
+    items[index].metadata_state = {
+      edits: { quick_fix: { exposure: { exposure: index === count - 1 ? -1 : 1 } } },
+    }
+  }
+  const convert = vi.spyOn(payload, 'quickFixStateFromApi')
+  const conversions = () => convert.mock.calls.filter(([edits]) => edits != null).length
+  serve(count)
+  open()
+  await act(async () => first(items.slice(0, FIRST_PHOTOS)))
+  await screen.findByText(/of 100 so far/)
+  const firstPage = conversions()
+  await act(async () => complete(items))
+  await waitFor(() => expect(screen.queryByText(/files loaded/)).toBeNull())
+  expect(screen.getAllByText(/of 25,?000/).length).toBeGreaterThan(0)
+  expect(firstPage).toBeGreaterThan(0)
+  expect(conversions()).toBe(firstPage)
+  expect(conversions()).toBeLessThan(128)
+  const last = { exposure: { exposure: -1 } }
+  expect(convert).not.toHaveBeenCalledWith(last)
+  fireEvent.keyDown(window, { key: 'End' })
+  expect((await screen.findAllByText(/25,?000 of 25,?000/)).length).toBeGreaterThan(0)
+  expect(convert).toHaveBeenCalledWith(last)
+  expect(conversions()).toBeLessThan(256)
+})
+
+it.each([true, false])(
+  'says that it counts only the photos of this phone, phone: %s',
+  async (phone) => {
+    setPhone(phone)
+    serve(600)
+    noteGap('project p', true)
+    open()
+    await act(async () => first(files(20)))
+    expect(
+      await screen.findByText(phone ? '10 photos on this phone' : /of 10 on this phone/)
+    ).toBeInTheDocument()
+    act(forgetGaps)
+    expect(screen.queryByText(/on this phone$/)).toBeNull()
+  }
+)
 
 it('offers the import in a project that is really empty', async () => {
   serve(0)
@@ -268,12 +374,12 @@ it('selects all photos only when all are known', async () => {
   await screen.findByText(/of 100 so far/)
   fireEvent.keyDown(window, { key: 'a', ctrlKey: true })
   expect(await screen.findByText(/Not all photos are loaded yet/)).toBeInTheDocument()
-  expect(screen.queryByText(/100 of 100/)).toBeNull()
+  expect(screen.queryByText('100 selected')).toBeNull()
 
   await act(async () => complete(files(600)))
   await screen.findByText(/of 300/)
   fireEvent.keyDown(window, { key: 'a', ctrlKey: true })
-  expect(await screen.findByText('300 of 300 selected')).toBeInTheDocument()
+  expect(await screen.findByText('300 selected')).toBeInTheDocument()
 })
 
 it('keeps a rating that was saved while the complete list was on its way', async () => {
@@ -283,15 +389,36 @@ it('keeps a rating that was saved while the complete list was on its way', async
   await act(async () => first(files(FIRST_PHOTOS)))
   await screen.findByText(/of 100 so far/)
   fireEvent.click(screen.getAllByRole('button', { name: /^Select IMG_/ })[0])
+  const group = vi.spyOn(changes, 'stackPairs')
   fireEvent.keyDown(window, { key: '4' })
   await screen.findAllByLabelText('4 stars')
   await waitFor(() => expect(outboxState()).toMatchObject({ waiting: 0, sending: false }))
+
+  // The local rating changes the grid once. Its confirmation adds nothing.
+  expect(group).toHaveBeenCalledTimes(1)
 
   // The server wrote this list before it got the rating.
   await act(async () => complete(files(600)))
   await screen.findByText(/of 300/)
   expect(screen.getAllByLabelText('4 stars').length).toBeGreaterThan(0)
   openOutbox(null)
+})
+
+it('updates the calendar when a rating confirmation also changes the capture date', async () => {
+  await openOutbox('user')
+  try {
+    serve(600, { taken_at: '2023-01-02T10:00:00' })
+    open()
+    await act(async () => first(files(FIRST_PHOTOS)))
+    await screen.findByText(/of 100 so far/)
+    expect(screen.queryByText('2023')).toBeNull()
+    fireEvent.click(screen.getAllByRole('button', { name: /^Select IMG_/ })[0])
+    fireEvent.keyDown(window, { key: '4' })
+    expect(await screen.findByText('2023')).toBeInTheDocument()
+    expect(screen.getAllByLabelText('4 stars').length).toBeGreaterThan(0)
+  } finally {
+    await act(() => openOutbox(null))
+  }
 })
 
 it('keeps the chosen day until its photos have come', async () => {
@@ -320,6 +447,18 @@ it('counts photos and not files in the dates', async () => {
 })
 
 for (const phone of [false, true]) {
+  it(`returns to Filters after clearing a day with no matches, ${phone ? 'phone' : 'desktop'}`, async () => {
+    setPhone(phone)
+    serve(TOTAL)
+    open('/projects/p?year=2023&month=01&day=02')
+    await act(async () => first(files(FIRST_PHOTOS)))
+    const reset = await screen.findByRole('button', { name: 'Clear filters' })
+    reset.focus()
+    fireEvent.click(reset)
+    expect(await screen.findByRole('button', { name: 'Filters' })).toHaveFocus()
+    expect(screen.queryByRole('group', { name: 'Active filters' })).toBeNull()
+  })
+
   it(`says that a filter only knows a part of the photos, ${phone ? 'phone' : 'desktop'}`, async () => {
     setPhone(phone)
     serve(TOTAL)
@@ -363,9 +502,10 @@ for (const phone of [false, true]) {
 }
 
 it('ends its requests when it is left, however often it is opened', async () => {
-  const running = new Set<string>()
+  const running = new Set<number>()
   let most = 0
-  const ended: string[] = []
+  let requests = 0
+  const ended: number[] = []
   serve(TOTAL)
   const answer = fetch
   vi.stubGlobal(
@@ -374,14 +514,14 @@ it('ends its requests when it is left, however often it is opened', async () => 
       const url = new URL(String(input), 'http://localhost')
       const { signal } = init ?? {}
       const isList = url.pathname.endsWith('/projects/p/assets')
-      const name = `${url.searchParams.has('limit') ? 'first' : 'all'} ${Math.random()}`
-      if (!isList || name.startsWith('first')) return answer(input, init)
-      running.add(name)
+      if (!isList || url.searchParams.has('limit')) return answer(input, init)
+      const request = ++requests
+      running.add(request)
       most = Math.max(most, running.size)
       return new Promise<Response>((_, reject) => {
         signal?.addEventListener('abort', () => {
-          running.delete(name)
-          ended.push(name)
+          running.delete(request)
+          ended.push(request)
           reject(new DOMException('ended', 'AbortError'))
         })
       })
@@ -440,3 +580,109 @@ it('crops a photo on a phone that was not opened in the grid before', async () =
   fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
   expect(await screen.findByRole('button', { name: 'Crop photo' })).toBeInTheDocument()
 })
+
+it.each([false, true])(
+  'keeps the matched JPEG and draft open after finishing its last request, phone: %s',
+  async (phone) => {
+    setPhone(phone)
+    let done = false
+    let offline = false
+    const visitor = { id: 11, name: 'Lea', earlier: false }
+    serve(2, {}, (url, init) => {
+      const review = {
+        gallery: 'studio',
+        visitor: 11,
+        number: 1,
+        stars: 1,
+        chosen: false,
+        open: done ? 0 : 1,
+        done: done ? 1 : 0,
+        open_marked: 0,
+        done_marked: 0,
+        version: 1,
+        current_version: 2,
+      }
+      const gallery = {
+        id: 'studio',
+        title: 'Studio',
+        visitors: [visitor],
+        published: true,
+        feedback_revision: 1,
+      }
+      if (url.pathname.endsWith('/features')) return json({ features: ['client-feedback'] })
+      if (url.pathname.endsWith('/galleries/feedback/list')) return json([gallery])
+      if (url.pathname.endsWith('/galleries/project/p')) {
+        if (offline) return new Response('{}', { status: 503 })
+        return json([
+          {
+            asset_id: 'jpeg-0',
+            galleries: ['studio'],
+            chosen: false,
+            open_comments: review.open,
+            reviews: [review],
+          },
+        ])
+      }
+      if (url.pathname.endsWith('/galleries/studio/comments/10')) {
+        done = JSON.parse(String(init?.body)).done
+        return json({})
+      }
+      if (url.pathname.endsWith('/galleries/studio'))
+        return json({
+          ...gallery,
+          photos: [{ number: 1, asset_id: 'jpeg-0', version: 2, reviews: [review] }],
+          comments: [
+            {
+              id: 10,
+              number: 1,
+              name: 'Lea',
+              visitor_id: 11,
+              created_at: '2026-12-24T11:00:00Z',
+              version: 1,
+              by_owner: false,
+              text: 'Lighten the shadows',
+              done,
+              shape: null,
+            },
+          ],
+        })
+    })
+    open({
+      pathname: '/projects/p',
+      state: {
+        photo: 'jpeg-0',
+        feedback: { gallery: 'studio', visitor: 11, stars: 1, mine: 5, comment: 'open' },
+      },
+    })
+    const items = files(2)
+    await act(async () => first([{ ...items[0], rating: 5 }, items[1]]))
+    expect(await screen.findByText('Lighten the shadows')).toBeVisible()
+    expect(screen.getAllByText('Photo version 1 · now 2')).toHaveLength(2)
+    const reply = screen.getByRole('textbox', { name: 'Answer about this photo' })
+    fireEvent.change(reply, { target: { value: 'I will check' } })
+    offline = true
+    fireEvent.click(screen.getByText('Mark as done'))
+    const stale = await screen.findByText(
+      'Client feedback may be out of date. The last results are still shown.'
+    )
+    expect(stale).toBeVisible()
+    expect(reply).toHaveValue('I will check')
+    offline = false
+    const retry = within(stale.closest('[role="alert"]')!).getByRole('button', {
+      name: 'Try again',
+    })
+    await waitFor(() => expect(retry).toBeEnabled())
+    fireEvent.click(retry)
+    expect(await screen.findByText('This photo no longer matches the filter.')).toBeVisible()
+    expect(reply).toBeVisible()
+    expect(reply).toHaveValue('I will check')
+    const reopen = await screen.findByText('Not done yet')
+    await waitFor(() => expect(reopen).toBeEnabled())
+    fireEvent.click(reopen)
+    await waitFor(() =>
+      expect(screen.queryByText('This photo no longer matches the filter.')).toBeNull()
+    )
+    expect(reply).toHaveValue('I will check')
+    expect(screen.getByText('Mark as done')).toBeVisible()
+  }
+)

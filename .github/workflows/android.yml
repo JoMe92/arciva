@@ -6,6 +6,7 @@ on:
       - 'frontend/**'
       - 'mobile/**'
       - 'backend/tests/fixtures/file_addresses.json'
+      - '.github/actions/android-renderer/**'
       - '.github/workflows/android.yml'
   release:
     types: [published]
@@ -50,12 +51,9 @@ jobs:
           pnpm --filter ./frontend build
 
       - name: Check and build the local photo renderer
-        working-directory: mobile/android/renderer
-        run: |
-          cargo fmt --check
-          cargo clippy --locked --all-targets -- -D warnings
-          cargo test --locked
-          ./build.sh
+        uses: ./.github/actions/android-renderer
+        with:
+          cache: ${{ github.event_name == 'pull_request' }}
 
       - name: Build, lint and unit tests
         working-directory: mobile/android
@@ -124,8 +122,7 @@ jobs:
             adb shell dumpsys connectivity | grep -aE '^ *NetworkAgentInfo|^Active default' || true
             ./gradlew --no-daemon connectedDebugAndroidTest
             adb install app/build/outputs/apk/localOnly/app-localOnly.apk
-            adb shell am start -W -n io.github.jome92.arciva.local/io.github.jome92.arciva.MainActivity
-            adb shell pidof io.github.jome92.arciva.local
+            ./quiet-log.sh io.github.jome92.arciva.local
 
       - name: Show which tests ran
         # Gradle itself does not say in the log which test failed.

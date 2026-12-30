@@ -14,7 +14,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, Response
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
@@ -22,6 +22,7 @@ from ..db import get_db
 from ..security import get_current_user
 from backend.share import rules
 from ..services import (
+    client_feedback,
     galleries,
     gallery_host,
     gallery_visits,
@@ -118,6 +119,8 @@ def _out(
         selection_sent_at=sent_at,
         still_choosing=choosing,
         selection_new=bool(gallery.feedback_new),
+        feedback_revision=gallery.feedback_revision or 0,
+        feedback_checked_at=gallery.feedback_checked_at,
         chosen=len(_chosen(feedback)),
         first_photos=[
             {"number": number, "version": photo.get("version", 1)}
@@ -130,9 +133,10 @@ def _out(
 async def _password_hash(password: str | None, before: str | None) -> str | None:
     if password is None:
         return before
-    password = password.strip()
-    if not password:
+    # Only the explicit removal value may open a protected gallery.
+    if password == "":
         return None
+    password = password.strip()
     if problem := passwords.gallery_problem(password):
         raise HTTPException(422, problem)
     # As the gallery host needs it, which has less memory to check a password with.
@@ -178,15 +182,48 @@ async def list_galleries(
     return [_out(gallery, feedback[gallery.id], host) for gallery in own]
 
 
+@router.get("/feedback/list")
+async def feedback_galleries(
+    fresh: bool = False,
+    project_id: UUID | None = None,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: models.User = Depends(get_current_user),
+) -> list[schemas.FeedbackGallery]:
+    if project_id:
+        await ensure_project_access(db, project_id=project_id, user_id=user.id)
+    result = await client_feedback.feedback_galleries(db, user.id, project_id)
+    if fresh and any(g.on_host for g in result):
+        gallery_host.wake(fetch=True)
+    return result
+
+
+@router.get("/asset/{asset_id}")
+async def asset_feedback(
+    asset_id: UUID,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: models.User = Depends(get_current_user),
+) -> list[schemas.GalleryPhotoFeedback]:
+    if not await db.scalar(
+        select(models.Asset.id).where(
+            models.Asset.id == asset_id, models.Asset.user_id == user.id
+        )
+    ):
+        raise HTTPException(404, "Photo not found")
+    return await client_feedback.photo_feedback(db, user.id, asset_id=asset_id)
+
+
 @router.get("/project/{project_id}")
 async def project_feedback(
     project_id: UUID,
+    reviews: bool = False,
     db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> list[schemas.GalleryPhotoFeedback]:
     """Feedback follows a photo even into a new project made from a selection."""
     await ensure_project_access(db, project_id=project_id, user_id=user.id)
-    return await gallery_visits.project_feedback(db, project_id, user.id)
+    return await client_feedback.photo_feedback(
+        db, user.id, project_id=project_id, include_reviews=reviews
+    )
 
 
 async def _checked_photos(
@@ -420,7 +457,12 @@ async def gallery_detail(
     photos = await galleries.visible_photos(db, gallery)
     feedback = (await gallery_visits.feedback_of(db, [gallery]))[gallery.id]
     names = {visitor["id"]: visitor["name"] for visitor in feedback["visitors"]}
-    marks = feedback["marks"]
+    groups = client_feedback.reviews(gallery.id, photos, feedback)
+    chosen_counts: dict[int, int] = {}
+    for mark in feedback["marks"]:
+        if mark["chosen"]:
+            key = mark["visitor_id"]
+            chosen_counts[key] = chosen_counts.get(key, 0) + 1
     delivery = await db.scalar(
         select(models.Gallery)
         .where(
@@ -448,15 +490,16 @@ async def gallery_detail(
                 version=photo.get("version", 1),
                 width=photo["width"],
                 height=photo["height"],
+                reviews=groups.get(number, []),
                 chosen_by=[
-                    names.get(mark["visitor_id"], "")
-                    for mark in marks
-                    if mark["number"] == number and mark["chosen"]
+                    names.get(row.visitor, "")
+                    for row in groups.get(number, [])
+                    if row.chosen
                 ],
                 stars=[
-                    (names.get(mark["visitor_id"], ""), mark["stars"])
-                    for mark in marks
-                    if mark["number"] == number and mark["stars"]
+                    (names.get(row.visitor, ""), row.stars)
+                    for row in groups.get(number, [])
+                    if row.stars
                 ],
             )
             for number, photo in photos.items()
@@ -465,10 +508,7 @@ async def gallery_detail(
             schemas.GalleryVisitorOut(
                 **visitor,
                 earlier=_is_earlier(gallery, visitor["id"]),
-                chosen=sum(
-                    mark["visitor_id"] == visitor["id"] and mark["chosen"]
-                    for mark in marks
-                ),
+                chosen=chosen_counts.get(visitor["id"], 0),
             )
             for visitor in feedback["visitors"]
         ],
@@ -482,6 +522,8 @@ async def gallery_detail(
                     if comment["shape"]
                     else None
                 ),
+                visitor_id=comment["visitor_id"],
+                version=comment.get("version"),
                 by_owner=comment["visitor_id"] is None,
                 earlier=_is_earlier(gallery, comment["id"]),
                 name=names.get(comment["visitor_id"]),
@@ -496,12 +538,39 @@ _COMMENT = ("id", "number", "text", "shape", "created_at", "done")
 
 @router.post("/{gallery_id}/seen", status_code=204)
 async def seen(
+    revision: int | None = None,
     gallery: models.Gallery = Depends(_own_gallery),
     db: AsyncSession = Depends(get_db, scope="function"),
 ) -> None:
     """The owner has looked at the feedback."""
-    gallery.feedback_new = False
+    # A new comment may have arrived after the owner opened this version.
+    expected = revision if revision is not None else gallery.feedback_revision or 0
+    await db.execute(
+        update(models.Gallery)
+        .where(
+            models.Gallery.id == gallery.id,
+            models.Gallery.user_id == gallery.user_id,
+            func.coalesce(models.Gallery.feedback_revision, 0) == expected,
+        )
+        .values(feedback_new=False)
+        .execution_options(synchronize_session=False)
+    )
     await db.commit()
+
+
+@router.post("/{gallery_id}/sync", status_code=204)
+async def sync_feedback(
+    gallery: models.Gallery = Depends(_own_gallery),
+    db: AsyncSession = Depends(get_db, scope="function"),
+) -> None:
+    """Wait for validated feedback, leaving earlier answers intact on failure."""
+    if gallery.on_host:
+        gallery_id = gallery.id
+        await db.close()
+        try:
+            await gallery_host.refresh_feedback(gallery_id)
+        except gallery_host.HostProblem as exc:
+            raise HTTPException(502, str(exc)) from exc
 
 
 @router.get("/{gallery_id}/photos/{number}/{size}")
@@ -614,6 +683,10 @@ async def answer(
     db: AsyncSession = Depends(get_db, scope="function"),
 ) -> None:
     """Visitors read it below their comments."""
+    if body.number is not None and body.number not in await galleries.visible_photos(
+        db, gallery
+    ):
+        raise HTTPException(404, "Photo not found")
     if gallery.on_host:
         await _order(db, gallery, "POST", "comments", json=body.model_dump())
     else:
@@ -630,8 +703,14 @@ async def change_comment(
     if gallery_visits.is_here(comment_id):
         await gallery_visits.close_comment(db, gallery.id, comment_id, body.done)
     else:
-        path = f"comments/{comment_id}"
-        await _order(db, gallery, "PUT", path, json=body.model_dump())
+        await _order(
+            db,
+            gallery,
+            "PUT",
+            "comments/{id}",
+            feedback_id=comment_id,
+            json=body.model_dump(),
+        )
 
 
 @router.delete("/{gallery_id}/comments/{comment_id}", status_code=204)
@@ -643,7 +722,7 @@ async def delete_comment(
     if gallery_visits.is_here(comment_id):
         await gallery_visits.delete_comment(db, gallery.id, comment_id)
     else:
-        await _order(db, gallery, "DELETE", f"comments/{comment_id}")
+        await _order(db, gallery, "DELETE", "comments/{id}", feedback_id=comment_id)
 
 
 def _can_go_on(gallery: models.Gallery, visitor_id: int) -> None:
@@ -665,7 +744,9 @@ async def reopen_visitor(
     if gallery_visits.is_here(visitor_id):
         await gallery_visits.reopen(db, gallery.id, visitor_id)
     else:
-        await _order(db, gallery, "POST", f"visitors/{visitor_id}/reopen")
+        await _order(
+            db, gallery, "POST", "visitors/{id}/reopen", feedback_id=visitor_id
+        )
 
 
 @router.get("/{gallery_id}/selection", response_model=schemas.GallerySelectionOut)
@@ -676,9 +757,6 @@ async def gallery_selection(
     """What any visitor has chosen, or written about a photo."""
     photos = await galleries.visible_photos(db, gallery)
     feedback = (await gallery_visits.feedback_of(db, [gallery]))[gallery.id]
-    if gallery.feedback_new:
-        gallery.feedback_new = False
-        await db.commit()
     chosen = _chosen(feedback)
     notes: dict[int, list[str]] = {}
     for comment in feedback["comments"]:

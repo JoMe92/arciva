@@ -25,13 +25,17 @@ data class RuleOwners(
      * What this account sees. Whoever never had rules is offered the albums of the last ones, but
      * hears nothing of their projects.
      */
-    fun shownTo(account: String): List<Rule> = of(account) ?: offer.map { it.copy(project = null, title = null) }
+    fun shownTo(account: String): List<Rule> {
+        // The local gallery starts with the camera, regardless of which albums the cloud backs up.
+        if (account == PHONE) return of(PHONE).orEmpty()
+        return of(account) ?: offer.map { it.copy(project = null, title = null) }
+    }
 
     /** Without anybody who had the backup, the rules from the time without a server. */
     private val offer get() = rules.ifEmpty { others[PHONE].orEmpty() }
 
     /** Whether these are only the albums of somebody else. A new rule then begins a list of its own. */
-    fun isOffer(account: String) = of(account) == null && offer.isNotEmpty()
+    fun isOffer(account: String) = account != PHONE && of(account) == null && offer.isNotEmpty()
 
     /** The rules of this account change. The backup of anybody else goes on as before. */
     fun with(account: String, new: List<Rule>): RuleOwners =

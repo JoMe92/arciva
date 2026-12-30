@@ -22,6 +22,7 @@ object Server {
     private const val KEY = "origin"
     private const val IDENTITY = "identity"
     private const val ALONE = "alone"
+    private const val PARKED = "parked"
     private const val MOVED = "moved"
 
     /** How long an answer counts while the device stays in the same network. */
@@ -31,14 +32,19 @@ object Server {
 
     private fun settings(context: Context) = context.getSharedPreferences("server", Context.MODE_PRIVATE)
 
-    fun saved(context: Context): String? = settings(context).getString(KEY, null)
+    /** The address stays on disk while the library of the phone is open. No worker may use it then. */
+    fun saved(context: Context): String? = if (isParked(context)) null else settings(context).getString(KEY, null)
+
+    fun isParked(context: Context) = settings(context).getBoolean(PARKED, false)
+
+    fun canSwitch(context: Context) = canConnect(context) && settings(context).contains(KEY)
 
     /** The local-only build does not request the permission, even through a dependency. */
     fun canConnect(context: Context) =
         context.checkSelfPermission(Manifest.permission.INTERNET) == PackageManager.PERMISSION_GRANTED
 
     /** Whether the user has decided to use the app without a server. */
-    fun isAlone(context: Context) = saved(context) == null && settings(context).getBoolean(ALONE, false)
+    fun isAlone(context: Context) = isParked(context) || (saved(context) == null && settings(context).getBoolean(ALONE, false))
 
     /** Whether it was used without one before, and will be again if the server is left. */
     fun wasAlone(context: Context) = saved(context) != null && settings(context).getBoolean(ALONE, false)
@@ -57,18 +63,45 @@ object Server {
     /** What the page at this address gets from the one before, see [MovedSettings]. */
     fun moved(context: Context): String? = settings(context).getString(MOVED, null)
 
+    // A check of the server can take seconds. Never wait for it to change libraries.
+    private val choice = Any()
+
+    @Volatile
+    internal var generation = 0L
+        private set
+
+    /** Only the choice and the interface settings travel between the two pages. */
+    fun switchLibrary(context: Context, phone: Boolean, moved: String?): Boolean = synchronized(choice) {
+        if (!canSwitch(context) || isParked(context) == phone) return false
+        val prefs = settings(context)
+        val previous = prefs.getString(MOVED, null)
+        if (!prefs.edit().putBoolean(PARKED, phone).putString(MOVED, moved).commit()) {
+            // Even a failed commit changes the in-memory preferences.
+            prefs.edit(commit = true) {
+                putBoolean(PARKED, !phone)
+                putString(MOVED, previous)
+            }
+            return false
+        }
+        trusted = null
+        generation++
+        true
+    }
+
     /**
      * `identity` is the public key of the server. Without one, the first answer brings it. `moved` is
      * saved in the same step: the next start finds the old address or the new one with its settings.
      * With `alone`, the library of this phone is what comes without a server.
      */
-    fun save(context: Context, origin: String?, identity: String? = null, moved: String? = null, alone: Boolean = false) {
+    fun save(context: Context, origin: String?, identity: String? = null, moved: String? = null, alone: Boolean = false) = synchronized(choice) {
         settings(context).edit(commit = true) {
+            remove(PARKED)
             if (alone) putBoolean(ALONE, true)
             if (moved == null) remove(MOVED) else putString(MOVED, moved)
             if (origin == null) remove(KEY) else putString(KEY, origin)
             if (identity == null) remove(IDENTITY) else putString(IDENTITY, identity)
         }
+        generation++
         trusted = null
     }
 
@@ -87,6 +120,8 @@ object Server {
      */
     @Throws(IOException::class)
     fun check(context: Context, origin: String, mayLearn: Boolean = true) {
+        val before = generation
+        if (isParked(context)) throw IOException()
         // Certificates show it already.
         if (origin.startsWith("https:")) return
         if (!mayLearn && key(context) == null) throw UnknownServer()
@@ -94,16 +129,20 @@ object Server {
         if (isTrusted(origin, network)) return
         // Many requests at once wait for one answer.
         synchronized(this) {
+            if (generation != before) throw IOException()
             if (isTrusted(origin, network)) return
             val known = settings(context).getString(IDENTITY, null)
             val identity = ask(origin).identity
             // An older version of the server has none.
             if (known != null && identity != known) throw OtherServer()
-            if (known == null && identity != null) {
-                settings(context).edit(commit = true) { putString(IDENTITY, identity) }
-                BackupSchedule.followNetwork(context)
+            synchronized(choice) {
+                if (generation != before) throw IOException()
+                if (known == null && identity != null) {
+                    settings(context).edit(commit = true) { putString(IDENTITY, identity) }
+                    BackupSchedule.followNetwork(context)
+                }
+                trusted = Trusted(origin, network, SystemClock.elapsedRealtime())
             }
-            trusted = Trusted(origin, network, SystemClock.elapsedRealtime())
         }
     }
 

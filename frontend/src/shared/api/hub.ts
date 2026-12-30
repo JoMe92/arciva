@@ -6,6 +6,7 @@ import type { PhotoSource } from './photoSource'
 import type { PhotoChanges } from '../hooks/useChanges'
 import type { AiState } from './ai'
 import type { ProcessingState } from './processing'
+import type { ClientFilter } from './galleries'
 
 export type ImageHubProject = {
   project_id: string
@@ -18,6 +19,8 @@ export type ImageHubProject = {
 export type ImageHubProjectListResponse = {
   projects: ImageHubProject[]
   next_cursor?: string | null
+  /** Without a connection: these are only the projects and photos that the phone has itself. */
+  server_missing?: boolean
 }
 
 export type ImageHubAssetType = 'JPEG' | 'RAW' | 'VIDEO'
@@ -36,6 +39,8 @@ export type ImageHubAsset = {
   placeholder?: string | null
   /** Only the phone has it, see `shared/library`. The server never says this. */
   on_phone?: boolean
+  /** The server has it as well, but the picture comes from the file on this phone. */
+  from_file?: boolean
   /** The file could not be read, so there is no picture of it. */
   broken?: boolean
   /** Its import was left before the file arrived. Only in the trash. */
@@ -86,6 +91,15 @@ export type ImageHubAssetsPage = {
   buckets?: ImageHubDateBucket[]
   /** Photos that only the phone has are missing, as it cannot answer one of the filters. */
   phone_left_out?: boolean
+  /** Without a connection: photos of the server are missing, as the app has not kept them. */
+  server_missing?: boolean
+  /** Direct jumps are available for this particular first page. */
+  window_revision?: string
+  /** Position of a window in the list. */
+  start?: number
+  /** Sample dates for the handle while the destination is still loading. */
+  dates?: string[] | null
+  stride?: number
 }
 
 /** In degrees. West is greater than east if the area crosses the date line. */
@@ -100,6 +114,8 @@ export type PhotoPlaces = {
 }
 
 export type ImageHubAssetFilters = {
+  /** Exact personal ratings always refer to one project, also in smart albums. */
+  feedback?: ClientFilter & { project?: string }
   types?: ImageHubAssetType[]
   ratings?: number[]
   labels?: ColorLabelValue[]
@@ -164,6 +180,7 @@ function serializeFilters(filters?: ImageHubAssetFilters) {
   const payload: Record<string, unknown> = {}
   if (filters.types && filters.types.length) payload.types = filters.types
   if (filters.ratings && filters.ratings.length) payload.ratings = filters.ratings
+  if (filters.feedback) payload.feedback = filters.feedback
   if (filters.labels && filters.labels.length) payload.labels = filters.labels
   if (filters.cameras?.length) payload.cameras = filters.cameras
   if (filters.lenses?.length) payload.lenses = filters.lenses
@@ -195,6 +212,9 @@ async function get<T>(path: string, search: URLSearchParams, signal?: AbortSigna
 
 export const fetchPhotoPlaces = (source?: ImageHubAssetFilters['source']) =>
   get<PhotoPlaces>('/v1/image-hub/places', buildQueryString({ source }))
+
+export const fetchOriginalsSize = () =>
+  request<{ photos: number; bytes: number }>('/v1/image-hub/originals')
 
 export function fetchImageHubProjects(params: FetchImageHubProjectParams = {}) {
   return get<ImageHubProjectListResponse>(
@@ -237,6 +257,33 @@ export function fetchImageHubAssets(params: FetchImageHubAssetsParams) {
   return get<ImageHubAssetsPage>('/v1/image-hub/assets', assetsQuery(params))
 }
 
+export type LibraryWindow = {
+  revision: string
+  start: number
+  assets: ImageHubAsset[]
+  total: number
+  dates?: string[] | null
+  stride: number
+  position?: number | null
+}
+
+export function fetchLibraryWindow(
+  revision: string,
+  target: number | string,
+  overview: boolean,
+  signal: AbortSignal,
+  limit?: number
+) {
+  const search = buildQueryString({
+    mode: 'all',
+    revision,
+    limit,
+    ...(typeof target === 'number' ? { at: target } : { around: target }),
+    overview: overview ? 1 : undefined,
+  })
+  return request<LibraryWindow>(withQuery('/v1/image-hub/assets/window', search), { signal })
+}
+
 /** Rows of numbers in Base64, little-endian, with one entry for each photo. */
 export type CompactPhotoList = {
   /** Photos in the whole list. */
@@ -254,22 +301,32 @@ export type CompactPhotoList = {
   pairs: string
   /** Positions of the photos in the project `memberOf`, as uint32. */
   members: string
+  /** As in `ImageHubAssetsPage`. */
+  server_missing?: boolean
 }
 
 /** All photos of a list from the cursor on, in the same order, with hardly any details. */
 export function fetchCompactPhotos(
-  params: Omit<FetchImageHubAssetsParams, 'view' | 'limit'> & { memberOf?: string | null },
+  params: Omit<FetchImageHubAssetsParams, 'view' | 'limit'> & {
+    memberOf?: string | null
+    revision?: string
+  },
   signal?: AbortSignal
 ) {
   return get<CompactPhotoList>(
     '/v1/image-hub/assets/compact',
-    buildQueryString({ ...listQuery(params), member_of: params.memberOf }),
+    buildQueryString({
+      ...listQuery(params),
+      member_of: params.memberOf,
+      revision: params.revision,
+    }),
     signal
   )
 }
 
 /** Also names photos that are deleted by now. */
 export type LibraryChanges = PhotoChanges & {
+  window_revision?: string
   ids: string[]
   import_state: ProcessingState
   /** Only while the assistant looks at photos by itself. */

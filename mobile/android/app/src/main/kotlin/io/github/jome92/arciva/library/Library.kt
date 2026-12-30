@@ -20,6 +20,7 @@ import io.github.jome92.arciva.backup.PhoneMedia
 import io.github.jome92.arciva.backup.PhonePhoto
 import io.github.jome92.arciva.backup.Rule
 import io.github.jome92.arciva.backup.RuleOwners
+import io.github.jome92.arciva.forLog
 import io.github.jome92.arciva.offline.Offline
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -35,8 +36,9 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
 
     /** Empty without a server. */
     fun scopeOf(account: String?): String? {
-        val origin = Server.saved(context) ?: return ""
-        if (account == null) return null
+        // A background transfer that is winding down must never write to the other library.
+        val origin = Server.saved(context) ?: return if (account == null || account == RuleOwners.PHONE) "" else null
+        if (account == null || account == RuleOwners.PHONE) return null
         val key = Server.key(context) ?: return "$origin $account"
         val scope = "$key $account"
         // Before its last update, the server had no key.
@@ -169,7 +171,7 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
                 readDates(scope)
             } catch (error: SecurityException) {
                 // Somebody has just taken the permission away.
-                Log.i("Arciva", "The dates of photos cannot be read now", error)
+                Log.i("Arciva", "The dates of photos cannot be read now", error.forLog())
             } catch (error: RuntimeException) {
                 // It would end the app, and again after each start. Its text can name a file.
                 Log.w("Arciva", "The dates of photos could not be read or kept: ${error.javaClass.name}")

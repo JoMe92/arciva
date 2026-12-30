@@ -106,6 +106,15 @@ The desktop application SHALL let its owner connect this computer to another ser
 ### Requirement: Connect a helper
 Only the owner of the server SHALL be able to connect helpers, with a code that is valid once and for 10 minutes. The own password SHALL be asked for before the code is shown. The owner SHALL see all helpers with their state and SHALL be able to remove them. A removed helper SHALL lose its access at once.
 
+#### Scenario: Connect from the iPhone app
+- **WHEN** the owner asks for a code in the app on an iPhone or iPad
+- **THEN** the address shown and the copied link use the chosen server, including its port
+
+#### Scenario: Connect from the server itself
+- **WHEN** the owner opens the dialog at a loopback address
+- **THEN** the address and link use an address the desktop application offers to other devices
+- **AND** if none is available, the dialog explains how to check access or open Arciva at its network address before asking for a password, without changing access
+
 #### Scenario: Remove
 - **WHEN** the owner removes a helper that is working
 - **THEN** its next request is refused, and its work is given to another computer
@@ -216,3 +225,22 @@ The server and its helpers SHALL decide from the processor cores and the memory 
 #### Scenario: Larger server
 - **WHEN** the server has 16 cores and may use 24 GB of memory
 - **THEN** it develops four RAW photos at a time, and imports or renders eight photos
+
+### Requirement: Reserve render capacity before decoding
+The server SHALL share its automatic limit for image rendering between full size views, exports, galleries and preview generation in the same process. It SHALL estimate working memory from the known size and processing of the photo. Reusable zoom results SHALL have separate limits on memory and time.
+
+#### Scenario: An export is running when the user zooms
+- **WHEN** a request for original pixels and more exports are waiting for rendering capacity
+- **THEN** the visible region has priority and after at most three such turns the oldest waiting background photo has a turn
+
+#### Scenario: The user leaves before a render starts
+- **WHEN** the last viewer leaves while a photo waits for capacity
+- **THEN** that photo gives up its place and the next eligible request can start
+
+#### Scenario: An unusually large photo
+- **WHEN** one photo would take the whole working memory budget
+- **THEN** it waits for other running jobs, runs alone and returns its reservation even if the decoder fails
+
+#### Scenario: Inspect two positions
+- **WHEN** a viewer requests different parts of a large JPEG which can be decoded separately
+- **THEN** the server may prepare the whole photo for further movement if it fits the cache and leaves capacity for another request

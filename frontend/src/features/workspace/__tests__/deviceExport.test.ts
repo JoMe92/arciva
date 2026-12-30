@@ -41,7 +41,7 @@ const run = (sizeMode: 'original' | 'resize') => {
   const onSkipped = vi.fn()
   const files = exportOnDevice(
     photos,
-    {},
+    new Map(),
     { sizeMode, longEdge: 1000, jpegQuality: 90 },
     { signal: new AbortController().signal, onProgress: vi.fn(), onSkipped }
   )
@@ -99,7 +99,7 @@ it('takes the whole photo of the phone, and no poster of a video', async () => {
       { id: 'here', name: 'beach.dng', type: 'RAW', onPhone: true } as Photo,
       { id: 'film', name: 'walk.mp4', type: 'VIDEO', onPhone: true } as Photo,
     ],
-    {},
+    new Map(),
     { sizeMode: 'original', longEdge: 1000, jpegQuality: 90 },
     { signal: new AbortController().signal, onProgress: vi.fn(), onSkipped }
   )
@@ -127,7 +127,7 @@ it('passes edits and handles only, with a local fallback for an unsupported sour
       { id: 'first', name: 'lake.jpg', onPhone: true },
       { id: 'other', name: 'lake.jpg', onPhone: true, previewSrc: '/other' },
     ] as Photo[],
-    { first: edits },
+    new Map([['first', edits]]),
     { sizeMode: 'resize', longEdge: 500, jpegQuality: 85 },
     { signal: new AbortController().signal, onProgress: vi.fn(), onSkipped: vi.fn() }
   )
@@ -154,7 +154,7 @@ it('does not retry or publish an export after cancellation', async () => {
   await expect(
     exportOnDevice(
       [{ id: 'cancel', name: 'stop.jpg', onPhone: true } as Photo],
-      {},
+      new Map(),
       { sizeMode: 'original', longEdge: 0, jpegQuality: 90 },
       { signal: controller.signal, onProgress: vi.fn(), onSkipped: vi.fn() }
     )

@@ -1,6 +1,7 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { Texts } from '../../shared/i18n'
-import { SOURCES, forgottenIn, textsOf } from './sources'
+import { SOURCES, checkTexts } from './sources'
 
 /** Names and examples, which are the same in every language. */
 const NAMES = new Set([
@@ -16,8 +17,8 @@ const FILES = import.meta.glob<{ default: Texts }>(['../*/*.ts', '!../__tests__/
   eager: true,
 })
 const languages = [...new Set(Object.keys(FILES).map((path) => path.split('/')[1]))]
-const paths = Object.keys(SOURCES)
-const used = new Set(paths.flatMap(textsOf))
+const checked = Object.keys(SOURCES).map(checkTexts)
+const used = new Set(checked.flatMap((file) => file.used))
 
 /** What a sentence is filled with, and the elements in it. */
 const holes = (text: string) =>
@@ -28,6 +29,16 @@ describe.each(languages)('texts in %s', (language) => {
     ([path]) => path.startsWith(`../${language}/`) && !path.endsWith('/index.ts')
   )
   const texts = Object.assign({}, ...areas.map(([, area]) => area.default)) as Texts
+
+  it('keeps the short label as a separate word in the action name (KEY-10)', () => {
+    for (const [label, action] of [
+      ['Assistant', 'Set up the assistant'],
+      ['New', 'New collage, book or film'],
+      ['Auto', 'Auto corrections'],
+    ]) {
+      expect(texts[action].split(/[^\p{L}]+/u)).toContain(texts[label])
+    }
+  })
 
   it('are all there', () => {
     expect([...used].filter((text) => !(text in texts))).toEqual([])
@@ -61,10 +72,8 @@ describe.each(languages)('texts in %s', (language) => {
 })
 
 it('no text is written without a way to translate it', () => {
-  const forgotten = paths.flatMap((path) =>
-    forgottenIn(path)
-      .filter((text) => !NAMES.has(text))
-      .map((text) => `${path}: ${text}`)
+  const forgotten = checked.flatMap(({ path, forgotten }) =>
+    forgotten.filter((text) => !NAMES.has(text)).map((text) => `${path}: ${text}`)
   )
   expect(forgotten).toEqual([])
 })

@@ -1,3 +1,4 @@
+import PhotoFlags from '../../../components/PhotoFlags'
 import { COLOR_MAP } from '../utils'
 import type { ColorTag, InteractionPatch } from '../types'
 import { StarIcon } from './Common'
@@ -14,7 +15,7 @@ const COLORS: Array<[Exclude<ColorTag, 'None'>, string | null]> = [
 ]
 
 const ENTRY =
-  'inline-flex h-8 w-8 items-center justify-center rounded-full hover:bg-[var(--surface-hover,#F4EBDD)] focus-visible:bg-[var(--surface-hover,#F4EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus pointer-coarse:h-11 pointer-coarse:w-11'
+  'inline-flex h-8 w-8 items-center justify-center rounded-full hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus pointer-coarse:h-11 pointer-coarse:w-11'
 
 /** Stars, pick, reject and color label on top of the menu of a photo. */
 export default function CullingRows({
@@ -27,65 +28,24 @@ export default function CullingRows({
 }) {
   return (
     <>
-      <div data-menu-row role="group" aria-label={t('Rating')} className="flex items-center px-2">
-        {([1, 2, 3, 4, 5] as const).map((stars) => (
-          <button
-            key={stars}
-            type="button"
-            role="menuitemradio"
-            aria-checked={value.rating === stars}
-            aria-label={count(stars, 'Rate {n} star', 'Rate {n} stars')}
-            title={count(stars, '{n} star ({n})', '{n} stars ({n})')}
-            onClick={() => onChange({ rating: value.rating === stars ? 0 : stars })}
-            className={`${ENTRY} ${value.rating >= stars ? 'text-primary' : 'text-[var(--border-strong,#C8BFAF)]'}`}
-          >
-            <StarIcon filled={value.rating >= stars} className="h-5 w-5" />
-          </button>
-        ))}
-        <span className="mx-1 h-5 border-l border-border" aria-hidden="true" />
-        <button
-          type="button"
-          role="menuitemcheckbox"
-          aria-checked={value.picked}
-          aria-label={t('Pick')}
-          title={t('Pick (P)')}
-          onClick={() => onChange({ picked: !value.picked })}
-          className={`${ENTRY} ${value.picked ? 'bg-success text-on-state' : ''}`}
-        >
-          <svg
-            viewBox="0 0 24 24"
-            className="h-5 w-5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="m5 12.500 4.500 4.500L19 7.500" />
-          </svg>
-        </button>
-        <button
-          type="button"
-          role="menuitemcheckbox"
-          aria-checked={value.rejected}
-          aria-label={t('Reject')}
-          title={t('Reject (X)')}
-          onClick={() => onChange({ rejected: !value.rejected })}
-          className={`${ENTRY} ${value.rejected ? 'bg-[var(--danger-fill,#B42318)] text-white' : ''}`}
-        >
-          <svg
-            viewBox="0 0 24 24"
-            className="h-5 w-5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            aria-hidden="true"
-          >
-            <path d="M6 6l12 12M18 6 6 18" />
-          </svg>
-        </button>
+      <div role="group" aria-label={t('Rating')}>
+        <div data-menu-row className="flex items-center px-2">
+          {([1, 2, 3, 4, 5] as const).map((stars) => (
+            <button
+              key={stars}
+              type="button"
+              role="menuitemradio"
+              aria-checked={value.rating === stars}
+              aria-label={count(stars, 'Rate {n} star', 'Rate {n} stars')}
+              title={count(stars, '{n} star ({n})', '{n} stars ({n})')}
+              onClick={() => onChange({ rating: value.rating === stars ? 0 : stars })}
+              className={`${ENTRY} ${value.rating >= stars ? 'text-primary' : 'text-border-strong'}`}
+            >
+              <StarIcon filled={value.rating >= stars} className="h-5 w-5" />
+            </button>
+          ))}
+        </div>
+        <PhotoFlags place="menu" value={value} onChange={onChange} />
       </div>
       <div
         data-menu-row

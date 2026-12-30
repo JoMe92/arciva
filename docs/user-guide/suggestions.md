@@ -53,20 +53,28 @@ For photos you already have, select them and choose **Turn upright**. Only those
 
 Arciva can find out what is in your photos, and in which others the same person, animal or thing is: not just any bicycle, but this one.
 
+Recognition runs on your Arciva server or on computers its owner has connected as [helpers](../helpers.md). It works independently of sending photos to an AI provider for descriptions.
+
 1. Open **Settings → AI**, go to **People and things**, and turn on **Find animals and things**, **Recognise people**, or both.
-2. The server looks at new photos after each import. For those you already have, choose **Look at … photos from before**. On a small computer, this takes hours or, for a large library, days, unless [a faster one helps](../helpers.md). You can go on working, and new photos come first. The button comes back when a new version finds people better. Names you gave and answers you confirmed stay.
+2. The server looks at new photos after each import. For those you already have, choose **Look at … photos from before**. On a small computer, this takes hours or, for a large library, days, unless [a faster one helps](../helpers.md). You can go on working, and new photos come first.
+
+After an update, Arciva can regroup faces it has already found. To find faces it missed, for example behind somebody on a group photo, choose **Look at … photos from before** when the button comes back. Arciva keeps your names, confirmations and refusals.
 
 **Find a kind.** Search for `bicycle`, `dog` or `car`, also in German, or choose **Filters → In the photo**. Several kinds mean that all of them are in the photo.
 
 **Find the same one.** Open a photo and choose **Info**. Below **In this photo** are the people and things that were found. Tap one, then **Where else?**. The result is in two parts: **Probably the same** and **Similar**. Select photos and say **The same** or **Not the same**. Each answer makes the next results better, because the same car looks different from the front and from the side. **Compare with everything** also searches among other kinds, if the kind was not recognised in another photo.
 
+While **Where else?** compares photos, the seconds below the bar tell you how long you have waited. The results appear together. If the comparison fails, choose **Try again**.
+
 ![A window with a thing from a photo and the button Where else](images/things.webp "A thing that was found in a photo")
 
 **Give a name.** "Anna" or "My red bicycle" then works in the search, in **Filters → Who or which**, and in [smart albums](library.md#smart-albums). If you give the same name twice, both become one. A name with a question mark is a guess: tap it to say **Yes** or **This is not Anna**.
 
-**Library → People and things** shows everybody and everything with a name. People who are in at least three photos appear there by themselves, below **Who is this?**.
+**Library → People and things** shows everybody and everything with a name. When three clear faces in separate photos look enough like one another, they appear together below **Who is this?**. If a face fits two people equally well, Arciva leaves it for you to identify under **Unknown faces**.
 
 **Correct a person.** Tap somebody there to see all photos. Below **Please check** is what Arciva only thinks, the least certain first. Select the wrong ones and choose **Not this person**, or **This is somebody else…** to say who it is. Faces that look like the wrong ones leave with them, and a message says how many. The date below a face opens the whole photo. You can also name, hide or forget somebody here.
+
+**See hidden entries.** Choose **Show hidden** on **People and things** to see them until you leave the page. To keep an entry visible, open it and choose **Do not hide**.
 
 **Is this the same person?** If two groups look alike, the page asks. **Yes** makes them one, for example somebody with and without a beard. **Unknown faces** shows clear faces that belong to nobody: select those of one person and give them a name.
 
@@ -79,7 +87,7 @@ Arciva can find out what is in your photos, and in which others the same person,
 What it cannot do:
 
 - Tell apart two things that look the same, such as two bicycles of the same model.
-- Recognise somebody from behind. On the same day, photos with the same clothes are shown as similar.
+- Recognise somebody from behind. **Where else?** can suggest photos with similar clothes if the two shots are at most six hours apart. Clothes alone never put a photo in a person's group.
 - Look at videos.
 
 > **Faces are biometric data.** They stay in the database of your server, and are not in exports, shared galleries or backups of projects. The [assistant](#assistant) does not learn the names at first. Turn on **Tell the assistant the names** if you want to ask it for "Anna by the lake". Then the names also go to Claude or ChatGPT. It never gets what Arciva knows about a face, and it does not recognise anybody by itself. If you take photos for others, you usually need the consent of the people in them. Turning **Recognise people** off deletes what Arciva knows about faces, and the names of people.
@@ -106,6 +114,8 @@ The pictures below show example values.
 
 ### Descriptions and suggested ratings
 
+For photos you already have, open **Settings → AI**. The number on **Analyze … from before** includes photos whose analysis failed. The note above the button tells you who receives smaller copies. The analysis counts towards your plan. Arciva cannot predict how much it will use or how long it will take.
+
 The AI describes in English and in detail what a photo shows, so that the search also finds small things in it, and suggests one to five stars. Only the best photos of your whole library get a suggested pick.
 
 ![A photo with a suggested rating of four stars](images/ai-photo.webp "Suggestions have a dashed border and the sign of the AI. Your own stars look different.")
@@ -113,7 +123,7 @@ The AI describes in English and in detail what a photo shows, so that the search
 ![A project with suggested ratings and the button Use AI ratings](images/ai-ratings.webp "Below the photos, one button takes over all suggestions of the selection.")
 
 - As long as the AI still looks at photos, a ring at the top says how many are left. Descriptions and stars appear one after another, and you can go on working.
-- **Use** beside the stars takes over the suggestion. **Use AI ratings** does this for all selected photos.
+- **Use** accepts the suggestion. On a narrow phone this button is above the stars. **Use AI ratings** does this for all selected photos.
 - Photos that you have rated, picked or rejected keep your decision, and their suggestion disappears.
 - The star filters of the library, smart albums and projects count suggested stars as well, until you have rated, picked or rejected the photo.
 - The RAW and the JPEG file of one shot are analyzed once and get the same result, if name and capture time are the same.
@@ -200,7 +210,11 @@ With up to 120 descriptions, this step is not needed: all of them are read in st
 
 ### Assistant
 
+The other buttons stay in place while Arciva checks whether you can use the assistant. If a program is installed but AI is off for your account, choose **Assistant** in the page header to open **Settings → AI**.
+
 **Assistant** or the key `A` opens a chat beside every page. Its sign is the frame a camera shows around what it has found, and it marks everything that comes from the AI. The button is also there when a photo fills the screen, in a slideshow, and when you compare photos. It knows which photo is open and which are selected, understands any language, and uses the same tools as you.
+
+When you [compare photos](choosing.md#compare), tap **Assistant** next to the zoom controls. The assistant sees which photos are still in the comparison. Photos stored only on your phone stay out of the request.
 
 ![The assistant beside an open photo](images/ai-assistant.webp "The assistant suggests what you could ask.")
 
@@ -229,13 +243,15 @@ To compare a series, it measures the finished photos: brightness, contrast, lost
 
 **Share the screen:** the chat never covers the page. On a computer it is beside the page: drag its left edge to make it as wide as you like, up to half of the screen, and double-click the edge to reset it. **Half of the screen** gives the chat and the page a half each, and the width from before when you press it again. On a phone the page is in the upper half and the chat in the lower one. Escape closes the chat.
 
+In a project, the side panels can narrow or collapse to leave room for your photos. You can still open a panel with its arrow. When you close the chat, the panels return to the widths you chose.
+
 **In the settings and other dialogs:** the button **Assistant** at the top opens the chat beside the dialog, on a phone below it. What you have entered stays. The assistant learns which dialog and which part is open, shown as **About:** above the field, and the error message that is there. It never gets what is in the fields, and passwords, tokens and keys are taken out of the message. Below an error in **Settings → Sharing**, **Ask the assistant** prepares the question for you. To let the assistant open another page, close the dialog first.
 
 **Copy:** **Copy** below an answer copies all of it. Commands for a terminal stand in a block of their own, with **Copy command**. If your browser does not allow this, for example without HTTPS, the text is selected, and you copy it yourself.
 
 You can close the chat during a long task. A dot on its button shows when it is done.
 
-**Several chats:** **New chat** begins another conversation and keeps the ones before. The name of the chat at the top opens the list of all chats, the one you used last first. A chat is named after its first request.
+**Several chats:** **New chat** begins another conversation and keeps the ones before. The name of the chat at the top opens the list of all chats, the one you used last first. A chat is named after its first request. If the chat list, a conversation or the projects for moving a chat do not load, choose **Try again**. This only reloads that list or conversation. It does not send a request to the assistant.
 
 - **Projects:** a chat that begins while a project is open belongs to this project, and the list shows the chats of the open project first. **Move to a project…** changes that. It only sorts the list: a request is always about the page that is open.
 - **Rename…** gives a chat another name.

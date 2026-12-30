@@ -1,13 +1,13 @@
+// @vitest-environment node
+import { sourceFiles } from '../../shared/__tests__/sourceFiles'
 import { describe, expect, it } from 'vitest'
 
 /* BTN-8: an icon alone is enough only for what everybody knows, and then a mouse can ask for its
    name. What only a person can see, such as a word that is hidden on a phone, is not found here. */
 
-const SOURCES = import.meta.glob<string>(['/src/**/*.tsx', '!/src/**/__tests__/**'], {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-})
+const SOURCES = sourceFiles(
+  import.meta.glob(['/src/**/*.tsx', '!/src/**/__tests__/**'], { query: '?raw' })
+)
 
 type IconButton = { path: string; tag: string; label: string }
 
@@ -47,7 +47,6 @@ const LATER =
 const PICTURES: Record<string, string> = {
   'features/color/ChartPhoto.tsx': 'the corners to drag on the photo',
   'features/creations/PageOverview.tsx': 'the picture of a page',
-  'features/workspace/ProjectWorkspace.tsx': 'the lines that make a panel wider',
 }
 
 describe('buttons without a word (BTN-8)', () => {

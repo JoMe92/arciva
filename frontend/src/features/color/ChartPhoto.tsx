@@ -105,7 +105,7 @@ export function ChartPhoto({
                   aria-label={t('Corner at {value}. Arrow keys move it.', {
                     value: CORNER_NAMES[index],
                   })}
-                  className="absolute grid h-control w-control -translate-x-1/2 -translate-y-1/2 cursor-move touch-none place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-focus"
+                  className="icon-button icon-button--plain absolute -translate-x-1/2 -translate-y-1/2 cursor-move touch-none border-0"
                   style={{ left: corner[0] * width, top: corner[1] * height }}
                   onKeyDown={(event) => {
                     const step = KEYS[event.key]

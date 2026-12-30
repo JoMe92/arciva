@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNarrowPage } from '../features/agent/agentSize'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { useNarrowPage, usePageFrom } from '../features/agent/agentSize'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AppHeader, BottomNav } from '../components/AppNav'
+import ListProgress from '../components/ListProgress'
 import PageTitle from '../components/PageTitle'
 import ContextMenu from '../components/ContextMenu'
 import type { MenuItem } from '../components/MenuEntries'
@@ -24,14 +25,14 @@ import {
 import { PROJECTS } from '../features/projects/data'
 import { carryOverArchive } from '../features/projects/archive'
 import { useLastOpened } from '../features/projects/useLastOpened'
-import ActiveFilters, { type ActiveFilter } from '../components/ActiveFilters'
+import ActiveFilters, { clearAndFocus, type ActiveFilter } from '../components/ActiveFilters'
 import EmptyState from '../components/EmptyState'
 import NoConnection from '../components/NoConnection'
 import { useNoConnection } from '../shared/hooks/useNoConnection'
 import SwitchHint from '../features/moving/SwitchHint'
 import { useWelcome } from '../features/moving/welcome'
 import { useAuth } from '../features/auth/AuthContext'
-import StateHint from '../components/StateHint'
+import NoResults from '../components/NoResults'
 import ArchiveIcon from '../shared/icons/ArchiveIcon'
 import NewTabIcon from '../shared/icons/NewTabIcon'
 import SettingsIcon from '../shared/icons/SettingsIcon'
@@ -54,7 +55,7 @@ import {
   type ProjectApiResponse,
   type ProjectCreatePayload,
 } from '../shared/api/projects'
-import { updateAssetPreview } from '../shared/api/assets'
+import { requestFirstPhotos, updateAssetPreview } from '../shared/api/assets'
 import { canDo } from '../shared/library'
 import DeleteModal from '../components/modals/DeleteModal'
 import {
@@ -67,12 +68,18 @@ import {
 } from '../features/workspace/components/icons'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { useHoldsBack } from '../shared/mobileData'
+import PhoneAccess from '../features/phone/PhoneAccess'
+import { PhoneIcon } from '../shared/icons/PhoneIcon'
+import { isCloudPaused } from '../shared/native'
 import { usePhotosHere } from '../features/phone/usePhotosHere'
 import { count as countOf, t as say } from '../shared/i18n'
 import LoadFailed from '../components/LoadFailed'
 
 function PlacedProjectTile(props: React.ComponentProps<typeof ProjectTile>) {
-  return <ProjectTile {...props} place={useProjectPlace(props.project.id)} />
+  const { id, serverMissing, assetCount } = props.project
+  return (
+    <ProjectTile {...props} place={useProjectPlace(id, Boolean(serverMissing && assetCount))} />
+  )
 }
 
 const countProjects = (number: number) => countOf(number, '{n} project', '{n} projects')
@@ -105,6 +112,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   const closeFilters = useCallback(() => setFiltersAt(null), [])
   const [restoring, setRestoring] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
+  const filterButton = useRef<HTMLButtonElement>(null)
   const [modalOpen, setModalOpen] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
   const [editOpen, setEditOpen] = useState(false)
@@ -302,6 +310,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
 
   const onOpen = useCallback(
     (id: string) => {
+      requestFirstPhotos(id)
       update(id)
       navigate(`/projects/${id}`)
     },
@@ -382,6 +391,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
       ? [
           {
             key: 'delete',
+            danger: true,
             separated: true,
             label: say('Delete project…'),
             icon: <TrashIcon className="h-5 w-5" />,
@@ -460,9 +470,12 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   const noConnection = useNoConnection()
   const showLoadingSkeleton = !apiProjects && !projectsError
   const title = archiveMode ? say('Archive') : say('Projects')
+  const allArchived = !archiveMode && baseProjects.length > 0 && !visible.length
   const headerCopy = archiveMode
     ? say('Archived projects are hidden from the start page. Their photos stay in the library.')
-    : countProjects(filtered.length)
+    : allArchived
+      ? null
+      : countProjects(filtered.length)
   const stateBlocks = (
     <>
       {projectsError && (
@@ -475,42 +488,54 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
       {apiProjects && !filtered.length && !checking ? (
         <div className="grid flex-1 place-items-center">
           {activeFilters.length ? (
-            <StateHint
-              message={say('No projects match your current filters.')}
-              actionLabel={say('Clear all')}
-              onAction={clearAll}
-            />
+            <NoResults projects onReset={() => clearAndFocus(filterButton, clearAll)} />
           ) : archiveMode ? (
             <EmptyState icon={<ArchiveIcon />} title={say('The archive is empty')}>
               {say(
                 'Archive projects that are done. They leave the start page and keep their photos. Open the menu of a project on the start page and choose Archive.'
               )}
             </EmptyState>
+          ) : allArchived ? (
+            <EmptyState
+              icon={<ArchiveIcon />}
+              title={say('All projects are in the archive')}
+              extra={
+                <Link to="/archive" className="btn btn--secondary">
+                  {say('Go to the archive')}
+                </Link>
+              }
+            >
+              {say(
+                'To bring a project back here, open its menu in the archive and choose Unarchive.'
+              )}
+            </EmptyState>
+          ) : !baseProjects.length && isCloudPaused() ? (
+            <EmptyState
+              icon={<PhoneIcon />}
+              title={say('Phone photos')}
+              extra={<PhoneAccess start />}
+            >
+              {say(
+                'Your camera photos appear here automatically. Choose Albums for other folders.'
+              )}
+            </EmptyState>
           ) : (
             <EmptyState
               icon={<FolderIcon />}
-              title={
-                baseProjects.length
-                  ? say('All projects are in the archive')
-                  : say('No projects yet')
-              }
+              title={say('No projects yet')}
               action={{ label: say('Create project'), onSelect: openCreateModal }}
               secondAction={
-                baseProjects.length || !canDo('import')
-                  ? undefined
-                  : { label: say('Import photos'), onSelect: choosePhotos }
+                canDo('import')
+                  ? { label: say('Import photos into the library'), onSelect: choosePhotos }
+                  : undefined
               }
-              extra={baseProjects.length || !canDo('import') ? undefined : <SwitchHint />}
+              extra={canDo('import') ? <SwitchHint /> : undefined}
             >
-              {baseProjects.length
-                ? null
-                : canDo('import')
-                  ? say(
-                      'A project holds the photos of a trip, a client or a day, with their edits. You can also import photos first and sort them into projects later.'
-                    )
-                  : say(
-                      'A project holds the photos of a trip, a client or a day, with their edits.'
-                    )}
+              {canDo('import')
+                ? say(
+                    'A project holds the photos of a trip, a client or a day, with their edits. You can also import photos first and sort them into projects later.'
+                  )
+                : say('A project holds the photos of a trip, a client or a day, with their edits.')}
             </EmptyState>
           )}
         </div>
@@ -522,12 +547,14 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   const narrow = useNarrowPage()
   const nothingToFilter = Boolean(apiProjects) && !filtered.length && !activeFilters.length
   const small = isMobileLayout || narrow
+  const showImportWord = usePageFrom(1180)
   const addItems: MenuItem[] = !canDo('import')
     ? []
     : [
         {
           key: 'import',
-          label: say('Import photos'),
+          label: say('Import photos into the library'),
+          hint: say('Choosing files starts the import.'),
           icon: <ImportIcon className="h-5 w-5" />,
           onSelect: choosePhotos,
         },
@@ -541,7 +568,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
     <AppHeader title={title}>
       {archiveMode ? null : small ? (
         <OverflowMenu
-          label={say('Add')}
+          label={canDo('import') ? say('New project or import photos') : say('Add')}
           trigger={{
             className: 'icon-button',
             content: <PlusIcon className="h-5 w-5" aria-hidden="true" />,
@@ -558,7 +585,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
           ]}
         />
       ) : (
-        <div className="flex items-center">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={openCreateModal}
@@ -571,10 +598,18 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
           </button>
           {canDo('import') ? (
             <OverflowMenu
-              label={say('More ways to begin')}
+              label={say('Import photos or restore a backup')}
               trigger={{
-                className: 'icon-button',
-                content: <ChevronRightIcon className="h-4 w-4 rotate-90" aria-hidden="true" />,
+                className: showImportWord ? 'btn btn--secondary btn--compact' : 'icon-button',
+                content: showImportWord ? (
+                  <>
+                    <ImportIcon className="h-4 w-4" aria-hidden="true" />
+                    {say('Import', undefined, 'do it')}
+                    <ChevronRightIcon className="h-4 w-4 rotate-90" aria-hidden="true" />
+                  </>
+                ) : (
+                  <ImportIcon className="h-5 w-5" aria-hidden="true" />
+                ),
               }}
               items={addItems}
             />
@@ -587,113 +622,115 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   if (welcome) return <Navigate to="/switch" state={{ welcome: true }} replace />
 
   return (
-    <div className="app-page bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
-      <div className="sticky top-0 z-40">{header}</div>
-      <main
-        // The frame of the other pages has the room beside the buttons of the phone around it.
-        className={`page flex flex-1 flex-col pr-[calc(0.75rem+var(--safe-right))] lg:pr-[calc(1.5rem+var(--safe-right))] ${isMobileLayout ? 'pb-24' : ''}`}
-      >
-        {nothingToFilter ? null : (
-          <div
-            role="search"
-            className="mb-4 flex max-w-2xl items-center gap-2 large-letters:flex-wrap"
-          >
-            <input
-              ref={searchRef}
-              type="search"
-              value={q}
-              onChange={(event) => setQ(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && search && filtered.length) onOpen(filtered[0].id)
-              }}
-              aria-label={say('Search projects…')}
-              placeholder={say('Search projects…')}
-              title={say('Search projects (/)')}
-              data-testid="project-filter-search"
-              className="field field--search min-w-0 flex-1 large-letters:basis-full"
-            />
-            <button
-              type="button"
-              onClick={(event) => setFiltersAt(event.currentTarget.getBoundingClientRect())}
-              aria-haspopup="dialog"
-              aria-expanded={Boolean(filtersAt)}
-              aria-controls={filtersAt ? FILTERS_ID : undefined}
-              className={`btn btn--secondary ${filterCount ? 'border-primary bg-surface-muted' : ''}`}
-            >
-              <FilterIcon className="h-4 w-4" aria-hidden="true" />
-              {filterLabel}
-            </button>
-          </div>
-        )}
-        {filtersAt ? (
-          <ProjectFilters
-            id={FILTERS_ID}
-            projects={visible}
-            value={filters}
-            onChange={changeFilters}
-            onClear={() => setFilters(NO_PROJECT_FILTERS)}
-            shown={filtered.length}
-            anchorRect={filtersAt}
-            onClose={closeFilters}
-          />
-        ) : null}
-        <ActiveFilters
-          filters={activeFilters}
-          summary={say('{value} of {value2}', {
-            value: filtered.length,
-            value2: countProjects(visible.length),
-          })}
-          onClear={clearAll}
-          className="mb-4"
-        />
-        {isMobileLayout ? null : (
+    <div className="app-screen flex flex-col bg-surface-subtle text-text">
+      {header}
+      <main className="safe-x min-h-0 flex-1 overflow-y-auto">
+        <div className="page flex min-h-full flex-col">
           <PageTitle hint={apiProjects && !checking ? headerCopy : null} className="mb-4">
             {title}
           </PageTitle>
-        )}
-        {stateBlocks}
-        <input
-          ref={fileInputRef}
-          type="file"
-          multiple
-          accept={photoFiles()}
-          aria-label={say('Photos to import')}
-          className="hidden"
-          onChange={(event) => {
-            const files = Array.from(event.target.files ?? []).filter(isMediaFile)
-            event.target.value = ''
-            if (!files.length) return
-            startImport(files, queryClient)
-            navigate('/library')
-          }}
-        />
-        {showLoadingSkeleton && noConnection ? (
-          <NoConnection />
-        ) : showLoadingSkeleton ? (
-          <div className={TILE_GRID}>
-            {Array.from({ length: isMobileLayout ? 6 : 10 }, (_, index) => (
-              <ProjectTileSkeleton key={index} />
-            ))}
-          </div>
-        ) : (
-          <div className={TILE_GRID}>
-            {filtered.map((project) => (
-              <PlacedProjectTile
-                key={project.id}
-                project={project}
-                here={holdsBack ? photosHere?.projects[project.id] : undefined}
-                onOpen={onOpen}
-                menuItems={menuItems(project)}
-                onContextMenu={(target, event) => {
-                  const place = menuPlace(event)
-                  if (place) setMenu({ place, project: target })
+          {nothingToFilter ? null : (
+            <div
+              role="search"
+              className="mb-4 flex max-w-2xl items-center gap-2 large-letters:flex-wrap"
+            >
+              <input
+                ref={searchRef}
+                type="search"
+                value={q}
+                onChange={(event) => setQ(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && search && filtered.length) onOpen(filtered[0].id)
                 }}
+                aria-label={say('Search projects…')}
+                placeholder={say('Search projects…')}
+                title={say('Search projects (/)')}
+                data-testid="project-filter-search"
+                className="field field--search min-w-0 flex-1 large-letters:basis-full"
               />
-            ))}
-          </div>
-        )}
+              <button
+                ref={filterButton}
+                type="button"
+                onClick={(event) => setFiltersAt(event.currentTarget.getBoundingClientRect())}
+                aria-haspopup="dialog"
+                aria-expanded={Boolean(filtersAt)}
+                aria-controls={filtersAt ? FILTERS_ID : undefined}
+                className={`btn btn--secondary ${filterCount ? 'border-primary bg-surface-muted' : ''}`}
+              >
+                <FilterIcon className="h-4 w-4" aria-hidden="true" />
+                {filterLabel}
+              </button>
+            </div>
+          )}
+          {filtersAt ? (
+            <ProjectFilters
+              id={FILTERS_ID}
+              projects={visible}
+              value={filters}
+              onChange={changeFilters}
+              onClear={() => setFilters(NO_PROJECT_FILTERS)}
+              shown={filtered.length}
+              anchorRect={filtersAt}
+              onClose={closeFilters}
+            />
+          ) : null}
+          <ActiveFilters
+            triggerRef={filterButton}
+            filters={activeFilters}
+            summary={say('{value} of {value2}', {
+              value: filtered.length,
+              value2: countProjects(visible.length),
+            })}
+            onClear={clearAll}
+            className="mb-4"
+          />
+          {stateBlocks}
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            accept={photoFiles()}
+            aria-label={say('Photos to import')}
+            className="hidden"
+            onChange={(event) => {
+              const files = Array.from(event.target.files ?? []).filter(isMediaFile)
+              event.target.value = ''
+              if (!files.length) return
+              startImport(files, queryClient)
+              navigate('/library')
+            }}
+          />
+          {showLoadingSkeleton && noConnection ? (
+            <NoConnection />
+          ) : showLoadingSkeleton ? (
+            <>
+              <ListProgress label={say('Loading the projects…')} />
+              <div className={TILE_GRID}>
+                {Array.from({ length: isMobileLayout ? 6 : 10 }, (_, index) => (
+                  <ProjectTileSkeleton key={index} />
+                ))}
+              </div>
+            </>
+          ) : (
+            <div className={TILE_GRID}>
+              {filtered.map((project) => (
+                <PlacedProjectTile
+                  key={project.id}
+                  project={project}
+                  here={holdsBack ? photosHere?.projects[project.id] : undefined}
+                  onOpen={onOpen}
+                  menuItems={menuItems(project)}
+                  onContextMenu={(target, event) => {
+                    const place = menuPlace(event)
+                    if (place) setMenu({ place, project: target })
+                  }}
+                />
+              ))}
+            </div>
+          )}
+        </div>
       </main>
-      {isMobileLayout ? <BottomNav className="above-agent fixed inset-x-0 bottom-0 z-40" /> : null}
+      {isMobileLayout ? <BottomNav /> : null}
       {menu ? (
         <ContextMenu
           place={menu.place}

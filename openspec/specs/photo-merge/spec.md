@@ -20,7 +20,18 @@ A user SHALL be able to merge 2 to 20 photos that overlap, in any order. The sys
 - **THEN** the result is one wide photo without visible seams
 
 ### Requirement: Preview
-The system SHALL show a small picture of the result before the photo is made, and SHALL NOT save anything for it. If a photo does not fit to the others, the message SHALL name it.
+The system SHALL show a small picture of the result before the photo is made, and SHALL NOT save anything for it. For both HDR and panoramas, the dialog SHALL enable merging only once it can display the preview from the latest request. If the preview cannot be made or displayed, the dialog SHALL offer to retry it with the same photos and choices. If a photo does not fit to the others, the message SHALL name it.
+
+#### Scenario: Return to the previous shape
+- **GIVEN** the dialog shows a panorama with Automatic selected
+- **WHEN** the user chooses Flat and returns to Automatic before the flat preview arrives
+- **THEN** the dialog shows progress and blocks merging until the new Automatic preview is visible
+- **AND** a late picture or error for Flat does not change the dialog
+
+#### Scenario: Retry a preview
+- **WHEN** an HDR or panorama preview fails and the user chooses Try again
+- **THEN** the dialog requests another preview without creating a photo
+- **AND** the photos, panorama shape and choice of stacking stay as they were
 
 #### Scenario: A photo of something else
 - **WHEN** a user selects two parts of a panorama and a photo of something else

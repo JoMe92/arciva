@@ -31,7 +31,7 @@ If you have a `docker-compose.local.yml`, it also contains `-f deploy/docker-com
 
 The database is adapted automatically at the start. Set `ARCIVA_IMAGE` to a fixed version instead of `latest` if you want to decide yourself when to update.
 
-Updates also close security holes, for example in the libraries that read photos. **Settings → Updates** tells the owner about new versions. It is off at first, because it asks GitHub once a day.
+Updates also close security holes, for example in the libraries that read photos. The owner can turn on **Settings → Updates → Look for new versions**. Only then does Arciva ask GitHub, once a day or when you choose **Check now**. Connected Android apps can also ask this server for the latest APK version. **How to update** shows the steps and a command for the published Docker image with the alias above. Run it on the server after a backup. The page has no access to Docker.
 
 ### From version 0.52 or older
 
@@ -127,7 +127,9 @@ Passwords need at least 12 characters and must not be common ones. A few words i
 
 ### Second factor
 
-**Settings → Account → Second factor** asks for a code from your phone at each login. A stolen password is then not enough. You need an app for such codes, for example Aegis, 2FAS, or a password manager. Keep the recovery codes outside of Arciva: each of them replaces the phone once.
+**Settings → Account → Second factor** asks for a code from your phone at each login. A stolen password is then not enough. You need an app for such codes, for example Aegis, 2FAS, or a password manager.
+
+After you enter the first code, Arciva shows the recovery codes **only once**. Keep them somewhere safe away from your phone. Each one lets you log in once if you lose the phone. Choose **I have kept them** to finish setup. Until then, Settings stays open. If the server requires a second factor, this step comes before you can open Arciva.
 
 ### Devices and activity
 

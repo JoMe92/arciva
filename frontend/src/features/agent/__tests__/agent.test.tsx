@@ -83,6 +83,7 @@ let server: {
   /** A version from before there were several chats. */
   single: boolean
   earlier: number
+  read?: (path: string) => Promise<Response> | undefined
 }
 const PROJECTS = [
   { id: 'p1', title: 'Forest' },
@@ -137,6 +138,8 @@ function open(answers: Record<string, unknown> = {}, over = false) {
     const [, asked] = /^\/v1\/agent\/chats\/([^/]+)/.exec(path) ?? []
     // Asked for again after a few seconds. Without the AI, the assistant would disappear.
     if (path === '/v1/ai') return Response.json(AI)
+    const read = !init?.method && server.read?.(path)
+    if (read) return read
     if (path === '/v1/projects') return Response.json(PROJECTS)
     if (!init?.method) {
       if (path === '/v1/agent/turns') return Response.json({ turns: server.turns.c1 ?? [] })
@@ -191,7 +194,7 @@ function open(answers: Record<string, unknown> = {}, over = false) {
     return Response.json(made)
   })
   setAgentOpen(true)
-  const client = new QueryClient()
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   client.setQueryData(AI_KEY, AI)
   render(
     <QueryClientProvider client={client}>
@@ -394,6 +397,9 @@ describe('Assistant', () => {
     const files = [1, 2, 3, 4, 5].map((n) => new File(['x'], `${n}.jpg`, { type: 'image/jpeg' }))
     fireEvent.change(screen.getByTestId('agent-files'), { target: { files } })
     expect(await screen.findByText('Up to 4 pictures fit into a request.')).toBeTruthy()
+    const remove = screen.getByRole('button', { name: 'Remove example 4' })
+    expect(remove).toHaveAttribute('title', 'Remove example 4')
+    expect(remove).toHaveClass('icon-button')
     for (const n of [4, 3, 2])
       fireEvent.click(screen.getByRole('button', { name: `Remove example ${n}` }))
     await waitFor(() => expect(send.disabled).toBe(false))
@@ -560,7 +566,10 @@ describe('Assistant', () => {
     await screen.findByText('Thinking…')
     fireEvent.click(screen.getByRole('button', { name: 'Close assistant' }))
     expect(screen.queryByText('Thinking…')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Assistant, working' }))
+    const opener = screen.getByRole('button', { name: 'Assistant, working', expanded: false })
+    expect(opener).toHaveClass('btn', 'btn--secondary', 'btn--compact')
+    fireEvent.click(opener)
+    expect(opener).toHaveAttribute('aria-expanded', 'true')
     fireEvent.click(await screen.findByRole('button', { name: 'Close assistant' }))
     const open = { ...PLACE, project_id: 'p9' }
     await Events.last.say({ state: 'done', text: 'Sorted.', open, changes: 1 })
@@ -642,6 +651,7 @@ describe('Assistant', () => {
     fireEvent.keyDown(handle, { key: 'ArrowLeft' })
     expect(width()).toBe('404px')
     const button = screen.getByRole('button', { name: 'Half of the screen' })
+    expect(button).toHaveClass('icon-button')
     expect(button.getAttribute('aria-pressed')).toBe('false')
     fireEvent.click(button)
     expect(width()).toBe(`${half}px`)
@@ -857,6 +867,79 @@ describe('Assistant', () => {
       await waitFor(() => expect(screen.queryByText('This chat is in the archive.')).toBeNull())
       expect(calls[1]).toEqual(['PATCH /v1/agent/chats/c3', { archived: false }])
     })
+
+    it('shows the archive instead of suggesting a first request when every chat is archived', async () => {
+      show([DONE])
+      await screen.findByText('It is brighter.')
+      chats()
+      choose('Brighter, please', 'Archive')
+      const row = await screen.findByRole('button', { name: /^Archived chats/ })
+      expect(screen.queryByText(/^No chats yet/)).toBeNull()
+      expect(screen.getByText('All chats are in the archive.')).toBeVisible()
+      fireEvent.click(row)
+      expect(screen.getByRole('button', { name: /^Brighter, please/ })).toBeVisible()
+    })
+
+    it('waits for move destinations and retries a failed project list in place', async () => {
+      const calls = show([DONE])
+      await screen.findByText('It is brighter.')
+      let reply!: (response: Response) => void
+      const pending = new Promise<Response>((resolve) => {
+        reply = resolve
+      })
+      server.read = (path) => (path === '/v1/projects' ? pending : undefined)
+      chats()
+      choose('Brighter, please', 'Move to a project…')
+      const move = within(screen.getByRole('dialog', { name: 'Project of the chat' }))
+      expect(move.getByText('Loading the projects…')).toBeVisible()
+      expect(move.getByRole('button', { name: 'Save' })).toBeDisabled()
+      reply(Response.json({ detail: 'Unavailable.' }, { status: 503 }))
+      const retry = await move.findByRole('button', { name: 'Try again' })
+      expect(move.getByRole('alert')).toHaveTextContent('Could not load the projects.')
+      expect(move.getByRole('button', { name: 'Save' })).toBeDisabled()
+      expect(calls).toEqual([])
+      server.read = undefined
+      fireEvent.click(retry)
+      await move.findByRole('option', { name: 'Sea' })
+      expect(move.getByRole('combobox')).toHaveValue('')
+      fireEvent.change(move.getByLabelText('Project'), { target: { value: 'p2' } })
+      fireEvent.click(move.getByRole('button', { name: 'Save' }))
+      await screen.findByRole('list', { name: 'Sea' })
+      expect(calls).toEqual([['PATCH /v1/agent/chats/c1', { project_id: 'p2' }]])
+    })
+
+    it.each(['/v1/agent/chats', '/v1/agent/chats/c1/turns'])(
+      'keeps a failed read of %s distinct from an empty chat and offers a retry',
+      async (missing) => {
+        let reply!: (response: Response) => void
+        const pending = new Promise<Response>((resolve) => {
+          reply = resolve
+        })
+        const list = missing === '/v1/agent/chats'
+        server = {
+          chats: [chat()],
+          turns: { c1: [DONE] },
+          single: false,
+          earlier: 0,
+          read: (path) => (path === missing ? pending : undefined),
+        }
+        const calls = open()
+        await screen.findByLabelText('Your request')
+        if (list) chats()
+        await screen.findByText(list ? 'Loading the chats…' : 'Loading the conversation…')
+        expect(screen.queryByText(/^No chats yet/)).toBeNull()
+        reply(Response.json({ detail: 'Unavailable.' }, { status: 503 }))
+        const retry = await screen.findByRole('button', { name: 'Try again' })
+        expect(screen.getByRole('alert')).toHaveTextContent(
+          list ? 'Could not load the chats.' : 'Could not load the conversation.'
+        )
+        server.read = undefined
+        fireEvent.click(retry)
+        if (list) fireEvent.click(await screen.findByRole('button', { name: /^Brighter, please/ }))
+        expect(await screen.findByText('It is brighter.')).toBeVisible()
+        expect(calls).toEqual([])
+      }
+    )
 
     it('renames a chat and puts it into a project', async () => {
       const calls = show([DONE])

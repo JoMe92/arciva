@@ -12,6 +12,11 @@ const texts: Texts = {
   'Others with this link see it beside your comments. No account is needed.':
     'Andere mit diesem Link sehen ihn neben deinen Kommentaren. Ein Konto brauchst du nicht.',
   'Sending…': 'Wird gesendet…',
+  'Saving changes…': 'Änderungen werden gespeichert…',
+  'Could not save your changes. {reason}':
+    'Deine Änderungen konnten nicht gespeichert werden. {reason}',
+  'Wait for your changes to be saved before sending.':
+    'Warte mit dem Senden, bis deine Änderungen gespeichert sind.',
   'Message (optional)': 'Nachricht (optional)',
   'Marked place {value}': 'Markierte Stelle {value}',
   'New place': 'Neue Stelle',
@@ -26,7 +31,15 @@ const texts: Texts = {
   Photographer: 'Fotostudio',
   'A visitor': 'Jemand',
   'Done ¦ comment': 'Erledigt',
-  'Take back': 'Zurücknehmen',
+  'Take back…': 'Zurücknehmen…',
+  Keep: 'Behalten',
+  'Deleting…': 'Wird gelöscht…',
+  'Delete comment': 'Kommentar löschen',
+  'Delete reply': 'Antwort löschen',
+  'This comment will be deleted for good.': 'Dieser Kommentar wird endgültig gelöscht.',
+  'This comment and its mark will be deleted for good.':
+    'Dieser Kommentar und seine Markierung werden endgültig gelöscht.',
+  'This reply will be deleted for good.': 'Diese Antwort wird endgültig gelöscht.',
   'Mark a place': 'Stelle markieren',
   'Place marked': 'Stelle markiert',
   'Remove the mark': 'Markierung entfernen',
@@ -36,6 +49,10 @@ const texts: Texts = {
   'Photo {value} of {length}': 'Foto {value} von {length}',
   'Photo {value}': 'Foto {value}',
   '{value} of {length}': '{value} von {length}',
+  'Only the photo': 'Nur das Foto',
+  'Only the photo (F)': 'Nur das Foto (F)',
+  'Tap the photo or press F to show the controls.':
+    'Tippe auf das Foto oder drücke F, um die Bedienelemente anzuzeigen.',
   Download: 'Herunterladen',
   Close: 'Schließen',
   'Tap the place you mean': 'Tippe auf die Stelle, die du meinst',
@@ -58,6 +75,7 @@ const texts: Texts = {
   'The link has ended, or part of it is missing. Ask the person who sent it to you.':
     'Der Link ist abgelaufen, oder ein Teil davon fehlt. Frag die Person, die ihn dir geschickt hat.',
   'Try again': 'Erneut versuchen',
+  'Trying again…': 'Neuer Versuch…',
   'This is not the password of the gallery.': 'Das ist nicht das Passwort der Galerie.',
   'This gallery has a password': 'Diese Galerie hat ein Passwort',
   Password: 'Passwort',
@@ -74,8 +92,16 @@ const texts: Texts = {
   'Much was loaded today. You can download the photos again tomorrow.':
     'Heute wurde viel geladen. Morgen kannst du die Fotos wieder herunterladen.',
   'Which photos': 'Welche Fotos',
-  'Nothing selected yet. Tap the circle on a photo.':
-    'Noch nichts ausgewählt. Tippe auf den Kreis an einem Foto.',
+  'From {sender}': 'Von {sender}',
+  'Send selection': 'Auswahl senden',
+  'Nothing selected yet.': 'Noch nichts ausgewählt.',
+  'Clear filters': 'Filter zurücksetzen',
+  'Open cover photo': 'Titelbild öffnen',
+  'Could not load photo {value}.': 'Foto {value} konnte nicht geladen werden.',
+  'Download photo': 'Foto herunterladen',
+  'Download photo ({size})': 'Foto herunterladen ({size})',
+  'You can find the photo in Downloads in your files app.':
+    'Du findest das Foto in deiner Dateien-App unter „Downloads“.',
   'No photo has a comment yet.': 'Noch kein Foto hat einen Kommentar.',
   'There are no photos here yet.': 'Hier sind noch keine Fotos.',
   'About the whole gallery': 'Zur ganzen Galerie',
@@ -89,6 +115,11 @@ const texts: Texts = {
     '<0>{chosen} von {limit}</0> ausgewählt, {value} mehr als vereinbart',
   'Open photo {value}': 'Foto {value} öffnen',
   'Select photo {value}': 'Foto {value} auswählen',
+  'On an earlier version of this photo': 'Zu einer früheren Version dieses Fotos',
+  'This photo has changed. Remove the old mark and check the new photo.':
+    'Dieses Foto hat sich geändert. Entferne die alte Markierung und prüfe das neue Foto.',
+  'This photo has changed. Reload the gallery.':
+    'Dieses Foto hat sich geändert. Lade die Galerie neu.',
   'That was too often. Please wait a moment.': 'Das war zu oft. Bitte warte einen Moment.',
   'That is not possible any more. Load the page again.': 'Das geht nicht mehr. Lade die Seite neu.',
   'That did not work. Please try again.': 'Das hat nicht geklappt. Bitte versuche es noch einmal.',
@@ -101,15 +132,14 @@ const texts: Texts = {
   'Send selection to {sender}': 'Auswahl an {sender} senden',
   'Send selection to the photographer': 'Auswahl an den Fotografen senden',
   'Open a photo to give it stars, write a wish or mark a place.':
-    'Öffne ein Foto, um ihm Sterne zu geben, einen Wunsch dazuzuschreiben oder eine Stelle zu markieren.',
+    'Öffne das Foto für Sterne, Kommentare und Markierungen.',
   'Open a photo to write a wish or mark a place.':
-    'Öffne ein Foto, um einen Wunsch dazuzuschreiben oder eine Stelle zu markieren.',
-  'Open a photo to give it stars.': 'Öffne ein Foto, um ihm Sterne zu geben.',
+    'Öffne das Foto für Kommentare und Markierungen.',
+  'Open a photo to give it stars.': 'Öffne das Foto, um Sterne zu vergeben.',
   'How to select': 'So wählst du aus',
   '{n} photo is agreed.': 'Vereinbart ist {n} Foto.',
   '{n} photos are agreed.': 'Vereinbart sind {n} Fotos.',
-  'Tap the circle on each photo that you like.':
-    'Tippe bei jedem Foto, das dir gefällt, auf den Kreis.',
+  'Tap the circle to select a photo.': 'Tippe zum Auswählen auf den Kreis.',
   'Tap <0>{button}</0> at the bottom.': 'Tippe unten auf <0>{button}</0>.',
   'How to give feedback': 'So gibst du Rückmeldung',
   'Everything arrives at {sender} at once. You do not have to send anything.':
@@ -147,7 +177,6 @@ const texts: Texts = {
   '{n} photos.': '{n} Fotos.',
   'Select all ({n})': 'Alle auswählen ({n})',
   'Clear selection ({n})': 'Auswahl aufheben ({n})',
-  'How it works': 'So geht’s',
   'Tap the photos that you like.': 'Tippe auf die Fotos, die dir gefallen.',
   'With Shift, a click selects all in between.':
     'Mit der Umschalttaste wählt ein Klick alle dazwischen aus.',
@@ -165,8 +194,7 @@ const texts: Texts = {
   'Your photos are ready': 'Deine Fotos sind fertig',
   'Download all at once, or select only some of them.':
     'Lade alle auf einmal herunter, oder wähle einzelne aus.',
-  'You can also download the photos, above. That sends nothing.':
-    'Oben kannst du die Fotos auch herunterladen. Damit sendest du nichts.',
-  'Available until {date}.': 'Verfügbar bis {date}.',
+  'Downloading does not send your selection.':
+    'Beim Herunterladen wird deine Auswahl nicht gesendet.',
 }
 export default texts

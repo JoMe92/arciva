@@ -2,11 +2,17 @@ import { useState } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import LoadFailed from '../../../components/LoadFailed'
 import Loading from '../../../components/Loading'
-import { fetchGallery, type GalleryDetail } from '../../../shared/api/galleries'
-import { t } from '../../../shared/i18n'
+import {
+  fetchGallery,
+  type ClientFilter,
+  type ClientReview,
+  type GalleryDetail,
+} from '../../../shared/api/galleries'
+import { count as countOf, t } from '../../../shared/i18n'
 import { CommentIcon } from '../../../shared/icons/FeedbackIcons'
 import { Shapes, type Placed } from '../../../visitor/Shapes'
 import { Comments, Composer } from '../../../visitor/Talk'
+import { matchesReview, photoVersion, visitorLabel } from '../../galleries/ClientFeedbackFilters'
 import { EarlierComments, forOwner } from '../../galleries/EarlierComments'
 import { galleryKey, useGalleryWork } from '../../galleries/useGalleryWork'
 import { clientMark } from '../clientMarks'
@@ -20,26 +26,74 @@ import { EyeIcon } from './QuickFixGroup'
 type Discussion = {
   gallery: GalleryDetail
   number: number
+  type?: Photo['type']
+  version: number
+  reviews: ClientReview[]
+  matches: Set<number>
   comments: ReturnType<typeof forOwner>[]
+  matchingComments: Set<number>
   labels: Map<number, string>
 }
 
 /** The gallery and photo number belong to the composer, even when two galleries share a name. */
 function Thread({
-  discussion: { gallery, number, comments, labels },
+  discussion: {
+    gallery,
+    number,
+    type,
+    version,
+    reviews,
+    matches,
+    comments,
+    matchingComments,
+    labels,
+  },
+  hidden,
   active,
   activate,
 }: {
   discussion: Discussion
+  hidden: boolean
   active: string | null
   activate: (key: string) => void
 }) {
   const work = useGalleryWork(gallery)
-  const frames = new Set(comments.filter((c) => c.frame).map((c) => c.id))
+  const byId = new Map(comments.map((comment) => [comment.id, comment]))
   const keyOf = (id: number) => `${gallery.id}/${id}`
   return (
-    <section className="space-y-3">
-      <h3 className="break-words text-body font-semibold">{gallery.title}</h3>
+    <section className="space-y-3" hidden={hidden}>
+      <h3 className="break-words text-body font-semibold">
+        {gallery.title}
+        {type ? ` · ${type}` : null}
+      </h3>
+      {gallery.feedback_revision !== undefined ? (
+        <p className="field-hint">
+          {t('Feedback version {version}', { version: gallery.feedback_revision })}
+        </p>
+      ) : null}
+      {reviews.map((review) =>
+        review.stars || review.chosen ? (
+          <div key={review.visitor} className="space-y-1">
+            <p className="break-words text-footnote font-semibold">
+              {visitorLabel(gallery, review.visitor)}
+              {matches.has(review.visitor) ? (
+                <span className="badge ml-2">{t('Matches filter')}</span>
+              ) : null}
+            </p>
+            <p className="text-body">
+              {[
+                review.stars ? countOf(review.stars, '{n} star', '{n} stars') : null,
+                review.chosen ? t('Selected by the client') : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+            {review.stars && review.version != null ? (
+              <p className="field-hint">{photoVersion(review.version, review.current_version)}</p>
+            ) : null}
+          </div>
+        ) : null
+      )}
       <Comments
         comments={comments}
         active={comments.find((c) => keyOf(c.id) === active)?.id}
@@ -47,9 +101,15 @@ function Thread({
         onActivate={(id) => activate(keyOf(id))}
         actions={(comment) => (
           <>
+            {matchingComments.has(comment.id) ? (
+              <span className="badge">{t('Matches filter')}</span>
+            ) : null}
+            {byId.get(comment.id)?.version != null ? (
+              <p className="field-hint">{photoVersion(byId.get(comment.id)?.version, version)}</p>
+            ) : null}
             {comment.shape && !labels.has(comment.id) ? (
               <p className="field-hint">
-                {frames.has(comment.id)
+                {byId.get(comment.id)?.frame
                   ? t('The marked place is outside the current crop.')
                   : t('This copy is too old to locate the mark.')}
               </p>
@@ -65,11 +125,16 @@ function Thread({
       ) : null}
       <EarlierComments comments={comments} />
       {gallery.published ? (
-        <Composer
-          label={t('Answer about this photo')}
-          onSend={(text) => work.answer(number, text)}
-          filled={false}
-        />
+        <>
+          <p className="field-hint">
+            {t('Everyone with the current gallery link can read your reply.')}
+          </p>
+          <Composer
+            label={t('Answer about this photo')}
+            onSend={(text) => work.answer(number, text)}
+            filled={false}
+          />
+        </>
       ) : null}
     </section>
   )
@@ -80,19 +145,27 @@ export function useClientRequests(
   photo: Photo | null,
   edits: QuickFixState | null,
   ratio: number,
-  reveal?: () => void
+  reveal?: () => void,
+  filter: ClientFilter = {},
+  initiallyOpen = false
 ) {
-  const [open, setOpen] = useState(false)
-  const [show, setShow] = useState<boolean | null>(null)
+  const [open, setOpen] = useState(initiallyOpen)
+  const [show, setShow] = useState<boolean | null>(initiallyOpen || null)
+  const [all, setAll] = useState(false)
   const [active, setActive] = useState<string | null>(null)
   const feedback = photo?.feedback
-  const ids = feedback?.galleries ?? []
+  const ids = [
+    ...new Set([
+      ...(feedback?.galleries ?? []),
+      ...(feedback?.reviews ?? []).map((r) => r.gallery),
+    ]),
+  ]
   const queries = useQueries({
     queries: ids.map((id) => ({
       queryKey: galleryKey(id),
       queryFn: () => fetchGallery(id),
       enabled: open || Boolean(show),
-      refetchInterval: open ? 15_000 : (false as const),
+      refetchInterval: open ? 5_000 : (false as const),
     })),
   })
   if (!photo || !feedback || !ids.length) return null
@@ -106,20 +179,81 @@ export function useClientRequests(
   )
   for (const { data: gallery } of queries) {
     if (!gallery) continue
-    for (const { number, asset_id } of gallery.photos) {
+    for (const copy of gallery.photos) {
+      const { number, asset_id, version } = copy
       if (asset_id !== photo.id && !(photo.isStacked && asset_id === photo.pairedAssetId)) continue
-      const comments = gallery.comments.filter((c) => c.number === number).map(forOwner)
-      if (!comments.length) continue
-      const labels = new Map<number, string>()
-      for (const { id, frame, shape, done } of comments) {
-        if (!shape || !frame) continue
-        const mark = clientMark(shape, frame, current, ratio, photo.turn ?? 0)
-        if (!mark) continue
-        const label = String(placed.length + 1)
-        placed.push({ ...mark, label, key: `${gallery.id}/${id}`, done })
-        labels.set(id, label)
-      }
-      threads.push({ gallery, number, comments, labels })
+      const onCopy = (r: ClientReview) => r.gallery === gallery.id && r.number === number
+      const reviews = [...(copy.reviews ?? feedback.reviews?.filter(onCopy) ?? [])]
+      const visitors = new Set(feedback.matches?.filter(onCopy).map((r) => r.visitor))
+      // The detail request may already contain the visitor’s latest change.
+      const matches = new Set(
+        reviews
+          .filter((r) => visitors.has(r.visitor) && matchesReview(r, filter))
+          .map((r) => r.visitor)
+      )
+      const comments = gallery.comments
+        .filter((c) => c.number === number)
+        .map((c) => {
+          if (c.by_owner || c.visitor_id == null) return forOwner(c)
+          return { ...forOwner(c), name: visitorLabel(gallery, c.visitor_id) }
+        })
+      if (!comments.length && !reviews.length) continue
+      const matchingComments = new Set(
+        comments
+          .filter(
+            (c) =>
+              !c.by_owner &&
+              c.visitor_id != null &&
+              matches.has(c.visitor_id) &&
+              (!filter.marked || c.shape) &&
+              (filter.comment !== 'open' || !c.done) &&
+              (filter.comment !== 'done' || c.done)
+          )
+          .map((c) => c.id)
+      )
+      reviews.sort((a, b) => Number(matches.has(b.visitor)) - Number(matches.has(a.visitor)))
+      comments.sort(
+        (a, b) => Number(matchingComments.has(b.id)) - Number(matchingComments.has(a.id))
+      )
+      const type = photo.isStacked
+        ? photo.id === asset_id
+          ? photo.type
+          : (photo.pairedAssetType ?? undefined)
+        : undefined
+      threads.push({
+        gallery,
+        number,
+        version,
+        type,
+        reviews,
+        matches,
+        comments,
+        matchingComments,
+        labels: new Map(),
+      })
+    }
+  }
+  threads.sort((a, b) => Number(Boolean(b.matches.size)) - Number(Boolean(a.matches.size)))
+  const hasOthers =
+    threads.some((thread) => thread.matches.size) &&
+    threads.some(
+      ({ reviews, matches, comments, matchingComments }) =>
+        reviews.some((review) => !matches.has(review.visitor)) ||
+        matchingComments.size !== comments.length
+    )
+  const onlyMatches = hasOthers && !all
+  for (const thread of threads) {
+    if (onlyMatches) {
+      thread.reviews = thread.reviews.filter((r) => thread.matches.has(r.visitor))
+      thread.comments = thread.comments.filter((c) => thread.matchingComments.has(c.id))
+    }
+    for (const { id, frame, shape, done } of thread.comments) {
+      if (!shape || !frame) continue
+      const mark = clientMark(shape, frame, current, ratio, photo.turn ?? 0)
+      if (!mark) continue
+      const label = String(placed.length + 1)
+      placed.push({ ...mark, label, key: `${thread.gallery.id}/${id}`, done })
+      thread.labels.set(id, label)
     }
   }
   const activate = (key: string) => {
@@ -149,7 +283,11 @@ export function useClientRequests(
             aria-hidden="true"
           />
           <CommentIcon className="h-4 w-4 shrink-0" />
-          {count ? t('Open requests ({count})', { count }) : t('Client comments')}
+          {feedback.reviews?.length
+            ? t('Client feedback')
+            : count
+              ? t('Open requests ({count})', { count })
+              : t('Client comments')}
         </button>
         {placed.length ? (
           <button
@@ -165,6 +303,18 @@ export function useClientRequests(
         ) : null}
       </div>
       <div hidden={!open} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
+        {feedback.reviews?.length && count ? (
+          <p className="field-hint">{t('Open requests ({count})', { count })}</p>
+        ) : null}
+        {hasOthers ? (
+          <button
+            type="button"
+            className="btn btn--secondary btn--compact"
+            onClick={() => setAll(!all)}
+          >
+            {all ? t('Show matching feedback') : t('Show all feedback')}
+          </button>
+        ) : null}
         {pending ? <Loading>{t('Loading the gallery…')}</Loading> : null}
         {failed ? (
           <LoadFailed onRetry={() => failed.refetch()} busy={failed.isFetching}>
@@ -178,6 +328,7 @@ export function useClientRequests(
           <Thread
             key={`${discussion.gallery.id}/${discussion.number}`}
             discussion={discussion}
+            hidden={onlyMatches && !discussion.matches.size}
             active={active}
             activate={activate}
           />

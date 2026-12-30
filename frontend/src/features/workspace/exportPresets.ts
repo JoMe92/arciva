@@ -11,6 +11,7 @@ import { t } from '../../shared/i18n'
 
 const STORAGE_KEY = 'workspace-export-presets'
 const LAST_KEY = 'workspace-export-last'
+const DEVICE_KEY = 'workspace-export-last-device'
 
 export type ExportSettingsSnapshot = ExportFinish & {
   outputFormat: ExportFileFormat
@@ -28,6 +29,13 @@ export type ExportPreset = {
   name: string
   settings: ExportSettingsSnapshot
 }
+
+/** Only these values reach the JPEG renderer on the phone. */
+export function deviceSettings({ sizeMode, longEdge, jpegQuality }: ExportSettingsSnapshot) {
+  return { sizeMode, longEdge, jpegQuality }
+}
+
+export type DeviceExportSettings = ReturnType<typeof deviceSettings>
 
 export const FULL_SIZE: ExportSettingsSnapshot = {
   outputFormat: 'JPEG',
@@ -87,25 +95,36 @@ const effective = (settings: ExportSettingsSnapshot) => {
   ])
 }
 
-/** The purpose or preset that has these settings. */
-export function findPreset(presets: ExportPreset[], settings: ExportSettingsSnapshot) {
-  const wanted = effective(settings)
-  return [...EXPORT_PURPOSES, ...presets].find((item) => effective(item.settings) === wanted)
+/** A preset must work in full. Location normally does not count towards a match. */
+export function worksOnDevice({ settings }: ExportPreset) {
+  return (
+    !settings.includeLocation &&
+    effective(settings) === effective({ ...FULL_SIZE, ...deviceSettings(settings) })
+  )
 }
 
-export function lastExportSettings(): ExportSettingsSnapshot {
+/** Match only the purposes and presets offered in the dialog. */
+export function findPreset(choices: ExportPreset[], settings: ExportSettingsSnapshot) {
+  const wanted = effective(settings)
+  return choices.find((item) => effective(item.settings) === wanted)
+}
+
+export function lastExportSettings(device = false): ExportSettingsSnapshot {
   try {
-    const last = JSON.parse(window.localStorage.getItem(LAST_KEY) ?? 'null')
+    const local = device ? window.localStorage.getItem(DEVICE_KEY) : null
+    const last = JSON.parse(local ?? window.localStorage.getItem(LAST_KEY) ?? 'null')
     // Where a photo was taken is decided anew for each export.
-    return { ...FULL_SIZE, ...last, includeLocation: false }
+    const settings = { ...FULL_SIZE, ...last, includeLocation: false }
+    return device ? { ...FULL_SIZE, ...deviceSettings(settings) } : settings
   } catch {
     return FULL_SIZE
   }
 }
 
-export function rememberExportSettings(settings: ExportSettingsSnapshot) {
+export function rememberExportSettings(settings: ExportSettingsSnapshot, device = false) {
   try {
-    window.localStorage.setItem(LAST_KEY, JSON.stringify(settings))
+    if (device) window.localStorage.setItem(DEVICE_KEY, JSON.stringify(deviceSettings(settings)))
+    else window.localStorage.setItem(LAST_KEY, JSON.stringify(settings))
   } catch {
     // The next export starts with the full size again.
   }

@@ -6,7 +6,9 @@ How an assistant operates Arciva for a user, and what it must not do.
 ## Requirements
 
 ### Requirement: Chat beside every page
-Users who have switched on the AI functions SHALL be able to open a chat on every page, and over photos that fill the screen, a slideshow and a comparison, and operate Arciva with it, in any language: find and look at photos, develop, rate, turn and date them, arrange projects, use the trash, export, open pages, and switch between light and dark. A request SHALL include the open project, the open photo and the selected photos, and the chat SHALL name them. A finished answer MAY open a project it created. The key A SHALL open and close the chat, also beside a dialog, except while the user types, a menu is open, or a question before something is lost waits for its answer. The photo SHALL stay visible beside or above the chat, and a slideshow SHALL wait while the chat is open. An account whose server has the program, but has not switched it on, SHALL find the way to the settings at the same place.
+Users who have switched on the AI functions SHALL be able to open a chat on every page, and over photos that fill the screen, a slideshow and a comparison, and operate Arciva with it, in any language: find and look at photos, develop, rate, turn and date them, arrange projects, use the trash, export, open pages, and switch between light and dark. A request SHALL include the open project, the open photo and the selected photos, and the chat SHALL name them. A finished answer MAY open a project it created. The key A SHALL open and close the chat, also beside a dialog, except while the user types, a menu is open, or a question before something is lost waits for its answer. The photo SHALL stay visible beside or above the chat, and a slideshow SHALL wait while the chat is open. An account whose server has the program, but has not switched it on, SHALL find the way to the settings at the same place except in a comparison.
+
+The comparison header SHALL show an Assistant button only while AI is on. A request from the comparison SHALL keep the open project and use the compared photos available on the server as the selection.
 
 #### Scenario: Project with all photos
 - **WHEN** a user asks for a new project with all photos
@@ -20,8 +22,17 @@ Users who have switched on the AI functions SHALL be able to open a chat on ever
 - **WHEN** a user opens the chat in the full screen view of a photo and asks what does not work in it
 - **THEN** the chat names this photo, the answer is about it, and it stays visible
 
+#### Scenario: Ask about a comparison on a phone
+- **WHEN** a user with AI on compares two photos on the server and one stored only on the phone and taps "Assistant"
+- **THEN** the comparison stays visible and the chat says "3 compared photos"
+- **AND** the request includes the project and the two server photos and omits the photo open behind the comparison
+
+#### Scenario: Compare with AI off
+- **WHEN** a user compares photos with AI installed but switched off
+- **THEN** the comparison offers neither chat nor setup
+
 ### Requirement: Chat beside dialogs
-Users who have switched on the AI functions SHALL be able to open the chat from the header of a dialog, such as the settings or the one for sharing, and to use both at the same time. The dialog SHALL move aside for the chat like the page: beside it on screens from 1024 px width and 500 px height and on screens lower than 500 px, and above it on other ones. Nothing of the dialog SHALL lie under the chat, and all of it SHALL stay in reach by scrolling. What was entered in the dialog SHALL stay while the chat opens, works and closes. The assistant SHALL NOT leave the page while a dialog is open: it says which dialog has to be closed first. It MAY open the settings over another dialog, and SHALL lead to a part of settings that are open already instead of opening them twice. A question before something is lost, and a dialog of the chat itself, such as the one that renames it, SHALL cover the chat until it is answered.
+Users who have switched on the AI functions SHALL be able to open the chat from the header of a dialog, such as the settings or the one for sharing, and to use both at the same time. The dialog SHALL move aside for the chat like the page: beside it on screens from 64rem width (1024 px at the usual text size) and 500 px height and on screens lower than 500 px, and above it on other ones. Nothing of the dialog SHALL lie under the chat, and all of it SHALL stay in reach by scrolling. What was entered in the dialog SHALL stay while the chat opens, works and closes. The assistant SHALL NOT leave the page while a dialog is open: it says which dialog has to be closed first. It MAY open the settings over another dialog, and SHALL lead to a part of settings that are open already instead of opening them twice. A question before something is lost, and a dialog of the chat itself, such as the one that renames it, SHALL cover the chat until it is answered.
 
 A request SHALL include the title of the dialog, its part, and the message about a failure it shows. It SHALL NOT include what is in fields, and passwords, tokens and keys SHALL be taken out of the message. The chat SHALL name the dialog and the part. A failure in the settings for sharing SHALL offer to ask the assistant, which prepares the question and leaves it to the user to send it.
 
@@ -57,7 +68,7 @@ Users SHALL be able to select and copy the text of the chat, also in the window 
 - **THEN** the text is selected, and the chat says that it can be copied from there
 
 ### Requirement: Room for the chat
-While the chat is open, it and the page SHALL share the screen: nothing of the page SHALL lie under the chat, and the chat SHALL NOT fill the whole screen. On screens from 1024 px width and 500 px height, the chat SHALL be beside the page, and users SHALL be able to set its width freely, with the mouse, a finger or the keyboard, from 320 px up to half of the screen. A button SHALL give the chat and the page half of the screen each, and SHALL give the chat the width from before when it is pressed again. The device SHALL keep the chosen width, and whether each has a half. On smaller screens, the page SHALL be above the chat, each with half of the height, and beside it on screens lower than 500 px. The navigation and the bars of the page SHALL stay in reach there.
+While the chat is open, it and the page SHALL share the screen: nothing of the page SHALL lie under the chat, and the chat SHALL NOT fill the whole screen. On screens from 64rem width (1024 px at the usual text size) and 500 px height, the chat SHALL be beside the page, and users SHALL be able to set its width freely, with the mouse, a finger or the keyboard, from 320 px up to half of the screen. A button SHALL give the chat and the page half of the screen each, and SHALL give the chat the width from before when it is pressed again. The device SHALL keep the chosen width, and whether each has a half. On smaller screens, the page SHALL be above the chat, each with half of the height, and beside it on screens lower than 500 px. The navigation and the bars of the page SHALL stay in reach there.
 
 #### Scenario: Half of the screen
 - **WHEN** a user drags the edge of the chat to the middle of a screen of 1440 px width or further
@@ -80,7 +91,7 @@ While the chat is open, it and the page SHALL share the screen: nothing of the p
 - **THEN** the header of the page shows icons instead of names, or has the actions in its menu, and nothing overlaps or lies under the chat
 
 #### Scenario: Small desktop
-- **WHEN** a user opens the chat on a screen of 1024 px width
+- **WHEN** a user opens the chat on a screen of 1024 px width at the usual text size
 - **THEN** the page is in the room beside the chat, and no part of it lies under the chat
 
 #### Scenario: Phone
@@ -117,6 +128,10 @@ An account SHALL be able to keep any number of chats. "New chat" SHALL begin an 
 #### Scenario: App that is newer than its server
 - **WHEN** the app of a phone opens the chat of a server that keeps one conversation per account
 - **THEN** it shows this conversation without a list, and "New chat" says before it deletes it
+
+#### Scenario: Chats and destinations are not ready
+- **WHEN** the history or list of destinations is still loading or fails to load
+- **THEN** a pending or failed read cannot stand for an empty list, and a failed request can be retried before moving a chat
 
 ### Requirement: One request at a time
 An account SHALL have one request in work at a time, in whichever chat. While the assistant works, another chat SHALL say so, SHALL lead to the chat in which it works, and SHALL NOT take a request. Whoever opens the chat meanwhile SHALL see the chat in which it works. The button of the assistant SHALL show that it works and that it has finished, whichever chat is shown. A finished answer SHALL open a project or a page only if its chat is the one that is shown.
@@ -183,6 +198,14 @@ The assistant SHALL explain how Arciva works from a guide that belongs to the ap
 #### Scenario: Control renamed
 - **WHEN** a control the guide names is renamed on the page
 - **THEN** a test fails
+
+#### Scenario: Rating keys in a project
+- **WHEN** a user asks the assistant how to rate photos or which keyboard shortcuts work in a project
+- **THEN** both explanations agree with the shortcut list for that view. `1` to `5` give stars, `0` removes the stars and `6` to `9` give red, yellow, green and blue labels in that order
+
+#### Scenario: Menu entry that opens a dialog
+- **WHEN** a user asks the assistant to show how to change the title of a project photo
+- **THEN** the explanation and the highlighted step use the full menu entry “Title and keywords…” including the ellipsis, or “Titel und Stichwörter…” in German
 
 #### Scenario: Not the owner
 - **WHEN** a user who is not the owner asks how to connect Fly.io

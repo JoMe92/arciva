@@ -7,9 +7,11 @@ import { AgentButton } from '../../agent/Agent'
 import { useNarrowPage } from '../../agent/agentSize'
 import { useAgentOpen, useTellAgent } from '../../agent/agentStore'
 import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
+import { StarIcon } from '../../../shared/icons/FeedbackIcons'
 import { trapTab } from '../../../shared/trapTab'
 import { ChevronLeftIcon } from '../../workspace/components/icons'
 import ZoomablePhoto, { WHOLE, type ZoomHandle } from './ZoomablePhoto'
+import { PHOTO_ZOOM_STEP } from '../../../shared/photoPixels'
 import { isDeleteKey } from '../../../shared/keyboard'
 import { t } from '../../../shared/i18n'
 
@@ -48,14 +50,6 @@ export default function SimilarViewer({
     return () => previous?.focus({ preventScroll: true })
   }, [])
 
-  // All of them are loaded, so that switching shows only what differs.
-  useEffect(() => {
-    for (const { asset } of shots) {
-      const url = withBase(asset.preview_url)
-      if (url) new Image().src = url
-    }
-  }, [shots])
-
   const neighbour = (shot?: SimilarShot) => {
     if (!shot) return null
     const { asset_id: id, preview_url, grid_url, thumb_url } = shot.asset
@@ -73,8 +67,8 @@ export default function SimilarViewer({
     else if (event.key === 'ArrowLeft') step(-1)
     else if (event.key === 'ArrowRight') step(1)
     else if (event.key === 'x' || isDeleteKey(event.key)) onToggle(photo.asset_id)
-    else if (event.key === '+' || event.key === '=') zoomRef.current?.zoomBy(1.5)
-    else if (event.key === '-') zoomRef.current?.zoomBy(1 / 1.5)
+    else if (event.key === '+' || event.key === '=') zoomRef.current?.zoomBy(PHOTO_ZOOM_STEP)
+    else if (event.key === '-') zoomRef.current?.zoomBy(1 / PHOTO_ZOOM_STEP)
     else if (event.key === '0') zoomRef.current?.zoomBy(0)
     else return trapTab(event, dialogRef.current)
     event.preventDefault()
@@ -88,7 +82,7 @@ export default function SimilarViewer({
       aria-label={t('Similar photos')}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
-      className="beside-assistant safe-top safe-bottom safe-x fixed inset-0 z-[70] flex flex-col bg-[#161513] text-white outline-none"
+      className="beside-assistant safe-top safe-bottom safe-x fixed inset-0 z-(--layer-popover) flex flex-col bg-photo-backdrop text-on-photo outline-none"
     >
       <div className="flex h-14 flex-shrink-0 items-center gap-2 px-2 short:h-11">
         <button
@@ -102,7 +96,7 @@ export default function SimilarViewer({
         </button>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{photo.original_filename}</p>
-          <p className="text-xs text-white/70">
+          <p className="text-xs text-on-photo/70">
             {photo.asset_id === bestId
               ? t('{value} of {length} · Suggested', { value: index + 1, length: shots.length })
               : t('{value} of {length}', { value: index + 1, length: shots.length })}
@@ -122,6 +116,7 @@ export default function SimilarViewer({
       </div>
       <div className="relative min-h-0 flex-1 overflow-hidden">
         <ZoomablePhoto
+          workspace
           ref={zoomRef}
           assetId={photo.asset_id}
           name={photo.original_filename}
@@ -142,36 +137,40 @@ export default function SimilarViewer({
         aria-label={t('Shots')}
         className="viewer-actions flex flex-shrink-0 gap-2 overflow-x-auto p-2 short:p-1"
       >
-        {shots.map(({ asset }, position) => (
-          <button
-            key={asset.asset_id}
-            type="button"
-            onClick={() => onIndexChange(position)}
-            aria-current={position === index}
-            aria-label={t('Show {original_filename}', {
-              original_filename: asset.original_filename,
-            })}
-            className={`relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-lg border-2 short:h-11 short:w-11 ${
-              position === index ? 'border-white' : 'border-transparent'
-            }`}
-          >
-            <img
-              src={withBase(asset.thumb_url) ?? undefined}
-              alt=""
-              className="h-full w-full object-cover"
-            />
-            {leaving.has(asset.asset_id) ? (
-              <span className="absolute right-0.5 top-0.5">
-                <SelectMark selected />
-              </span>
-            ) : asset.asset_id === bestId ? (
-              // A star, because a tick means that the photo goes.
-              <span className="badge badge--photo absolute bottom-0.5 left-0.5" aria-hidden="true">
-                ★
-              </span>
-            ) : null}
-          </button>
-        ))}
+        {shots.map(({ asset }, position) => {
+          const selected = leaving.has(asset.asset_id)
+          const suggested = asset.asset_id === bestId
+          const show = t('Show {original_filename}', { original_filename: asset.original_filename })
+          const mark = selected ? t('Selected') : suggested ? t('Suggested') : null
+          return (
+            <button
+              key={asset.asset_id}
+              type="button"
+              onClick={() => onIndexChange(position)}
+              aria-current={position === index}
+              aria-label={mark ? `${show}, ${mark}` : show}
+              className={`relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-lg border-2 short:h-11 short:w-11 ${
+                position === index ? 'border-on-photo' : 'border-transparent'
+              }`}
+            >
+              <img
+                src={withBase(asset.thumb_url) ?? undefined}
+                alt=""
+                className="h-full w-full object-cover"
+              />
+              {selected ? (
+                <span className="absolute right-0.5 top-0.5">
+                  <SelectMark selected />
+                </span>
+              ) : suggested ? (
+                // A star, because a tick means that the photo goes.
+                <span className="badge badge--photo absolute bottom-0.5 left-0.5">
+                  <StarIcon filled className="h-4 w-4" />
+                </span>
+              ) : null}
+            </button>
+          )
+        })}
       </div>
     </div>,
     document.body

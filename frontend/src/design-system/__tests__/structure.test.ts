@@ -1,13 +1,13 @@
+// @vitest-environment node
+import { sourceFiles } from '../../shared/__tests__/sourceFiles'
 import { describe, expect, it } from 'vitest'
 
-/* Keeps D114 to D120 of docs/design-system/findings.md from coming back: sections,
+/* Keeps D40 and D114 to D120 of docs/design-system/findings.md from coming back: sections,
    lists, fields, what opens and closes, links to the guide, and one name for a radius. */
 
-const SOURCES = import.meta.glob<string>(['/src/**/*.tsx', '!/src/**/__tests__/**'], {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-})
+const SOURCES = sourceFiles(
+  import.meta.glob(['/src/**/*.tsx', '!/src/**/__tests__/**'], { query: '?raw' })
+)
 const source = (path: string) => {
   const text = SOURCES[`/src/${path}`]
   if (text === undefined) throw new Error(`${path} is gone: take it out of this test`)
@@ -27,7 +27,7 @@ const found = (pattern: RegExp) => counted((text) => [...text.matchAll(pattern)]
 const expectNoMoreThan = (now: Record<string, number>, before: Record<string, number>) =>
   expect(Object.entries(now).filter(([path, count]) => count > (before[path] ?? 0))).toEqual([])
 
-/** Every opening tag, also when an arrow function in it has a ">". */
+/** Every matching tag, also when an arrow function in it has a ">". */
 function tags(text: string, name: RegExp): string[] {
   return [...text.matchAll(name)].map(({ index }) => {
     let depth = 0
@@ -48,24 +48,39 @@ const ownFields = (text: string) =>
   tags(text, /<(input|textarea)\b/g).filter((tag) => !NO_TEXT.test(tag) && !FIELD.test(tag)).length
 
 describe('fields (FORM-15)', () => {
+  it('uses Field for values entered or selected in a dialog (D40)', () => {
+    const wrong = counted(
+      (text) =>
+        [...text.matchAll(/<(ModalShell|OverlayDialog)\b[\s\S]*?<\/\1>/g)]
+          .flatMap(([dialog]) => tags(dialog, /<(input|textarea|select|SourceSelect)\b/g))
+          .filter((tag) => !NO_TEXT.test(tag) && !tag.includes('field--search'))
+          .filter((tag) => !tag.includes('{...field}')).length
+    )
+    expect(wrong).toEqual({})
+  })
+
   it('have the look of `.field` everywhere but where others change the file', () => {
     expectNoMoreThan(counted(ownFields), {
-      // Others change these files. The value of a slider and the name in the header
-      // are written in place, the rest becomes a field afterwards.
+      // The title in the header is edited in place.
       'features/hub/ImageHubBrowser.tsx': 2,
       'features/workspace/components/PhotoFinderFields.tsx': 1,
-      'features/workspace/components/QuickFixSlider.tsx': 1,
       'features/workspace/components/Sidebar.tsx': 4,
       'features/workspace/components/TopBar.tsx': 1,
     })
   })
 
   it.each([
+    'components/DatabaseSettings.tsx',
     'components/modals/DeleteModal.tsx',
     'components/modals/FilmDataDialog.tsx',
     'components/modals/ProjectFields.tsx',
+    'features/ai/SearchSettings.tsx',
+    'features/auth/AccountForm.tsx',
     'features/auth/AuthGate.tsx',
+    'features/galleries/GalleryLink.tsx',
     'features/hub/components/ProjectPicker.tsx',
+    'features/things/NameForm.tsx',
+    'features/workspace/components/PhotoFinderFields.tsx',
     'pages/ColorProfiles.tsx',
     'features/auth/ConnectForm.tsx',
     'visitor/Dialogs.tsx',
@@ -110,6 +125,32 @@ describe('what opens and closes (LAY-16)', () => {
       'components/Disclosure.tsx': 1,
       // Others change these files.
     })
+  })
+})
+
+describe('one frame per group (LIST-3)', () => {
+  it('uses bare lists and disclosures inside a card, list or disclosure', () => {
+    const doubled = counted((text) => {
+      if (!/<(List|Disclosure)\b/.test(text)) return 0
+      const parents: boolean[] = []
+      let violations = 0
+      for (const tag of tags(text, /<\/?(List|Disclosure|Card|div|section|form|li)\b/g)) {
+        if (tag.startsWith('</')) {
+          parents.pop()
+          continue
+        }
+        const group = /^<(List|Disclosure)\b/.test(tag)
+        const bare = /\sbare(?:=\{true\})?(?=\s|\/|$)/.test(tag)
+        if (group && parents.includes(true) && !bare) violations++
+        // The login form still uses the larger radius.
+        const card =
+          /^<Card\b/.test(tag) ||
+          (/\brounded-(card|3xl)\b/.test(tag) && /["'`\s]border["'`\s]/.test(tag))
+        if (!tag.endsWith('/')) parents.push(group || card)
+      }
+      return violations
+    })
+    expect(doubled).toEqual({})
   })
 })
 
@@ -166,6 +207,16 @@ describe('links to the guide (FORM-16)', () => {
 })
 
 describe('the radius of a card (SHAPE-1)', () => {
+  it('leaves the corners of fields and native colour inputs to the design system (D40)', () => {
+    const wrong = counted(
+      (text) =>
+        tags(text, /<(input|textarea|select|SourceSelect)\b/g)
+          .filter((tag) => FIELD.test(tag) || tag.includes('type="color"'))
+          .filter((tag) => /\brounded\b|borderRadius|border-radius/.test(tag)).length
+    )
+    expect(wrong).toEqual({})
+  })
+
   it('is called rounded-card, not rounded-2xl', () => {
     expectNoMoreThan(found(/\brounded-2xl\b/g), {
       // Others change these files. Replace the word there afterwards.

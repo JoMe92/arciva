@@ -3,6 +3,7 @@ import { t } from './i18n'
 import { hasPlugin, needsServer } from './native'
 import {
   endPermit,
+  isOfPhone,
   loadPictures,
   lookAtConnection,
   mayLoad,
@@ -42,6 +43,10 @@ export function noteMobileData(next: MobileDataStatus | undefined) {
 /** The network has changed, or the user has allowed something. */
 export const tellChange = () => changes.forEach((listener) => listener())
 export const mobileData = () => status
+
+/** A temporary permission on mobile data is for the pictures the user asks for. */
+export const mayLoadAhead = () =>
+  !status || (status.state === 'full' && status.network === 'free' && !status.saver)
 
 /** Null in a browser and with an older app. */
 export const useMobileData = () => useSyncExternalStore(subscribe, mobileData)
@@ -96,9 +101,8 @@ async function askForWanted() {
 
 /** Whether the picture is on this phone. Undefined until the app has said it. */
 export function isHere(url: string): boolean | undefined {
+  if (isOfPhone(url)) return true
   const path = pathOf(url)
-  // The gallery of the phone itself.
-  if (path.startsWith('/_phone/')) return true
   const known = here.get(path)
   if (known === undefined && !here.has(path)) {
     here.set(path, undefined)

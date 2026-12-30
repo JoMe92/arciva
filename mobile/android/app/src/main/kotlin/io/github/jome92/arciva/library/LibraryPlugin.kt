@@ -16,6 +16,7 @@ import io.github.jome92.arciva.ArcivaApi
 import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.WebCookies
 import io.github.jome92.arciva.backup.BackupLog
+import io.github.jome92.arciva.forLog
 import io.github.jome92.arciva.offline.Offline
 import io.github.jome92.arciva.pageThread
 import java.io.IOException
@@ -64,6 +65,10 @@ class LibraryPlugin : Plugin() {
     override fun load() {
         server = Server.saved(context)
         LibraryEvents.listeners += listener
+    }
+
+    override fun handleOnStop() {
+        LibraryPictures.cancelRegions()
     }
 
     override fun handleOnDestroy() {
@@ -139,10 +144,10 @@ class LibraryPlugin : Plugin() {
             settled = scope
         } catch (error: IOException) {
             // The next look at the gallery or the next backup asks again.
-            Log.i("Arciva", "The server was not asked about late photos", error)
+            Log.i("Arciva", "The server was not asked about late photos", error.forLog())
         } catch (error: Exception) {
             // Also an answer of something between the phone and the server. The app must go on.
-            Log.w("Arciva", "The server could not be asked about late photos", error)
+            Log.w("Arciva", "The server could not be asked about late photos", error.forLog())
         }
     }
 

@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CompareButton, SplitButton, useEditShortcuts } from '../components/CompareButton'
 import { createDefaultQuickFixState, hasLook, withFraming, withoutLook } from '../quickFixState'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 function edited() {
   const state = createDefaultQuickFixState()
@@ -70,6 +73,48 @@ it('turns and selects all photos with keys', () => {
   expect(fireEvent.keyDown(document.body, { key: 'a', ctrlKey: true })).toBe(false)
   expect(fireEvent.keyDown(document.body, { key: 'a' })).toBe(true)
   expect(actions.onSelectAll).toHaveBeenCalledOnce()
+})
+
+it('keeps the Mac delete key off photos while a control or menu has it', () => {
+  vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel')
+  const onRemove = vi.fn()
+  renderHook(() => useEditShortcuts({ onRemove }))
+  const view = render(
+    <>
+      <textarea />
+      <select />
+      <div role="slider" tabIndex={0} aria-label="Hue" aria-valuenow={0} />
+    </>
+  )
+  for (const role of ['textbox', 'combobox', 'slider']) {
+    const control = screen.getByRole(role)
+    control.focus()
+    fireEvent.keyDown(control, { key: 'Backspace' })
+  }
+  view.rerender(<div role="menu" />)
+  fireEvent.keyDown(document.body, { key: 'Backspace' })
+  expect(onRemove).not.toHaveBeenCalled()
+  view.unmount()
+  fireEvent.keyDown(document.body, { key: 'Backspace' })
+  expect(onRemove).toHaveBeenCalledOnce()
+})
+
+it('lets only the active dialog handle editing and stack shortcuts', () => {
+  const actions = { onStack: vi.fn(), onUnstack: vi.fn(), onTurn: vi.fn() }
+  const { rerender } = renderHook((inDialog) => useEditShortcuts({ ...actions, inDialog }), {
+    initialProps: false,
+  })
+  render(<div role="dialog" />)
+  fireEvent.keyDown(document.body, { key: 'r' })
+  expect(fireEvent.keyDown(document.body, { key: 'g', ctrlKey: true })).toBe(true)
+  expect(actions.onTurn).not.toHaveBeenCalled()
+  expect(actions.onStack).not.toHaveBeenCalled()
+
+  rerender(true)
+  fireEvent.keyDown(document.body, { key: 'r' })
+  expect(fireEvent.keyDown(document.body, { key: 'g', ctrlKey: true })).toBe(false)
+  expect(fireEvent.keyDown(document.body, { key: 'G', metaKey: true, shiftKey: true })).toBe(false)
+  for (const action of Object.values(actions)) expect(action).toHaveBeenCalledOnce()
 })
 
 it('exports, shows the info and opens the edits with keys', () => {

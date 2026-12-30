@@ -13,8 +13,15 @@ import { QuickFixPanel } from '../components/QuickFixPanel'
 import { hintOf } from '../layers/hints'
 import { useLayerKeys } from '../layers/useLayerKeys'
 import { useLocalEdits, type LocalEdits } from '../layers/useLocalEdits'
-import { createDefaultQuickFixState, createLayerLook, type QuickFixState } from '../quickFixState'
+import {
+  createDefaultQuickFixState,
+  createLayerLook,
+  showInBlackWhite,
+  type QuickFixState,
+} from '../quickFixState'
 import type { Layer } from '../layers/types'
+import { NEW_EDITS } from '../../../shared/api/newEdits'
+import { askLibraryFirst, type Answer } from '../../../shared/api/send'
 
 const api = vi.hoisted(() => ({
   fetchLayerPresets: vi.fn(),
@@ -83,6 +90,7 @@ function Page({
       selectionCount={1}
       cropping={false}
       local={working ? { ...edits, working } : edits}
+      versions={{ projectId: 'p', photoId: 'a', onApply: vi.fn() }}
       quickFixState={saved}
       onQuickFixChange={setSaved}
       onQuickFixGroupReset={vi.fn()}
@@ -162,6 +170,24 @@ it('asks what to edit, and the tool for it is ready', () => {
   expect(now.local.tool).toBeNull()
 })
 
+it.each([true, false])('reserves versions and reset for the whole photo (compact: %s)', (compact) => {
+  render(<Page compact={compact} layers={[]} />)
+  if (compact) openPart('Layers')
+  const actions = () => screen.queryAllByRole('button', { name: /^(Versions|Reset all)$/ })
+  expect(actions()).toHaveLength(2)
+  newLayer(/^Brush/)
+  if (compact) expect(actions()).toHaveLength(0)
+  else {
+    expect(actions()).toHaveLength(2)
+    for (const button of actions()) {
+      expect(button).toBeDisabled()
+      expect(button).toHaveAttribute('title', 'Only for the whole photo')
+    }
+  }
+  act(() => now.local.selectLayer(null))
+  expect(screen.getByRole('button', { name: 'Versions' })).toBeEnabled()
+})
+
 it('leaves the room below the list to the mask or to the sliders of the layer', () => {
   render(<Page layers={[]} />)
   const parts = () => screen.getAllByRole('tab').map(({ textContent }) => textContent?.trim())
@@ -187,7 +213,18 @@ it('leaves the room below the list to the mask or to the sliders of the layer', 
   newLayer(/^Whole photo/)
   expect(screen.getByRole('tab', { name: 'Light' })).toHaveAttribute('aria-selected', 'true')
   fireEvent.click(photo())
-  expect(parts()).toEqual(['Develop', 'Looks', 'Light', 'Color', 'Crop', 'Detail', 'Retouch'])
+  expect(parts()).toEqual(['Develop', 'Light', 'Color', 'Crop', 'Detail', 'Looks', 'Retouch'])
+})
+
+it('ends the mask tool when leaving its controls, keeping the layer and its gradient', () => {
+  render(<Page layers={[]} />)
+  newLayer(/^Gradient/)
+  expect(tool('Gradient')).toHaveAttribute('aria-pressed', 'true')
+  openPart('Light')
+  expect(now.local.tool).toBeNull()
+  expect(now.local.layer?.mask[0].type).toBe('linear')
+  openPart('Mask')
+  expect(tool('Gradient')).toHaveAttribute('aria-pressed', 'false')
 })
 
 it('waits for a tap before there is a layer for an object', () => {
@@ -307,6 +344,7 @@ it('has the mask as the first part on a phone too, and one press leads to it and
   const parts = () =>
     screen.getAllByRole('tab').map((tab) => tab.textContent?.replace(' changed', '').trim())
   expect(parts()).not.toContain('Mask')
+  expect(parts().at(-1)).toBe('Layers')
   openPart(/^Layers/)
   const tools = screen.getByRole('group', { name: 'Tools' })
   fireEvent.click(within(tools).getByRole('button', { name: /^Layers/ }))
@@ -418,6 +456,32 @@ it('changes the whole mask in the menu of a layer', () => {
   expect(now.state.layers[0].mask).toEqual([])
 })
 
+it.each([false, true])('resets only the values of one layer (compact: %s)', (compact) => {
+  const sky = layer('Sky', {
+    enabled: false,
+    opacity: 0.4,
+    mask: [{ type: 'brush', op: 'add', strokes: [stroke] }],
+  })
+  sky.look.exposure.exposure = 1
+  sky.look.color.saturation = 0.6
+  sky.look = showInBlackWhite(sky.look, true)
+  sky.look.blackWhite.red = 0.3
+  const sea = layer('Sea')
+  const photo = createDefaultQuickFixState()
+  photo.exposure.exposure = -1
+  render(<Page compact={compact} layers={[sky, sea]} photo={photo} />)
+  if (compact) openPart(/^Layers/)
+  const reset = within(list()).getByRole('button', { name: 'Reset values of layer “Sky”' })
+  expect(reset).toHaveAttribute('title', 'Reset values of layer “Sky”')
+  fireEvent.click(reset)
+  const look = createLayerLook()
+  look.blackWhite.enabled = true
+  look.blackWhite.aside = sky.look.blackWhite.aside
+  expect(now.state).toEqual({ ...photo, layers: [{ ...sky, opacity: 1, look }, sea] })
+  expect(onDeleted).toHaveBeenCalledWith('Values of layer “Sky” reset.', undefined)
+  expect(within(list()).queryByRole('button', { name: /^Reset values/ })).toBeNull()
+})
+
 it('says that a layer is gone, so that it can come back', () => {
   render(<Page layers={[layer('Sky')]} />)
   fromMenu('Sky', 'Delete layer')
@@ -455,6 +519,51 @@ it('has keys for the mask only while a layer is chosen', () => {
   expect(now.local.showMask).toBe(false)
   expect(page).toHaveBeenCalledTimes(1)
   window.removeEventListener('keydown', page)
+})
+
+it.each([true, false])('changes the soft edge while painting (compact: %s)', (compact) => {
+  render(<Page compact={compact} layers={[layer('Sky')]} />)
+  if (compact) openPart(/^Layers/)
+  choose('Sky')
+  press('b')
+  const brush = now.local.brush
+  const light = screen.getByRole('tab', { name: 'Light' })
+  fireEvent.click(light)
+  light.focus()
+  expect(press('.', light)).toBe(false)
+  expect(now.local.brush).toEqual({ ...brush, softness: 0.55 })
+  expect(now.local.paints).toBe(true)
+  expect(light).toHaveFocus()
+  expect(light).toHaveAttribute('aria-selected', 'true')
+  expect(now.state.layers[0].mask).toEqual([])
+
+  openPart('Mask')
+  const edge = screen.getByRole('slider', { name: 'Soft edge' })
+  expect(edge).toHaveAttribute('aria-valuetext', '55')
+  expect(edge).toHaveAttribute('aria-keyshortcuts', ', .')
+  expect(edge).toHaveAttribute('title', 'Soft edge (, / .)')
+  press(',')
+  expect(edge).toHaveAttribute('aria-valuetext', '50')
+})
+
+it('keeps the edge in range and leaves decimal marks to the number field', () => {
+  render(<Page layers={[layer('Sky')]} />)
+  choose('Sky')
+  expect(press(',')).toBe(true)
+  press('e')
+  const edge = screen.getByRole('slider', { name: 'Soft edge' })
+  fireEvent.change(edge, { target: { value: '2' } })
+  press(',')
+  expect(now.local.brush.softness).toBe(0)
+  fireEvent.change(edge, { target: { value: '99' } })
+  press('.')
+  expect(now.local.brush.softness).toBe(1)
+  expect(now.local.erase).toBe(true)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Soft edge 100, enter a number' }))
+  const field = screen.getByRole('textbox', { name: 'Soft edge value' })
+  expect(press(',', field)).toBe(true)
+  expect(now.local.brush.softness).toBe(1)
 })
 
 it('begins Dodge & Burn with one press, and changes between both halves', () => {
@@ -655,11 +764,68 @@ it('never moves the lines of a tool sideways, also with the focus on a number', 
   expect(rule('.slider-line button:last-child')).toContain('margin-right: 0')
 })
 
+it('finds portrait areas only on request and keeps the selected areas as editable layers', async ({
+  onTestFinished,
+}) => {
+  const sendRequest = vi.fn<Answer>()
+  const server: Answer = async (url, init) =>
+    url.endsWith('/features') ? Response.json({ features: [NEW_EDITS] }) : sendRequest(url, init)
+  askLibraryFirst(Promise.resolve(server))
+  onTestFinished(() => askLibraryFirst(null))
+  sendRequest.mockResolvedValueOnce(
+    Response.json({
+      people: [
+        {
+          box: [0.1, 0.3, 0.2, 0.4],
+          parts: [
+            { kind: 'eyes', png: btoa('eyes') },
+            { kind: 'lips', png: btoa('lips') },
+            { kind: 'hair', png: btoa('hair') },
+          ],
+        },
+      ],
+    })
+  )
+  sendRequest.mockResolvedValueOnce(Response.json({ name: 'mask-1' }))
+  sendRequest.mockResolvedValueOnce(Response.json({ name: 'mask-2' }))
+  render(<Page layers={[layer('Eyes')]} />)
+  fireEvent.click(screen.getByRole('button', { name: 'New layer' }))
+  expect(sendRequest).not.toHaveBeenCalled()
+  openPart('Portrait')
+  const picker = within(screen.getByRole('dialog'))
+  fireEvent.click(await picker.findByRole('button', { name: 'Eyes' }))
+  fireEvent.click(picker.getByRole('button', { name: 'Lips' }))
+  expect(names()).toEqual(['Eyes'])
+  expect(sendRequest).toHaveBeenCalledExactlyOnceWith(
+    expect.stringMatching(/\/v1\/assets\/a\/portrait-masks$/),
+    expect.objectContaining({ method: 'POST', signal: expect.any(AbortSignal) })
+  )
+  fireEvent.click(picker.getByRole('button', { name: 'Create 2 layers' }))
+  await waitFor(() => expect(names()).toEqual(['Eyes', 'Eyes 2', 'Lips']))
+  expect(sendRequest).toHaveBeenCalledTimes(3)
+  for (const [url, init] of sendRequest.mock.calls.slice(1)) {
+    expect(url).toMatch(/\/v1\/assets\/a\/edit-images$/)
+    expect(init?.body).toMatchObject({ type: 'image/png', size: 4 })
+  }
+  expect(now.local.layer?.name).toBe('Lips')
+  expect(now.local.showMask).toBe(true)
+  expect(now.local.part).toMatchObject({ type: 'image', image: 'mask-2' })
+  expect(now.state.layers[1].mask).toMatchObject([{ type: 'image', image: 'mask-1' }])
+  expect(now.state.layers[1].look).toEqual(createLayerLook())
+  fireEvent.click(tool('Brush'))
+  paint()
+  expect(now.local.layer?.mask.map(({ type }) => type)).toEqual(['image', 'brush'])
+  fireEvent.click(screen.getByRole('button', { name: 'New layer' }))
+  expect(screen.getByRole('tab', { name: 'Portrait' })).toHaveAttribute('aria-selected', 'false')
+  expect(sendRequest).toHaveBeenCalledTimes(3)
+})
+
 it('paints on a phone photo without asking for server templates or external masks', () => {
   render(<Page layers={[]} onPhone />)
   fireEvent.click(screen.getByRole('button', { name: 'New layer' }))
   const choice = screen.getByRole('dialog', { name: 'What do you want to edit?' })
   expect(within(choice).queryByRole('button', { name: /^Object/ })).toBeNull()
+  expect(within(choice).queryByRole('tab', { name: 'Portrait' })).toBeNull()
   fireEvent.click(screen.getByRole('tab', { name: 'Templates' }))
   expect(within(choice).queryByText('Mute the background')).toBeNull()
   fireEvent.click(screen.getByRole('tab', { name: 'Tools' }))
@@ -679,4 +845,80 @@ it('paints on a phone photo without asking for server templates or external mask
   expect(repairs.getByRole('button', { name: 'Clone' })).toBeInTheDocument()
   expect(repairs.queryByRole('button', { name: 'Remove' })).toBeNull()
   expect(repairs.queryByRole('button', { name: 'Dust' })).toBeNull()
+})
+
+it('waits for New layer before loading templates and shares one request across visits', async () => {
+  render(<Page layers={[]} />)
+  expect(api.fetchLayerPresets).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'New layer' }))
+  await waitFor(() => expect(api.fetchLayerPresets).toHaveBeenCalledOnce())
+  openPart('Templates')
+  openPart('Tools')
+  openPart('Templates')
+  expect(api.fetchLayerPresets).toHaveBeenCalledOnce()
+})
+
+it.each([true, false])(
+  'opens the sliders of a whole-photo template (compact: %s)',
+  async (compact) => {
+    api.fetchLayerPresets.mockResolvedValue([{ ...preset('1', 'Haze'), start: 'whole' }])
+    render(<Page compact={compact} layers={[]} />)
+    if (compact) openPart('Layers')
+    fireEvent.click(screen.getByRole('button', { name: 'New layer' }))
+    openPart('Templates')
+    fireEvent.click(await screen.findByRole('button', { name: /^Haze/ }))
+    expect(screen.getByRole('tab', { name: /^Light/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('slider', { name: 'Opacity of the layer' })).toHaveValue('50')
+  }
+)
+
+it('keeps photo effects optional, adjustable and separate from the layers already on the photo', () => {
+  render(<Page layers={[layer('Sky')]} />)
+  const open = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'New layer' }))
+    openPart('Templates')
+  }
+  const enabled = () => screen.getByRole('switch', { name: 'Photo effects' })
+  const orton = () =>
+    within(screen.getByRole('dialog')).queryByRole('button', { name: /^Orton glow/ })
+  open()
+  expect(enabled()).not.toBeChecked()
+  expect(orton()).toBeNull()
+  fireEvent.click(enabled())
+  fireEvent.click(screen.getByText('Choose visible effects'))
+  fireEvent.click(screen.getByRole('switch', { name: 'Golden hour' }))
+  fireEvent.click(screen.getByText('Choose visible effects'))
+  expect(screen.queryByRole('button', { name: /^Golden hour/ })).toBeNull()
+  expect(names()).toEqual(['Sky'])
+  fireEvent.click(orton()!)
+  expect(names()).toEqual(['Sky', 'Orton glow'])
+  expect(now.local.layer).toMatchObject({ preset: 'orton', mask: [], enabled: true, opacity: 0.3 })
+  expect(now.local.showMask).toBe(false)
+  expect(now.local.tool).toBeNull()
+  const opacity = screen.getByRole('slider', { name: 'Opacity of the layer' })
+  fireEvent.change(opacity, { target: { value: '47' } })
+  fireEvent.blur(opacity)
+  expect(now.local.layer?.opacity).toBe(0.47)
+  expect(now.state.layers[0]).toEqual(layer('Sky'))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Show Orton glow' }))
+  expect(now.local.layer?.enabled).toBe(false)
+  open()
+  expect(enabled()).toBeChecked()
+  expect(orton()).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^Golden hour/ })).toBeNull()
+  fireEvent.click(enabled())
+  expect(orton()).toBeNull()
+  expect(now.local.layer).toMatchObject({ enabled: false, opacity: 0.47 })
+})
+
+it('applies an effect on a phone photo without a request for account templates', () => {
+  render(<Page compact onPhone layers={[]} />)
+  openPart('Layers')
+  fireEvent.click(screen.getByRole('button', { name: 'New layer' }))
+  openPart('Templates')
+  fireEvent.click(screen.getByRole('switch', { name: 'Photo effects' }))
+  fireEvent.click(screen.getByRole('button', { name: /^Matte film/ }))
+  expect(now.local.layer?.name).toBe('Matte film')
+  expect(screen.getByRole('slider', { name: 'Opacity of the layer' })).toHaveValue('65')
+  expect(api.fetchLayerPresets).not.toHaveBeenCalled()
 })

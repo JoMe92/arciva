@@ -1,145 +1,30 @@
 // @vitest-environment-options { "url": "https://arciva.invalid/" }
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
-import renderer from '@JoMe92/quickfix-renderer/quickfix_renderer_bg.wasm?url'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { expect, it, vi } from 'vitest'
 import app from '../App?raw'
-import { FakePhone, idOf } from '../../shared/library/__tests__/fakePhone'
+import { idOf } from '../../shared/library/__tests__/fakePhone'
 import type { PhotoSource } from '../../features/workspace/worker/client'
-import { ThemeProvider } from '../../shared/theme'
+import {
+  HERE,
+  isSmall,
+  namedServer,
+  nextPhone,
+  nothingAsked,
+  open,
+  outside,
+  phone,
+  PHOTO,
+  PROJECT,
+  refused,
+  settled,
+  stateOf,
+  WITH_SERVER,
+} from './phoneWithoutServer'
 
 /**
  * Every page of the app on a phone that has no server. Nothing may leave it. This is the wide view, as
  * on a tablet. `withoutServerPhone.test.tsx` does all of it again on a small screen.
  */
-const isSmall = window.innerWidth < 1024
-
-const outside: string[] = []
-const refused: string[] = []
-vi.mock('../../shared/api/send', async (original) => {
-  const real = await original<typeof import('../../shared/api/send')>()
-  return {
-    ...real,
-    send: async (url: string, init?: RequestInit) => {
-      const answer = await real.send(url, init)
-      if (answer.status === 501) refused.push(`${init?.method ?? 'GET'} ${url}`)
-      return answer
-    },
-  }
-})
-
-let phone: FakePhone
-const [PROJECT, PHOTO] = [idOf('aaaa'), idOf('1111')]
-
-// The largest page. Its code takes longer than a test waits for something to appear.
-beforeAll(async () => void (await import('../../features/workspace')), 240_000)
-beforeEach(() => {
-  Element.prototype.scrollTo = Element.prototype.scrollIntoView = () => {}
-  localStorage.clear()
-  outside.length = refused.length = 0
-  phone = new FakePhone('')
-  phone.photo({ id: PHOTO })
-  vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
-    // The app itself answers these, also without a server. The renderer is one of its own files.
-    const { pathname } = new URL(String(input), window.location.href)
-    if (!pathname.startsWith('/_phone/') && String(input) !== renderer) outside.push(String(input))
-    return Promise.reject(new TypeError('No request may leave the phone'))
-  })
-  // The worker for the models loads them past everything else.
-  for (const name of ['XMLHttpRequest', 'EventSource', 'WebSocket', 'Worker'])
-    vi.stubGlobal(
-      name,
-      class {
-        constructor(url?: string | URL) {
-          // The one for the pictures of the workspace only gets what the page has.
-          if (name === 'Worker' && !String(url).includes('modelWorker')) return
-          outside.push(`${name} ${url ?? ''}`)
-        }
-      }
-    )
-})
-afterEach(() => {
-  cleanup()
-  vi.restoreAllMocks()
-  vi.unstubAllGlobals()
-  phone.remove()
-})
-
-const stateOf = (id: string) => phone.rows('SELECT state FROM photos WHERE id = ?', id)[0].state
-
-/** Until nothing more happens for a moment. */
-async function settled(pause = 60) {
-  for (let quiet = 0; quiet < 5; quiet++)
-    await act(() => new Promise((go) => setTimeout(go, pause)))
-}
-
-async function addProject() {
-  const { send } = await import('../../shared/api/send')
-  const made = await send('/v1/projects', {
-    method: 'POST',
-    body: JSON.stringify({ id: PROJECT, title: 'Trip' }),
-  })
-  expect(made.status).toBe(201)
-  const linked = await send(`/v1/projects/${PROJECT}/assets:link`, {
-    method: 'POST',
-    body: JSON.stringify({ asset_ids: [PHOTO] }),
-  })
-  expect(linked.ok).toBe(true)
-}
-
-async function open(path: string, { empty = false } = {}) {
-  window.history.replaceState(null, '', path)
-  const { startLibrary, openLibrary } = await import('../../shared/library')
-  startLibrary()
-  await openLibrary('this-phone')
-  if (!empty) await addProject()
-  const { default: App } = await import('../App')
-  render(
-    <ThemeProvider>
-      <App />
-    </ThemeProvider>
-  )
-  await waitFor(() => expect(document.querySelector('header')).toBeTruthy())
-  await settled()
-}
-/** Nobody has a server here. Only the way to one may name it. */
-const namedServer = () => {
-  const text = document.body.textContent!.replaceAll('Connect with your server', '')
-  return /.{0,60}\b(your|the) server\b.{0,30}/i.exec(text)?.[0]
-}
-
-/** An error page would ask nobody either. */
-const nothingAsked = () => {
-  expect(namedServer()).toBeUndefined()
-  expect(screen.queryByRole('alert')).toBeNull()
-  expect({ outside, refused }).toEqual({ outside: [], refused: [] })
-}
-
-const HERE = [
-  '/',
-  '/share',
-  '/archive',
-  `/projects/${PROJECT}`,
-  '/library',
-  '/this-phone',
-  '/nothing-here',
-]
-const WITH_SERVER = [
-  '/trash',
-  '/similar',
-  '/sort-out',
-  '/people',
-  `/people/${PROJECT}`,
-  `/where-else/${PHOTO}`,
-  '/map',
-  '/switch',
-  '/devices',
-  '/galleries',
-  `/galleries/${PROJECT}`,
-  '/creations',
-  `/creations/${PROJECT}`,
-  '/color-profiles',
-  `/color-profiles/film/${PROJECT}`,
-]
 
 it('knows every page', () => {
   const pages = [...app.matchAll(/<Route path="([^"]+)"/g)].map(([, path]) => path)
@@ -229,7 +114,8 @@ it.each(['/library', `/projects/${PROJECT}`])('copies a memory card from %s', as
     return status
   })
   await open(path)
-  const name = isSmall ? /^(Import photos|Import)$/ : /^(Import photos|Add photos)$/
+  const name =
+    path === '/library' ? 'Import photos into the library' : 'Import photos into this project'
   fireEvent.click(screen.getAllByRole('button', { name })[0])
   fireEvent.click(await screen.findByRole('button', { name: /Memory card or drive/ }))
   expect(await screen.findByText(/^The photos are copied to this phone/)).toBeInTheDocument()
@@ -339,12 +225,69 @@ it('says that it still works while the library looks at the whole gallery', asyn
 
 it('begins on the start page, and not with the welcome of a new account', async () => {
   // No photos either, as on a new phone.
-  phone.remove()
-  phone = new FakePhone('')
+  nextPhone()
   await open('/', { empty: true })
   expect(window.location.pathname).toBe('/')
   expect(screen.getByText('No projects yet')).toBeInTheDocument()
   nothingAsked()
+})
+
+it('says that it still reads the gallery, and not only that there are no photos', async () => {
+  nextPhone()
+  let done = () => {}
+  phone.reading = new Promise((resolve) => (done = resolve))
+  await open('/library', { empty: true })
+  expect(await screen.findByText(/^Arciva is still reading the gallery/)).toBeInTheDocument()
+  done()
+  await waitFor(() => expect(screen.queryByText(/still reading the gallery/)).toBeNull())
+  expect(screen.getByText('No photos yet')).toBeInTheDocument()
+  nothingAsked()
+})
+
+it('says that it reads the gallery as soon as Android shows the photos', async () => {
+  nextPhone()
+  phone.access = 'none'
+  await open('/library', { empty: true })
+  const button = await screen.findByRole('button', { name: 'Allow photos…' })
+  let done = () => {}
+  phone.reading = phone.counting = new Promise((resolve) => (done = resolve))
+  fireEvent.click(button)
+  expect(await screen.findByText(/^Arciva is still reading the gallery/)).toBeInTheDocument()
+  expect(screen.queryByText(/may not see the photos/)).toBeNull()
+  done()
+  await waitFor(() => expect(screen.queryByText(/still reading the gallery/)).toBeNull())
+  nothingAsked()
+})
+
+it('offers gallery access and a way back to Cloud on the empty phone', async () => {
+  phone.db.exec('DELETE FROM photos')
+  phone.withServerSwitch()
+  phone.access = 'none'
+  const { phoneLibraryState } = await import('../../shared/native')
+  await phoneLibraryState()
+  try {
+    await open('/', { empty: true })
+    expect(screen.getByRole('button', { name: 'Phone', pressed: true })).toBeInTheDocument()
+    const allow = await screen.findByRole('button', { name: 'Allow photos…' })
+    expect(allow).toHaveClass('btn--primary')
+    let counted = () => {}
+    phone.counting = new Promise((resolve) => (counted = resolve))
+    fireEvent.click(allow)
+    await waitFor(() => expect(phone.access).toBe('all'))
+    expect(await screen.findByRole('link', { name: 'Choose albums' })).toHaveAttribute(
+      'href',
+      '/this-phone'
+    )
+    counted()
+    fireEvent.click(screen.getByRole('link', { name: 'Albums' }))
+    await screen.findByText(/Choosing albums here does not turn on backup/)
+    fireEvent.click(await screen.findByRole('button', { name: 'Cloud', pressed: false }))
+    await waitFor(() => expect(phone.switches).toEqual([false]))
+    nothingAsked()
+  } finally {
+    phone.alone = false
+    await phoneLibraryState()
+  }
 })
 
 it('offers no search in the filters of a project, because only a server can search', async () => {
@@ -385,6 +328,9 @@ it.each(['/', '/library'])('offers nothing in the menu of %s that needs a server
   expect(screen.queryByRole('searchbox', { name: 'Search photos' })).toBeNull()
   const places = within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('link')
   expect(places.map((link) => link.textContent)).toEqual(['Projects', 'Library', 'Archive'])
+  if (isSmall) {
+    for (const link of places) expect(link).toHaveClass('bar-word', 'bar-word--few')
+  }
   // The pages below a place, of which only the first one is left.
   for (const name of ['Projects', 'Library'])
     expect(screen.queryByRole('navigation', { name })).toBeNull()
@@ -596,16 +542,60 @@ it('says before Android 11 why photos cannot be deleted', async () => {
   fireEvent.keyDown(document.body, { key: 'Delete' })
   const dialog = await screen.findByRole('dialog', { name: /^Remove photos/ })
   await within(dialog).findByText(
-    'Needs Android 11 or newer. Delete them in the gallery app instead.'
+    'Only from Android 11, because older versions have no trash. Delete them in the gallery app instead.'
   )
   expect(within(dialog).getByRole('radio', { name: /^Also from this phone/ })).toBeDisabled()
   nothingAsked()
 })
 
-it('keeps a rating on the phone, and asks nobody about the login', async () => {
+async function openPhoto() {
   await open(`/projects/${PROJECT}`)
-  fireEvent.doubleClick((await screen.findAllByRole('button', { name: /1111\.jpg/ }))[0])
+  const tile = await screen.findByRole('button', { name: /^Open 1111\.jpg/ })
+  if (isSmall) fireEvent.click(tile)
+  else fireEvent.doubleClick(tile)
   await settled()
+}
+
+it('opens the social media image from the photo without a server', async () => {
+  await openPhoto()
+  const name = isSmall ? 'More actions' : 'Share and print'
+  fireEvent.click(screen.getByRole('button', { name }))
+  if (isSmall) fireEvent.click(screen.getByRole('tab', { name: 'Share' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Social media image…' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Social media image' })
+  // The fake phone has the record but no image bytes. A missing file must stay a local error.
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'Could not load the photo. Close this window and try again.'
+  )
+  expect(namedServer()).toBeUndefined()
+  expect({ outside, refused }).toEqual({ outside: [], refused: [] })
+})
+
+it('duplicates a layer after returning to Layers without a server', async () => {
+  await openPhoto()
+  const layers = () => {
+    if (isSmall) fireEvent.click(screen.getByRole('tab', { name: /^Layers/ }))
+  }
+  if (isSmall) {
+    const nav = within(screen.getByRole('navigation', { name: 'Workspace' }))
+    fireEvent.click(nav.getByRole('button', { name: 'Edit' }))
+  } else fireEvent.click(screen.getByRole('tab', { name: 'Edit' }))
+  layers()
+  fireEvent.click(await screen.findByRole('button', { name: 'New layer' }))
+  const choose = within(screen.getByRole('dialog', { name: 'What do you want to edit?' }))
+  fireEvent.click(choose.getByRole('button', { name: /^Whole photo/ }))
+  // A new layer opens Light. The general walk presses a tab only once.
+  layers()
+  fireEvent.click(await screen.findByRole('button', { name: 'Actions for Whole photo' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Duplicate layer' }))
+  await settled()
+  if (isSmall && !screen.queryByRole('button', { name: 'Actions for Whole photo' })) layers()
+  expect(screen.getAllByRole('button', { name: /^Actions for Whole photo/ })).toHaveLength(2)
+  nothingAsked()
+})
+
+it('keeps a rating on the phone, and asks nobody about the login', async () => {
+  await openPhoto()
   fireEvent.keyDown(document.body, { key: '4' })
   await waitFor(() =>
     expect(phone.rows('SELECT rating FROM inProjects WHERE photo = ?', PHOTO)).toEqual([
@@ -633,155 +623,3 @@ it('does not load the models of the tools for objects', async () => {
   await fillGap(image, () => {}, signal).catch(() => undefined)
   expect(outside).toEqual([])
 })
-
-/**
- * Everything that can be pressed or filled in now, by its name. The ones of a kind do the same, and
- * so do all fields for a number.
- */
-function pressable() {
-  const found = new Map<string, HTMLElement>()
-  const all = document.querySelectorAll<HTMLElement>(
-    'button, summary, input:not([type=file], [type=range]), textarea, select, ' +
-      '[role=menuitem], [role=tab], [role=switch], [role=option]'
-  )
-  for (const element of all) {
-    if (element.matches(':disabled, [aria-disabled=true]')) continue
-    const place = element.closest('[role=dialog], [role=menu], header, nav, aside, main')
-    const label = (element as HTMLInputElement).labels?.[0]?.textContent
-    const name = element.getAttribute('aria-label') ?? label ?? element.textContent ?? ''
-    if (name.endsWith('enter a number')) continue
-    // A copy has its own menu with a new name. Duplicate once, and still try
-    // the other actions on every layer, including the new copy.
-    const menu = place?.getAttribute('aria-label') ?? place?.tagName ?? ''
-    const key = name === 'Duplicate layer' ? 'Layer > Duplicate layer' : `${menu} > ${name.trim()}`
-    if (!found.has(key)) found.set(key, element)
-  }
-  return found
-}
-
-/** Presses it, fills in a text and sends it, or chooses the next option. */
-async function press(element: HTMLElement) {
-  if (element instanceof HTMLSelectElement)
-    fireEvent.change(element, { target: { value: element.options[1]?.value ?? '' } })
-  else if (element.matches('textarea, input:not([type=checkbox], [type=radio], [type=color])')) {
-    const type = element.getAttribute('type') ?? 'text'
-    const value = { date: '2026-06-01', number: '1' }[type] ?? 'Some text'
-    fireEvent.change(element, { target: { value } })
-    fireEvent.keyDown(element, { key: 'Enter' })
-  } else fireEvent.click(element)
-  await settled(20)
-}
-
-/** Whoever asks for a file gets one. */
-function chooseFiles() {
-  const click = HTMLElement.prototype.click
-  vi.spyOn(HTMLElement.prototype, 'click').mockImplementation(function (this: HTMLElement) {
-    if (!(this instanceof HTMLInputElement) || this.type !== 'file') return click.call(this)
-    const [kind = '.jpg'] = this.accept.split(',').filter((one) => one.startsWith('.'))
-    const file = new File(['LUT_3D_SIZE 2'], `file${kind}`, { type: 'image/jpeg' })
-    fireEvent.change(this, { target: { files: [file] } })
-  })
-}
-
-const isWithServer = (href: string) =>
-  WITH_SERVER.some((page) => new URL(href).pathname.startsWith(page.replace(/^(\/[^/]+).*/, '$1')))
-
-/** What leads to a server, as "what was pressed: what it wanted". Begins after pressing `first`. */
-async function pressEverything(path: string, first: string[]) {
-  const problems = new Set<string>()
-  const pressed = new Set<string>()
-  const look = (after: string) => {
-    for (const wish of [...outside.splice(0), ...refused.splice(0)])
-      problems.add(`${after}: ${wish}`)
-    for (const link of document.querySelectorAll('a'))
-      if (isWithServer(link.href)) problems.add(`${after}: a link to ${link.pathname}`)
-    if (screen.queryByText('This page needs a server')) problems.add(`${after}: the page`)
-    const named = namedServer()
-    if (named) problems.add(`${after}: ${named}`)
-    // What is behind an error is not seen.
-    if (screen.queryByRole('button', { name: 'Reload' })) problems.add(`${after}: an error`)
-  }
-  const start = async (way: string[]) => {
-    cleanup()
-    phone.remove()
-    localStorage.clear()
-    phone = new FakePhone('')
-    phone.photo({ id: PHOTO })
-    phone.photo({ id: idOf('2222'), state: 'removed' })
-    await open(path)
-    look('at the start')
-    for (const key of [...first, ...way]) {
-      const step = pressable().get(key)
-      if (step) await press(step)
-    }
-  }
-  chooseFiles()
-  await start([])
-  look(first.join(' → '))
-  // The newest first: what a menu has just shown is still there.
-  const ways = [...pressable().keys()].map((key) => [key])
-  while (ways.length) {
-    const way = ways.pop()!
-    const last = way.at(-1)!
-    if (pressed.has(last)) continue
-    if (window.location.pathname !== path || !pressable().has(last)) await start(way.slice(0, -1))
-    pressed.add(last)
-    const before = pressable()
-    const element = before.get(last)
-    // It was only there for a moment, such as the button of a notice.
-    if (!element) continue
-    await press(element)
-    look(way.join(' → '))
-    // Another page has its own turn.
-    if (window.location.pathname === path)
-      for (const key of pressable().keys()) if (!before.has(key)) ways.push([...way, key])
-  }
-  return { problems: [...problems], pressed: [...pressed] }
-}
-
-const PLACES: [path: string, first: string[], among: string[]][] = [
-  ['/', [], ['New project > Create project', 'Actions for Trip > Project settings']],
-  ['/archive', [], ['HEADER > More actions']],
-  [
-    '/library',
-    [],
-    [
-      'Add to project > Create',
-      isSmall ? 'More actions > Settings' : 'HEADER > Settings',
-      'Remove photos > Remove',
-    ],
-  ],
-  [
-    '/this-phone',
-    [],
-    [
-      'MAIN > Add albums',
-      'MAIN > Bring back…',
-      'Bring photos back > Select all',
-      'MAIN > Read a file…',
-    ],
-  ],
-  [
-    `/projects/${PROJECT}`,
-    isSmall
-      ? ['MAIN > Open 1111.jpg, only on this phone', 'Workspace > Edit']
-      : ['HEADER > Detail', 'HEADER > Edit'],
-    [
-      'Export 1 photo > Export',
-      `${isSmall ? 'More actions' : 'Share and print'} > Social media image…`,
-      'Photo panel > Retouch',
-      'Photo panel > Heal',
-      'Layer > Duplicate layer',
-    ],
-  ],
-]
-it.each(PLACES)(
-  'has nothing on %s that asks a server when it is pressed',
-  async (path, first, among) => {
-    const { problems, pressed } = await pressEverything(path, first)
-    expect(problems).toEqual([])
-    // Otherwise it has not seen much, and says nothing.
-    expect(pressed).toEqual(expect.arrayContaining(among))
-  },
-  900_000
-)

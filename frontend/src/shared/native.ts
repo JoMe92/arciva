@@ -1,5 +1,4 @@
 import { t } from './i18n'
-import { loadFile } from './api/files'
 import { settingsToMove } from './movedSettings'
 /** What the app for phones adds to the interface. In a browser, none of this is there. */
 
@@ -52,17 +51,44 @@ const NO_SERVER = 'arciva.invalid'
 export const needsServer = (hostname = window.location.hostname) => hostname === NO_SERVER
 
 let canConnect = true
+let parked = false
+export const isCloudPaused = () => parked
 export const allowsServer = () => canConnect
+
+type ServerState = {
+  alone?: boolean
+  canConnect?: boolean
+  parked?: boolean
+  canSwitch?: boolean
+}
+
+const serverState = () => callNative<ServerState>('ArcivaServer', 'state')
 
 /** Older builds cannot open a library without a server. */
 export const phoneLibraryState = () =>
-  callNative<{ alone?: boolean; canConnect?: boolean }>('ArcivaServer', 'state').then(
+  serverState().then(
     (state) => {
-      canConnect = state?.canConnect !== false
+      parked = state?.parked === true
+      canConnect = state?.canConnect !== false && !parked
       return state?.alone
     },
     () => undefined
   )
+
+/** Only a configured Android installation can reopen the other library. */
+export async function canSwitchLibrary() {
+  if (!canBeAlone() || !hasPlugin('ArcivaServer')) return false
+  const state = await serverState().catch(() => null)
+  return state?.canSwitch === true && state.parked === needsServer()
+}
+
+/** Reopening at the other origin keeps cookies and pending edits in their own library. */
+export function switchLibrary(phone: boolean) {
+  const settings = settingsToMove()
+  // A filter such as "Without phone photos" would hide the entire gallery.
+  delete settings['arciva:photo-source']
+  return callNative<void>('ArcivaServer', 'switchLibrary', { phone, settings })
+}
 
 export const startAlone = () => callNative<void>('ArcivaServer', 'startAlone')
 
@@ -167,14 +193,6 @@ async function pass(app: Bridge, files: DeviceImage[]): Promise<string[]> {
     ids.push(id)
   }
   return ids
-}
-
-/** Saves an image or film in the gallery of the phone, other files in the downloads. */
-export async function saveNatively(url: string, name: string): Promise<void> {
-  const app = bridge()!
-  const blob = await (await loadFile(url)).blob()
-  const ids = await pass(app, [new File([blob], name, { type: blob.type })])
-  await app.nativePromise('ArcivaFiles', 'save', { ids })
 }
 
 /** Saves a file where the user wants it. False if they went back without saving. */

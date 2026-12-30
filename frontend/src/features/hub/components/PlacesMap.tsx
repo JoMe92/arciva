@@ -99,7 +99,7 @@ export default function PlacesMap({
         className="photo-map h-full w-full"
       />
       {failed ? (
-        <p role="alert" className="absolute inset-x-3 top-3 z-[1000] text-center text-sm">
+        <p role="alert" className="absolute inset-x-3 top-3 z-(--layer-raised) text-center text-sm">
           {t('Could not load the map. The numbers still show where photos are.')}
         </p>
       ) : null}

@@ -4,7 +4,7 @@ import { ratingLabel } from '../../shared/ratingLabel'
 import type { WorkspaceFilterControls } from './types'
 import { t } from '../../shared/i18n'
 import { colorName } from '../../shared/colorName'
-import { clientFilters } from './clientFeedback'
+import { feedbackChips } from '../galleries/ClientFeedbackFilters'
 
 /** The filters of a project that differ from what it shows at first. */
 export function activeFilters(controls: WorkspaceFilterControls): ActiveFilter[] {
@@ -27,7 +27,7 @@ export function activeFilters(controls: WorkspaceFilterControls): ActiveFilter[]
   if (controls.source) add(sourceLabelOf(controls.source), () => controls.setSource(undefined))
   if (controls.onlyPicked) add(t('Picks only'), () => controls.setOnlyPicked(false))
   const { clients } = controls
-  if (clients?.filter) add(clientFilters[clients.filter], () => clients.change(null))
+  if (clients) active.push(...feedbackChips(clients.filter, clients.change, clients.galleries))
   if (!controls.hideRejected) add(t('With rejects'), () => controls.setHideRejected(true))
   if (finder.camera) add(finder.camera, () => finder.setCamera(''))
   if (finder.lens) add(finder.lens, () => finder.setLens(''))

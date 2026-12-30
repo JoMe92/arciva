@@ -10,7 +10,7 @@ use quickfix_renderer::retouch::Retouch;
 use quickfix_renderer::{operations, GrainPhoto, GrainSettings, QuickFixAdjustments};
 use rayon::prelude::*;
 use std::collections::BTreeSet;
-use std::io::Cursor;
+use std::io::{BufRead, Cursor, Seek};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
@@ -599,62 +599,14 @@ impl Finished {
         photo_width: u32,
         grain: Option<&str>,
     ) -> Result<Vec<u8>, String> {
-        let (width, height) = self.dimensions();
-        let [x, y, w, h] = part;
-        if !part.iter().all(|value| value.is_finite()) || w <= 0.0 || h <= 0.0 {
-            return Err("invalid part".into());
+        let region = Region::new(self.dimensions(), part, photo_width)?;
+        if let Some(grain) = grain {
+            let bounds = region.bounds(self.dimensions());
+            let cut = self.with_grain(grain, bounds)?;
+            region.encode(&cut, self.icc.as_deref(), bounds[0], bounds[1])
+        } else {
+            region.encode(&self.image, self.icc.as_deref(), 0, 0)
         }
-        // Not rounded to pixels, so that the part lies exactly on the preview.
-        let clamp = |start: f64, length: f64, size: u32| {
-            let from = start.clamp(0.0, 1.0) * size as f64;
-            let to = (start + length).clamp(0.0, 1.0) * size as f64;
-            (from, to - from)
-        };
-        let (left, part_width) = clamp(x, w, width);
-        let (top, part_height) = clamp(y, h, height);
-        if part_width < 1.0 || part_height < 1.0 {
-            return Err("the part is outside of the photo".into());
-        }
-        let scale = (photo_width as f64 / width as f64).min(1.0);
-        let side = |value: f64| ((value * scale).round() as u32).max(1);
-        let (to_width, to_height) = (side(part_width), side(part_height));
-        let grained = grain
-            .map(|grain| {
-                // The filter also reads pixels around the part.
-                let around = (3.0 / scale).ceil() + 1.0;
-                let start = |value: f64| (value - around).max(0.0) as u32;
-                let end = |value: f64, size: u32| ((value + around).ceil() as u32).min(size);
-                let (x, y) = (start(left), start(top));
-                let right = end(left + part_width, width);
-                let bottom = end(top + part_height, height);
-                let cut = self.with_grain(grain, [x, y, right - x, bottom - y])?;
-                Ok::<_, String>((cut, left - x as f64, top - y as f64))
-            })
-            .transpose()?;
-        let (source, left, top) = match &grained {
-            Some((cut, left, top)) => (cut, *left, *top),
-            None => (&self.image, left, top),
-        };
-        let source = ImageRef::new(
-            source.width(),
-            source.height(),
-            source.as_raw(),
-            PixelType::U8x3,
-        )
-        .map_err(|e| e.to_string())?;
-        let mut target = Image::new(to_width, to_height, PixelType::U8x3);
-        let options = ResizeOptions::new().crop(left, top, part_width, part_height);
-        Resizer::new()
-            .resize(&source, &mut target, &options)
-            .map_err(|e| e.to_string())?;
-        let image = RgbImage::from_raw(to_width, to_height, target.into_vec())
-            .ok_or("unexpected image size")?;
-        jpeg::encode(
-            &image,
-            self.icc.as_deref(),
-            REGION_QUALITY,
-            SamplingFactor::F_2_2,
-        )
     }
 
     /// The pixels `[left, top, width, height]` with the grain that the whole photo has there.
@@ -689,10 +641,381 @@ impl Finished {
     }
 }
 
+/// Only accept edits known to give the same pixels on a part as on the whole
+/// photo. The backend includes the neutral controls of each active tool.
+fn local_edits(json: &str) -> bool {
+    let Ok(serde_json::Value::Object(tools)) = serde_json::from_str(json) else {
+        return false;
+    };
+    tools.iter().all(|(tool, settings)| {
+        let Some(fields) = settings.as_object() else {
+            return false;
+        };
+        match tool.as_str() {
+            "crop" => fields.iter().all(|(key, value)| match key.as_str() {
+                "rect" => value.is_null(),
+                "aspect_ratio" | "rotation" => value.as_f64() == Some(0.0),
+                _ => false,
+            }),
+            "exposure" => fields.iter().all(|(key, value)| match key.as_str() {
+                // Exposure is a per-channel lookup table for every value of
+                // schemas_edits.Amount. It has no spatial or image-wide inputs.
+                "exposure" => value
+                    .as_f64()
+                    .is_some_and(|v| (-1000.0..=1000.0).contains(&v)),
+                "contrast" => value.as_f64() == Some(1.0),
+                "highlights" | "shadows" | "whites" | "blacks" | "brightness" => {
+                    value.as_f64() == Some(0.0)
+                }
+                _ => false,
+            }),
+            _ => false,
+        }
+    })
+}
+
+pub fn jpeg_region(
+    input: impl BufRead + Seek,
+    edits: Option<&str>,
+    quarters: u8,
+    part: [f64; 4],
+    photo_width: u32,
+) -> Option<Vec<u8>> {
+    if quarters != 0 || edits.is_some_and(|json| !local_edits(json)) {
+        return None;
+    }
+    let jpeg = jpeg::Scanlines::open(input)?;
+    let region = Region::for_jpeg(jpeg.size, part, photo_width)?;
+    region.encode_scanlines(jpeg, edits)
+}
+
+/// A short-lived reader for an immutable original. One owner serialises the
+/// scan position. If the read fails, never reuse partially decoded rows.
+pub struct JpegWindow {
+    source: std::path::PathBuf,
+    bytes: usize,
+    reader: Option<jpeg::Window<jpeg::Buffered<std::fs::File>>>,
+}
+
+impl JpegWindow {
+    pub fn new(source: std::path::PathBuf, bytes: usize) -> Self {
+        Self {
+            source,
+            bytes: bytes.min(72 * 1024 * 1024),
+            reader: None,
+        }
+    }
+
+    fn open(&self) -> Option<jpeg::Window<jpeg::Buffered<std::fs::File>>> {
+        let file = std::fs::File::open(&self.source).ok()?;
+        let input = jpeg::Buffered(std::io::BufReader::with_capacity(128 * 1024, file));
+        Some(jpeg::Window::new(jpeg::Scanlines::open(input)?, self.bytes))
+    }
+
+    /// Return the JPEG and whether reaching these rows needed a new scan.
+    pub fn region(
+        &mut self,
+        edits: Option<&str>,
+        part: [f64; 4],
+        width: u32,
+    ) -> Option<(Vec<u8>, bool)> {
+        if edits.is_some_and(|json| !local_edits(json)) {
+            return None;
+        }
+        let fresh = self.reader.is_none();
+        let mut reader = match self.reader.take() {
+            Some(reader) => reader,
+            None => self.open()?,
+        };
+        let size = reader.jpeg.size;
+        let region = Region::for_jpeg(size, part, width)?;
+        let bounds @ [x, y, _, h] = region.bounds(size);
+        let backwards = reader.passed(y);
+        if backwards {
+            drop(reader);
+            reader = self.open()?;
+            if reader.jpeg.size != size {
+                return None;
+            }
+        }
+        if !reader.fits(h) {
+            // A tall viewport still fits the ordinary bounded region path.
+            if !fresh && !backwards {
+                drop(reader);
+                reader = self.open()?;
+                if reader.jpeg.size != size {
+                    return None;
+                }
+            }
+            return Some((region.encode_scanlines(reader.jpeg, edits)?, true));
+        }
+        let pixels = reader.read(bounds, backwards)?;
+        self.reader = Some(reader);
+        Some((
+            region.encode_pixels(pixels, edits, x, y)?,
+            fresh || backwards,
+        ))
+    }
+}
+
+/// Keep the same fractional crop and filtering for the whole photo, film grain
+/// and a part read from the JPEG.
+struct Region {
+    left: f64,
+    top: f64,
+    width: f64,
+    height: f64,
+    scale: f64,
+}
+
+impl Region {
+    fn for_jpeg(size: (u32, u32), part: [f64; 4], photo_width: u32) -> Option<Self> {
+        let (width, height) = size;
+        let pixels = u64::from(width) * u64::from(height);
+        if pixels <= LARGE_PIXELS
+            || pixels > MAX_PIXELS.load(Ordering::Relaxed)
+            || pixels * 3 > MAX_DECODED_BYTES
+            || photo_width != width
+        {
+            return None;
+        }
+        let region = Self::new(size, part, photo_width).ok()?;
+        // Enough for 4K with a 20% margin on all sides. For larger areas the
+        // working buffers of the edit itself can already rival a whole photo.
+        let [_, _, w, h] = region.bounds(size);
+        (u64::from(w) * u64::from(h) <= 18_000_000).then_some(region)
+    }
+
+    fn encode_scanlines(
+        &self,
+        jpeg: jpeg::Scanlines<impl BufRead + Seek>,
+        edits: Option<&str>,
+    ) -> Option<Vec<u8>> {
+        let bounds @ [x, y, ..] = self.bounds(jpeg.size);
+        self.encode_pixels(jpeg.read(bounds)?, edits, x, y)
+    }
+
+    fn encode_pixels(
+        &self,
+        pixels: RgbImage,
+        edits: Option<&str>,
+        x: u32,
+        y: u32,
+    ) -> Option<Vec<u8>> {
+        let photo = Decoded {
+            image: pixels.into(),
+            icc: None,
+        };
+        let finished = Finished::new(photo, edits, None).ok()?;
+        self.encode(&finished.image, finished.icc.as_deref(), x, y)
+            .ok()
+    }
+
+    fn new((width, height): (u32, u32), part: [f64; 4], photo_width: u32) -> Result<Self, String> {
+        let [x, y, w, h] = part;
+        if !part.iter().all(|value| value.is_finite()) || w <= 0.0 || h <= 0.0 {
+            return Err("invalid part".into());
+        }
+        // Not rounded to pixels, so that the part lies exactly on the preview.
+        let clamp = |start: f64, length: f64, size: u32| {
+            let from = start.clamp(0.0, 1.0) * size as f64;
+            let to = (start + length).clamp(0.0, 1.0) * size as f64;
+            (from, to - from)
+        };
+        let (left, part_width) = clamp(x, w, width);
+        let (top, part_height) = clamp(y, h, height);
+        if part_width < 1.0 || part_height < 1.0 {
+            return Err("the part is outside of the photo".into());
+        }
+        let scale = (photo_width as f64 / width as f64).min(1.0);
+        Ok(Self {
+            left,
+            top,
+            width: part_width,
+            height: part_height,
+            scale,
+        })
+    }
+
+    /// The Lanczos filter also reads pixels around the part.
+    fn bounds(&self, (width, height): (u32, u32)) -> [u32; 4] {
+        let around = (3.0 / self.scale).ceil() + 1.0;
+        let start = |value: f64| (value - around).max(0.0) as u32;
+        let end = |value: f64, size: u32| ((value + around).ceil() as u32).min(size);
+        let (x, y) = (start(self.left), start(self.top));
+        let right = end(self.left + self.width, width);
+        let bottom = end(self.top + self.height, height);
+        [x, y, right - x, bottom - y]
+    }
+
+    fn encode(
+        &self,
+        source: &RgbImage,
+        icc: Option<&[u8]>,
+        x: u32,
+        y: u32,
+    ) -> Result<Vec<u8>, String> {
+        let left = self.left - x as f64;
+        let top = self.top - y as f64;
+        let side = |value: f64| ((value * self.scale).round() as u32).max(1);
+        let (to_width, to_height) = (side(self.width), side(self.height));
+        let source = ImageRef::new(
+            source.width(),
+            source.height(),
+            source.as_raw(),
+            PixelType::U8x3,
+        )
+        .map_err(|e| e.to_string())?;
+        let mut target = Image::new(to_width, to_height, PixelType::U8x3);
+        let options = ResizeOptions::new().crop(left, top, self.width, self.height);
+        Resizer::new()
+            .resize(&source, &mut target, &options)
+            .map_err(|e| e.to_string())?;
+        let image = RgbImage::from_raw(to_width, to_height, target.into_vec())
+            .ok_or("unexpected image size")?;
+        jpeg::encode(&image, icc, REGION_QUALITY, SamplingFactor::F_2_2)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use image::{ExtendedColorType, ImageEncoder};
+    use jpeg_encoder::{ColorType, Encoder};
+
+    // As sent by lookup_tables.for_renderer, including default settings.
+    fn exposure(amount: f64) -> String {
+        serde_json::json!({
+            "crop": {"aspect_ratio": 0.0, "rotation": 0.0},
+            "exposure": {"exposure": amount, "contrast": 1.0, "highlights": 0.0,
+                "shadows": 0.0, "whites": 0.0, "blacks": 0.0, "brightness": 0.0}
+        })
+        .to_string()
+    }
+
+    #[test]
+    fn jpeg_region_requires_a_small_part_of_a_large_photo_at_original_scale() {
+        let size = (8640, 11520);
+        let part = [0.2, 0.3, 0.2, 0.15];
+        assert!(Region::for_jpeg(size, part, 8640).is_some());
+        for width in [4320, 8639, 8641, 11520] {
+            assert!(Region::for_jpeg(size, part, width).is_none());
+        }
+        assert!(Region::for_jpeg((10000, 6000), part, 10000).is_none());
+        assert!(Region::for_jpeg((65535, 65535), part, 65535).is_none());
+        assert!(Region::for_jpeg(size, [0.0, 0.0, 1.0, 1.0], 8640).is_none());
+        assert!(Region::for_jpeg(size, [f64::NAN, 0.0, 0.1, 0.1], 8640).is_none());
+    }
+
+    #[test]
+    fn jpeg_region_accepts_only_verified_edits() {
+        assert!(local_edits("{}"));
+        assert!(local_edits(
+            r#"{"exposure":{"exposure":0.3},"crop":{"rect":null}}"#
+        ));
+        for edits in [
+            "{",
+            r#"{"exposure":{"exposure":-1001}}"#,
+            r#"{"exposure":{"exposure":1001}}"#,
+            r#"{"exposure":{"exposure":"0.3"}}"#,
+            r#"{"exposure":{"exposure":0.3,"shadows":0.1}}"#,
+            r#"{"exposure":{"contrast":0.0}}"#,
+            r#"{"exposure":{"unknown":0}}"#,
+            r#"{"crop":{"aspect_ratio":1}}"#,
+            r#"{"crop":{"rect":{"x":0.1}}}"#,
+            r#"{"crop":{"rotation":1}}"#,
+            r#"{"layers":[]}"#,
+            r#"{"retouch":[]}"#,
+            r#"{"grain":{"amount":0.3}}"#,
+            r#"{"sharpen":{"radius":1}}"#,
+            r#"{"film":{}}"#,
+        ] {
+            assert!(!local_edits(edits), "{edits}");
+        }
+    }
+
+    #[test]
+    fn jpeg_regions_match_the_finished_photo_byte_for_byte() {
+        // Odd dimensions, strong colour changes, and block boundaries inside the part.
+        let (w, h) = (317, 235);
+        let image = RgbImage::from_fn(w, h, |x, y| {
+            image::Rgb([(x * y) as u8, (x * 53 + y) as u8, (y * 17 + x) as u8])
+        });
+        for (sampling, restart) in [
+            (SamplingFactor::F_1_1, 0),
+            (SamplingFactor::F_2_1, 0),
+            (SamplingFactor::F_2_2, 0),
+            (SamplingFactor::F_2_2, 40),
+        ] {
+            let mut source = Vec::new();
+            let mut encoder = Encoder::new(&mut source, 94);
+            encoder.set_sampling_factor(sampling);
+            encoder.set_restart_interval(restart);
+            encoder
+                .encode(&image, w as u16, h as u16, ColorType::Rgb)
+                .unwrap();
+            for amount in [
+                None,
+                Some(-1000.0),
+                Some(-0.5),
+                Some(0.0),
+                Some(0.3),
+                Some(0.7),
+                Some(1000.0),
+            ] {
+                let edits = amount.map(exposure);
+                let edits = edits.as_deref();
+                assert!(edits.is_none_or(local_edits));
+                let full = Finished::new(open(&source, 0).unwrap(), edits, None).unwrap();
+                let open_window = || {
+                    jpeg::Window::new(
+                        jpeg::Scanlines::open(Cursor::new(&source)).unwrap(),
+                        w as usize * 3 * (h as usize / 2),
+                    )
+                };
+                let mut window = open_window();
+                for part in [
+                    [0.0, 0.0, 0.24, 0.2],
+                    [0.42, 0.0, 0.24, 0.2],
+                    [0.42, 0.1, 0.24, 0.2],
+                    [0.167, 0.395, 0.267, 0.332],
+                    [0.8, 0.71, 0.2, 0.29],
+                    [0.17, 0.9, 0.4, 0.2],
+                    [
+                        51.0 / w as f64,
+                        81.0 / h as f64,
+                        80.0 / w as f64,
+                        63.0 / h as f64,
+                    ],
+                ] {
+                    let mut input = Cursor::new(&source);
+                    let jpeg = jpeg::Scanlines::open(&mut input).unwrap();
+                    let region = Region::new(jpeg.size, part, w).unwrap();
+                    let actual = region.encode_scanlines(jpeg, edits).unwrap();
+                    if part[1] == 0.0 {
+                        assert!(input.position() < source.len() as u64 / 2);
+                    }
+                    let expected = full.region(part, w, None).unwrap();
+                    let bounds @ [x, y, ..] = region.bounds((w, h));
+                    let rewind = window.passed(y);
+                    if rewind {
+                        assert!(window.read(bounds, false).is_none());
+                        window = open_window();
+                    }
+                    let pixels = window.read(bounds, rewind).unwrap();
+                    let cached = region.encode_pixels(pixels, edits, x, y).unwrap();
+                    assert!(
+                        cached == expected,
+                        "window {sampling:?}, {restart}, {edits:?}, {part:?}"
+                    );
+                    assert!(
+                        actual == expected,
+                        "{sampling:?}, {restart}, {edits:?}, {part:?}"
+                    );
+                }
+            }
+        }
+    }
 
     fn jpeg(width: u32, height: u32) -> Vec<u8> {
         let image = RgbImage::from_fn(width, height, |x, y| {

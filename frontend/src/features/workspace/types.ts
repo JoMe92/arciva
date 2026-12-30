@@ -1,9 +1,11 @@
+import type { GridImages } from '../../shared/api/gridImages'
 import type { PhotoSource } from '../../shared/api/photoSource'
 import type { SourceFilter } from '../../shared/sourceFilter'
 import type { PlaceholderRatio } from '../../shared/placeholder'
 import type { AssetStatus } from '../../shared/api/assets'
 import type { PhotoFinder } from './photoFinder'
-import type { ClientFilter, ClientFeedback } from './clientFeedback'
+import type { ClientFilter, FeedbackGallery } from '../../shared/api/galleries'
+import type { ClientFeedback } from './clientFeedback'
 
 export type ImgType = 'JPEG' | 'RAW' | 'VIDEO'
 export type ColorTag = 'None' | 'Red' | 'Green' | 'Blue' | 'Yellow' | 'Purple'
@@ -23,7 +25,7 @@ export type Photo = {
   tag: ColorTag
   status: AssetStatus
   thumbSrc?: string | null
-  gridSrcSet?: string | null
+  gridImages?: GridImages | null
   /** 1024 px. */
   gridSrc?: string | null
   previewSrc?: string | null
@@ -109,8 +111,12 @@ export type GridSelectOptions = {
 export type WorkspaceFilterControls = {
   clientError?: string
   clients?: {
-    filter: ClientFilter | null
-    change: (filter: ClientFilter | null) => void
+    filter: ClientFilter
+    galleries: FeedbackGallery[]
+    legacy: boolean
+    change: (filter: ClientFilter) => void
+    openGallery: (id: string) => void
+    retry: () => void
   }
   minStars: 0 | 1 | 2 | 3 | 4 | 5
   setMinStars: (value: 0 | 1 | 2 | 3 | 4 | 5) => void
@@ -171,6 +177,8 @@ export type ProjectOverviewData = {
   client: string
   tags: string[]
   assetCount: number
+  /** Without a connection: only so many are on this phone, and nobody knows the rest. */
+  serverMissing?: boolean
   createdAt: string | null
 }
 

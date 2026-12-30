@@ -1,14 +1,19 @@
 import { withBase } from './base'
 import { request } from './request'
 
-export type CameraProfile = {
+type CameraProfileVersion = {
   id: string
-  name: string
   description: string
-  /** Made from photos of such cameras, not from what the maker says about the look. */
+  /** Measured directly from photos of such cameras. */
   measured: boolean
+}
+
+export type CameraProfile = CameraProfileVersion & {
+  name: string
   /** The camera of the photo has this look itself. */
   in_camera: boolean
+  /** An earlier rendering still used by saved edits. */
+  previous?: CameraProfileVersion | null
 }
 
 /** The numbers of a profile, as `LookValues` of the server. */
@@ -49,8 +54,10 @@ export const fetchPhotoProfiles = (assetId: string, signal?: AbortSignal) =>
   request<PhotoProfiles>(`/v1/assets/${assetId}/profiles`, { signal })
 
 /** The same at once, before the server has read the file. Older servers read it anyway. */
-export const fetchProfileNames = (assetId: string, signal?: AbortSignal) =>
-  request<PhotoProfiles>(`/v1/assets/${assetId}/profiles?check=false`, { signal })
+export const fetchProfileNames = (assetId: string, signal?: AbortSignal, selected?: string) => {
+  const query = new URLSearchParams({ check: 'false', ...(selected && { selected }) })
+  return request<PhotoProfiles>(`/v1/assets/${assetId}/profiles?${query}`, { signal })
+}
 
 /** With this profile, a photo looks the same as without one. */
 const STANDARD = 'arciva-standard'

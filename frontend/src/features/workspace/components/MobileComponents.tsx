@@ -1,14 +1,17 @@
 import React from 'react'
 import { ExportIcon, FrameIcon, InfoIcon, LayoutListIcon } from './icons'
-import { ColorSwatch, StarIcon } from './Common'
+import { ColorSwatch, RatingStars } from './Common'
+import PhotoFlags from '../../../components/PhotoFlags'
 import { OverflowMenu } from '../../../components/OverflowMenu'
+import { SelectedCount } from '../../../components/SelectedPhotos'
 import { AiMark } from '../../ai/AiMark'
 import { suggestionLabel } from '../../ai/suggestions'
 import type { AiSuggestion } from '../../../shared/api/ai'
 import { photoItems, type PhotoActions } from './photoActions'
 import { InteractionPatch, MobileWorkspacePanel, Photo } from '../types'
-import { rich, count as countOf, t } from '../../../shared/i18n'
+import { rich, t } from '../../../shared/i18n'
 import { countPhotos } from '../../../shared/countPhotos'
+import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 
 export function SlidersIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
@@ -60,19 +63,19 @@ export function MobileNav({
       active: activePanel === 'photos',
     },
     {
-      key: 'edit',
-      label: t('Edit'),
-      icon: <SlidersIcon className={iconClass} aria-hidden="true" />,
-      onClick: () => onSelectPanel('edit'),
-      active: activePanel === 'edit',
-      disabled: !hasPhoto,
-    },
-    {
       key: 'details',
       label: t('Info'),
       icon: <InfoIcon className={iconClass} aria-hidden="true" />,
       onClick: () => onSelectPanel('details'),
       active: activePanel === 'details',
+      disabled: !hasPhoto,
+    },
+    {
+      key: 'edit',
+      label: t('Edit'),
+      icon: <SlidersIcon className={iconClass} aria-hidden="true" />,
+      onClick: () => onSelectPanel('edit'),
+      active: activePanel === 'edit',
       disabled: !hasPhoto,
     },
     {
@@ -93,7 +96,7 @@ export function MobileNav({
   return (
     <nav
       aria-label={t('Workspace')}
-      className={`flex-shrink-0 border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] ${
+      className={`flex-shrink-0 border-border bg-surface ${
         rail ? 'h-full overflow-y-auto border-r' : 'safe-bottom border-t'
       }`}
     >
@@ -105,13 +108,7 @@ export function MobileNav({
             onClick={item.onClick}
             disabled={item.disabled}
             aria-current={item.active ? 'page' : undefined}
-            className={`bar-word flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl transition-colors disabled:opacity-40 ${
-              rail ? 'min-h-[52px]' : 'min-h-[52px] px-1'
-            } ${
-              item.active
-                ? 'bg-[var(--sand-100,#F3EBDD)] text-[var(--text,#1F1E1B)]'
-                : 'text-[var(--text-muted,#6B645B)]'
-            }`}
+            className={`nav-link bar-word flex-1 disabled:opacity-40 ${rail ? '' : 'px-1'}`}
           >
             {item.icon}
             <span>{item.label}</span>
@@ -160,6 +157,7 @@ export function MobileGridToolbar({
   count,
   missing,
   complete = true,
+  soFar = complete ? '' : ` ${t('so far')}`,
   hiddenRejects = 0,
   onShowRejects,
   selecting,
@@ -167,7 +165,7 @@ export function MobileGridToolbar({
   onToggleSelecting,
   onSelectAll,
   onCompare,
-  onImport,
+  filters,
   sort,
 }: {
   /** Null while a search has no answer. */
@@ -176,6 +174,8 @@ export function MobileGridToolbar({
   missing: string
   /** False while more photos may come. */
   complete?: boolean
+  /** Follows the number if it is not that of all photos. */
+  soFar?: string
   /** Shown while nothing is being selected. */
   sort?: React.ReactNode
   hiddenRejects?: number
@@ -186,7 +186,7 @@ export function MobileGridToolbar({
   onSelectAll: () => void
   /** Undefined unless the selected photos can be compared. */
   onCompare?: () => void
-  onImport: () => void
+  filters: React.ReactNode
 }) {
   const label = selecting
     ? selectedCount
@@ -196,12 +196,12 @@ export function MobileGridToolbar({
       ? null
       : !count && !missing && !complete
         ? t('Loading…')
-        : `${countPhotos(count)}${complete ? '' : ` ${t('so far')}`}${missing}`
+        : countPhotos(count) + soFar + missing
   return (
     // With large letters, the buttons go to a line of their own.
     <div className="flex min-h-12 flex-shrink-0 flex-wrap items-center justify-between px-3 text-[length:min(0.8125rem,5vw)]">
       <span
-        className={`min-w-0 py-1.5 font-medium text-[var(--text-muted,#6B645B)] ${missing ? 'leading-tight' : 'whitespace-nowrap'}`}
+        className={`min-w-0 py-1.5 font-medium text-text-muted ${missing ? 'leading-tight' : 'whitespace-nowrap'}`}
         aria-live="polite"
       >
         {label}
@@ -232,17 +232,9 @@ export function MobileGridToolbar({
             {t('Select all')}
           </button>
         ) : (
-          <>
-            {sort}
-            <button
-              type="button"
-              onClick={onImport}
-              className="btn btn--plain btn--compact min-h-control px-2"
-            >
-              {t('Import', undefined, 'do it')}
-            </button>
-          </>
+          sort
         )}
+        {filters}
         <button
           type="button"
           onClick={onToggleSelecting}
@@ -280,6 +272,8 @@ export function CullingBar({
   suggestsDelete = false,
   onUseSuggestion,
   position,
+  showSelection,
+  photoSteps,
   photoActions,
   onChange,
 }: {
@@ -294,76 +288,66 @@ export function CullingBar({
   onUseSuggestion?: () => void
   /** Where the user is. Phones say it in the header. */
   position?: string
+  /** In the desktop grid the selection is distinct from the current position. */
+  showSelection?: boolean
+  photoSteps?: React.ReactNode
   /** The menu for these photos. Phones have it elsewhere. */
   photoActions?: PhotoActions
   onChange: (patch: InteractionPatch) => void
 }) {
+  const { compact } = useCompactLayout()
   const actions = photoActions ? photoItems(photoActions) : []
-  const flagClass = (active: boolean, tone: string) =>
-    `inline-flex h-11 w-11 items-center justify-center rounded-full border transition-colors ${
-      active
-        ? `${tone} border-transparent`
-        : 'border-[var(--border,#E1D3B9)] text-[var(--text,#1F1E1B)]'
-    }`
   const photos = countPhotos(suggested)
-  const useButton = (className: string) => (
-    <button
-      type="button"
-      onClick={onUseSuggestion}
-      aria-label={
-        suggestion
-          ? t('{suggestion}. Use it', { suggestion: suggestionLabel(suggestion) })
-          : t('Use AI ratings for {photos}', { photos })
-      }
-      title={suggestion ? suggestionLabel(suggestion) : t('Your own ratings stay')}
-      className={`btn btn--ai btn--compact whitespace-nowrap px-2.5 pointer-coarse:min-h-control ${className}`}
-    >
-      <AiMark className="h-3.5 w-3.5" />
-      {suggestion ? (
-        <>
-          {t('Use')}
-          {suggestion.pick ? <span className="max-sm:hidden">{t(', with pick')}</span> : null}
-        </>
-      ) : (
-        t('Use AI ratings for {photos}', { photos })
-      )}
-    </button>
-  )
   return (
     <fieldset
       data-keep-clear
       disabled={disabled}
       aria-label={t('Cull')}
-      className="flex min-w-0 flex-shrink-0 flex-wrap items-center justify-between gap-1 border-0 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-2 py-1 disabled:[&>*]:opacity-40"
+      className="@container flex min-w-0 flex-shrink-0 flex-wrap items-center justify-between gap-y-1 border-0 border-t border-border bg-surface px-[4px] py-1 disabled:opacity-40 @[40rem]:gap-x-1 @[40rem]:px-2"
     >
-      {/* Beside the stars, a phone only has room for one word. */}
-      {suggested && !suggestion ? useButton('w-full sm:hidden') : null}
-      <div className="flex min-w-0 items-center" role="group" aria-label={t('Rating')}>
-        {([1, 2, 3, 4, 5] as const).map((value) => (
+      {/* On a phone the eight controls fit across 360 px and stay put when the suggestion goes. */}
+      <div className="contents min-w-0 flex-wrap items-center @[40rem]:flex">
+        {suggestion || suggested ? (
           <button
-            key={value}
             type="button"
-            // The current rating again removes it.
-            onClick={() => onChange({ rating: photo.rating === value ? 0 : value })}
-            aria-label={countOf(value, 'Rate {n} star', 'Rate {n} stars')}
-            title={countOf(value, 'Rate {n} star', 'Rate {n} stars')}
-            aria-pressed={photo.rating >= value}
-            className={`inline-flex h-11 min-w-0 items-center justify-center ${suggestion ? 'w-8 sm:w-11' : 'w-11'} ${
-              photo.rating >= value
-                ? 'text-[var(--primary,#A56A4A)]'
-                : suggestion && suggestion.rating >= value
-                  ? 'text-[var(--ai,#2C5B58)]'
-                  : 'text-[var(--border-strong,#C8BFAF)]'
-            }`}
+            onClick={onUseSuggestion}
+            aria-label={
+              suggestion
+                ? t('{suggestion}. Use it', { suggestion: suggestionLabel(suggestion) })
+                : t('Use AI ratings for {photos}', { photos })
+            }
+            title={suggestion ? suggestionLabel(suggestion) : t('Your own ratings stay')}
+            className="btn btn--ai btn--compact w-full px-2.5 pointer-coarse:min-h-control @[40rem]:order-last @[40rem]:ml-1 @[40rem]:w-auto"
           >
-            <StarIcon filled={photo.rating >= value} className="h-6 w-6" />
+            <AiMark className="h-3.5 w-3.5" />
+            {suggestion ? (
+              <>
+                {t('Use')}
+                {suggestion.pick ? <span className="@max-[40rem]:hidden">{t(', with pick')}</span> : null}
+              </>
+            ) : (
+              t('Use AI ratings for {photos}', { photos })
+            )}
           </button>
-        ))}
-        {suggestion ? useButton('ml-1') : suggested ? useButton('ml-1 max-sm:hidden') : null}
+        ) : null}
+        <RatingStars
+          rating={photo.rating}
+          suggested={suggestion?.rating}
+          onRate={(rating) => onChange({ rating })}
+        />
       </div>
-      {position ? (
-        <div className="flex min-w-0 items-center gap-2 max-lg:hidden">
-          <p className="truncate text-footnote tabular-nums text-text-muted">{position}</p>
+      {!compact && position ? (
+        <div className="flex min-w-0 items-center gap-2">
+          <p
+            aria-live={photoActions && !showSelection ? 'polite' : undefined}
+            className="truncate text-footnote tabular-nums text-text-muted"
+          >
+            {position}
+          </p>
+          {showSelection && photoActions ? (
+            <SelectedCount count={photoActions.selectedCount} className="tabular-nums" />
+          ) : null}
+          {photoSteps}
           {actions.length ? (
             <OverflowMenu
               label={t('Actions for these photos')}
@@ -371,60 +355,19 @@ export function CullingBar({
               disabled={disabled}
               trigger={{
                 content: t('Actions'),
-                className:
-                  'inline-flex h-9 flex-shrink-0 items-center rounded-full border border-border bg-surface px-3 text-[13px] font-semibold hover:border-text-muted pointer-coarse:h-11',
+                className: 'btn btn--secondary btn--compact',
               }}
             />
           ) : null}
         </div>
       ) : null}
-      <div className="flex items-center gap-1.5">
-        <button
-          type="button"
-          aria-label={t('Pick')}
-          title={t('Pick')}
-          aria-pressed={photo.picked}
-          onClick={() => onChange({ picked: !photo.picked })}
-          className={flagClass(photo.picked, 'bg-success text-on-state')}
-        >
-          <svg
-            viewBox="0 0 24 24"
-            className="h-5 w-5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="m5 12.500 4.500 4.500L19 7.500" />
-          </svg>
-        </button>
-        <button
-          type="button"
-          aria-label={suggestsDelete ? t('Reject. AI suggests to delete it') : t('Reject')}
-          title={suggestsDelete ? t('AI suggests to delete it') : t('Reject')}
-          aria-pressed={photo.rejected}
-          onClick={() => onChange({ rejected: !photo.rejected })}
-          className={
-            suggestsDelete
-              ? 'btn btn--ai relative w-control px-0'
-              : flagClass(photo.rejected, 'bg-danger-fill text-white')
-          }
-        >
-          {suggestsDelete ? <AiMark className="absolute right-1 top-1 h-3 w-3" /> : null}
-          <svg
-            viewBox="0 0 24 24"
-            className="h-5 w-5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            aria-hidden="true"
-          >
-            <path d="M6 6l12 12M18 6 6 18" />
-          </svg>
-        </button>
+      <div className="flex min-w-[132px] max-w-[19.5rem] flex-1 items-center @[40rem]:min-w-[calc(132px+0.75rem)] @[40rem]:gap-1.5">
+        <PhotoFlags
+          place="bar"
+          value={photo}
+          onChange={onChange}
+          suggestsDelete={suggestsDelete}
+        />
         <ColorSwatch large value={photo.tag} onPick={(tag) => onChange({ tag })} />
       </div>
     </fieldset>

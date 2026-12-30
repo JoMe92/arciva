@@ -65,6 +65,26 @@ class BackupSettingsTest {
     }
 
     @Test
+    fun `parking a server shows the whole camera and preserves each account's rules`() {
+        settings.save("you", listOf(alps))
+        val address = server
+        server = null
+        assertNull(open().account)
+        assertFalse(open().enabled)
+        assertEquals(
+            Seen(listOf(BackupRules.CAMERA), enabled = false, othersBackup = false, isOffer = false, problem = null, completedAt = 0),
+            open().seenBy(RuleOwners.PHONE),
+        )
+        val local = camera.copy(id = "here", albums = setOf("3"), from = null)
+        open().save(RuleOwners.PHONE, listOf(local))
+        server = address
+        assertFirstGoesOn()
+        assertEquals(listOf(alps), open().seenBy("you").rules)
+        server = null
+        assertEquals(listOf(local), open().seenBy(RuleOwners.PHONE).rules)
+    }
+
+    @Test
     fun `a phone alone begins with the camera, and an account does not`() {
         val new = BackupSettings(Preferences()) { null }
         assertEquals(listOf(BackupRules.CAMERA), new.rulesFor(RuleOwners.PHONE))

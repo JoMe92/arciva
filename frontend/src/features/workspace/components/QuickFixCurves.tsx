@@ -27,8 +27,8 @@ const isStraight = (points: CurvePoint[]) => points.every(({ x, y }) => Math.abs
 type Channel = 'master' | 'luminance' | 'red' | 'green' | 'blue'
 
 const CHANNELS: { id: Channel; label: string; color: string }[] = [
-  { id: 'master', label: 'RGB', color: 'var(--text,#1F1E1B)' },
-  { id: 'luminance', label: t('Light', undefined, 'luminance'), color: 'var(--text,#1F1E1B)' },
+  { id: 'master', label: 'RGB', color: 'var(--text)' },
+  { id: 'luminance', label: t('Light', undefined, 'luminance'), color: 'var(--text)' },
   { id: 'red', label: t('Red'), color: '#EF4444' }, // red-500
   { id: 'green', label: t('Green'), color: '#22C55E' }, // green-500
   { id: 'blue', label: t('Blue'), color: '#3B82F6' }, // blue-500

@@ -1,20 +1,15 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import React, { useCallback, useEffect, useRef } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import NoticeBar, { type Notice } from './NoticeBar'
 import StoneTrailLogo from './StoneTrailLogo'
 import { OverflowMenu, type OverflowMenuItem } from './OverflowMenu'
-import { useAuth } from '../features/auth/AuthContext'
-import { openHelp } from '../shared/help'
+import { useHeaderMenu } from './useHeaderMenu'
 import { usePageTitle } from '../shared/hooks/usePageTitle'
 import { useScrollEdges } from '../shared/hooks/useScrollEdges'
 import { hasPlugin } from '../shared/native'
+import LibrarySwitch from '../features/phone/LibrarySwitch'
 import { PhoneIcon } from '../shared/icons/PhoneIcon'
-import HelpIcon from '../shared/icons/HelpIcon'
 import { ProgressSlot } from '../features/hub/progressSlot'
-import LogoutIcon from '../shared/icons/LogoutIcon'
 import SettingsIcon from '../shared/icons/SettingsIcon'
-import SettingsDialog from './modals/SettingsDialog'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { AgentButton } from '../features/agent/Agent'
 import { useNarrowPage, usePageFrom } from '../features/agent/agentSize'
@@ -60,7 +55,12 @@ function News({ children }: { children?: number }) {
 
 const newsLabel = (label: string, news: number) =>
   news
-    ? count(news, '{label}, {n} new selection', '{label}, {n} new selections', { label })
+    ? count(
+        news,
+        '{label}, {n} gallery with new feedback',
+        '{label}, {n} galleries with new feedback',
+        { label }
+      )
     : undefined
 
 /** Where the user is below a place of the navigation, and the way to its other pages. */
@@ -108,15 +108,15 @@ function PagesNav({ name, pages, here }: NonNullable<ReturnType<typeof pagesArou
  * Main navigation of compact layouts, at the bottom of the screen. Low screens show it
  * at the left edge, where `.nav-rail` makes room for it.
  */
-export function BottomNav({ className = '' }: { className?: string }) {
+export function BottomNav() {
   const pages = usePages()
   const { short } = useCompactLayout()
   const news = useNewSelections()
   return (
     <nav
       aria-label={t('Main')}
-      className={`border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] ${
-        short ? 'nav-rail border-r' : `safe-bottom safe-x flex-shrink-0 border-t ${className}`
+      className={`border-border bg-surface ${
+        short ? 'nav-rail border-r' : 'safe-bottom safe-x flex-shrink-0 border-t'
       }`}
     >
       <div className={short ? 'flex flex-col gap-1 p-1' : 'mx-auto flex max-w-xl gap-1 p-1'}>
@@ -126,16 +126,11 @@ export function BottomNav({ className = '' }: { className?: string }) {
             to={to}
             aria-current={current}
             aria-label={to === '/library' ? newsLabel(label, news) : undefined}
-            className={`bar-word bar-word--few relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl ${
-              short ? '' : 'flex-1'
-            } ${
-              active
-                ? 'bg-[var(--sand-100,#F3EBDD)] text-[var(--text,#1F1E1B)]'
-                : 'text-[var(--text-muted,#6B645B)]'
-            }`}
+            data-active={active || undefined}
+            className={`nav-link bar-word relative ${pages.length === 3 ? 'bar-word--few' : ''} ${short ? '' : 'flex-1'}`}
           >
             <Icon className="h-5 w-5" aria-hidden="true" />
-            <span>{label}</span>
+            <span className="max-w-full text-center wrap-anywhere">{label}</span>
             {to === '/library' && news ? (
               <span className="absolute left-1/2 top-1 ml-2">
                 <News>{news}</News>
@@ -154,11 +149,10 @@ export function BottomNav({ className = '' }: { className?: string }) {
  * back, use `BottomNav`, and have the pages of the place in the menu.
  */
 export function AppHeader({ title, children }: { title: string; children?: React.ReactNode }) {
-  const [settingsOpen, setSettingsOpen] = useState(false)
-  const [logoutProblem, setLogoutProblem] = useState<Notice | null>(null)
-  const { user, logout } = useAuth()
   const { compact } = useCompactLayout()
   const narrow = useNarrowPage()
+  // Give up the wordmark and extra gaps before the names of the actions.
+  const roomy = usePageFrom(1180)
   // Beside a wide chat, the names of the places would push the actions out of the page.
   const named = usePageFrom(760)
   const pages = usePages()
@@ -170,6 +164,7 @@ export function AppHeader({ title, children }: { title: string; children?: React
   usePageTitle(title)
 
   const small = compact || narrow
+  const menu = useHeaderMenu({ settingsInMenu: small })
   const pageItems: OverflowMenuItem[] =
     compact && around
       ? around.pages
@@ -181,31 +176,25 @@ export function AppHeader({ title, children }: { title: string; children?: React
             onSelect: () => navigate(to),
           }))
       : []
-  const settings: OverflowMenuItem = {
-    key: 'settings',
-    label: t('Settings'),
-    icon: <SettingsIcon className="h-4 w-4" />,
-    onSelect: () => setSettingsOpen(true),
-    // The pages above it are places to go to.
-    separated: pageItems.length > 0,
-  }
 
   return (
-    <header className="group/header safe-top safe-x flex-shrink-0 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
+    <header className="group/header safe-top safe-x flex-shrink-0 border-b border-border bg-surface">
       <div
-        className={`flex h-14 items-center gap-2 px-3 lg:h-16 lg:px-6 ${compact ? 'phone-bar' : 'wide-bar'} ${narrow ? '' : 'lg:gap-6'}`}
+        className={`flex h-14 items-center gap-2 px-3 lg:h-16 lg:px-6 ${compact ? 'phone-bar' : 'wide-bar'} ${roomy ? 'lg:gap-6' : ''}`}
       >
         {compact && back ? (
           <Link to={back.to} aria-label={back.label} title={back.label} className="icon-button">
             <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
           </Link>
         ) : (
-          <StoneTrailLogo className="shrink-0" showLabel={!compact && !narrow} />
+          <StoneTrailLogo className="shrink-0" showLabel={!compact && roomy} />
         )}
         {compact ? (
-          <h1 className="phone-title min-w-0 flex-1">{title}</h1>
+          <h1 className="phone-title line-clamp-2 min-w-0 flex-1 wrap-anywhere whitespace-normal">
+            {title}
+          </h1>
         ) : (
-          <nav aria-label={t('Main')} className="flex flex-1 gap-1">
+          <nav aria-label={t('Main')} className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
             {pages.map(({ to, label, Icon, active, current }) => (
               <Link
                 key={to}
@@ -232,10 +221,10 @@ export function AppHeader({ title, children }: { title: string; children?: React
           {small ? null : (
             <button
               type="button"
-              onClick={() => setSettingsOpen(true)}
+              onClick={menu.openSettings}
               title={t('Application settings')}
               data-active={isSettingsPage(pathname) || undefined}
-              className="btn btn--secondary btn--compact data-active:border-primary data-active:bg-surface-muted"
+              className="btn btn--secondary btn--compact"
             >
               <SettingsIcon className="h-4 w-4" aria-hidden="true" />
               {t('Settings')}
@@ -254,43 +243,16 @@ export function AppHeader({ title, children }: { title: string; children?: React
                     },
                   ]
                 : []),
-              ...(small ? [settings] : []),
-              {
-                key: 'help',
-                label: t('User guide'),
-                icon: <HelpIcon className="h-4 w-4" />,
-                onSelect: openHelp,
-              },
-              ...(canDo('server')
-                ? [
-                    {
-                      key: 'logout',
-                      separated: true,
-                      label: t('Log out'),
-                      hint: user?.email,
-                      icon: <LogoutIcon className="h-4 w-4" />,
-                      onSelect: () => {
-                        logout().catch(({ message }: Error) =>
-                          setLogoutProblem({
-                            message: t('Could not log out. {message}', { message }),
-                            failed: true,
-                          })
-                        )
-                      },
-                    },
-                  ]
-                : []),
+              ...menu.items,
             ]}
           />
         </div>
       </div>
-      {!compact && around && around.pages.length > 1 ? <PagesNav {...around} /> : null}
-      {logoutProblem ? (
-        <NoticeBar notice={logoutProblem} onClose={() => setLogoutProblem(null)} />
+      {['/', '/archive', '/library', '/this-phone'].includes(pathname) ? (
+        <LibrarySwitch albums={pathname !== '/this-phone'} />
       ) : null}
-      {settingsOpen
-        ? createPortal(<SettingsDialog onClose={() => setSettingsOpen(false)} />, document.body)
-        : null}
+      {!compact && around && around.pages.length > 1 ? <PagesNav {...around} /> : null}
+      {menu.dialogs}
     </header>
   )
 }

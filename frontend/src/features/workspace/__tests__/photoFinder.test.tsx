@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import PhotoFinderFields from '../components/PhotoFinderFields'
 import SortSelect, { SortProblem } from '../components/SortSelect'
+import { indexPhotos } from '../projectIndex'
 import { usePhotoFinder } from '../photoFinder'
 import type { Photo } from '../types'
 import { fetchImageHubFacets, fetchImageHubMatches } from '../../../shared/api/hub'
@@ -17,7 +18,7 @@ const photo = (status: string) => ({ id: status, status }) as Photo
 const PHOTOS = [photo('READY'), photo('PROCESSING')]
 
 function Finder({ photos = PHOTOS }: { photos?: Photo[] }) {
-  const finder = usePhotoFinder('p1', photos)
+  const finder = usePhotoFinder('p1', indexPhotos(photos).readyCount)
   return (
     <>
       <PhotoFinderFields finder={finder} />

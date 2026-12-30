@@ -30,6 +30,27 @@ While a slider moves, the photo SHALL follow with a smaller render. The full ren
 - **THEN** what was changed until then is saved for the photo it was made on
 - **AND** the rest of the drag changes nothing
 
+### Requirement: Priority for the open photo
+An open photo that is ready to render SHALL have priority over waiting tiles.
+Loading a different source, mask or colour table MUST NOT occupy the renderer.
+Ready tiles SHALL still advance while the slider moves.
+
+#### Scenario: Slow patch
+- **WHEN** a tile waits for a patch and the user adjusts another photo
+- **THEN** the open photo can show the change before the patch arrives
+
+#### Scenario: Slider moves while the renderer is busy
+- **WHEN** several positions of a slider are waiting for the same view
+- **THEN** only the latest position needs a render and releasing the slider gives the full preview
+
+#### Scenario: Leave a view
+- **WHEN** two views need the same file and one closes
+- **THEN** the other view still gets the file and leaving both cancels outstanding work
+
+#### Scenario: Return with another account
+- **WHEN** another account opens a photo at the same address
+- **THEN** the previous account's preview and inputs are not reused
+
 ### Requirement: Changes arrive
 Edits, ratings, colour labels and picks SHALL be kept on the device until the server has confirmed them, and SHALL be sent again by themselves after an error. They SHALL survive a reload. A change of many photos SHALL be sent in one request. A message SHALL only say that something is done when it is saved.
 
@@ -116,18 +137,23 @@ The filmstrip below an open photo SHALL show every photo with its edits, as the 
 - **THEN** its small picture in the dialog is black and white and shows only the crop
 
 ### Requirement: Say what a change applies to
-While several photos are selected, the editing tools SHALL say once how many photos the next change applies to, and SHALL only speak of several photos if "Edit all" is on. A reset of all edits SHALL name the number of photos it applies to, and SHALL say afterwards what it did, with an undo.
+While several photos are selected, the editing tools SHALL say once how many photos the next change applies to. Sliders, resets, looks and turns in Edit SHALL apply to the open photo. With "Edit all" on, they SHALL also include every selected photo, counting each photo once. Browsing SHALL keep the selection and update the scope of the next edit. A reset of all edits SHALL name the number of photos it applies to, and SHALL say afterwards what it did, with an undo.
+
+#### Scenario: Open a fourth photo
+- **WHEN** three photos are selected, "Edit all" is on and the user opens a fourth photo with the arrow key
+- **THEN** the switch still names three selected photos, the tools say "Changes apply to 4 photos." and "Reset 4 photos", and a change applies to all four
+- **AND** after returning to a selected photo the tools apply to three again and undo still restores all four
 
 #### Scenario: "Edit all" is off
 - **WHEN** three photos are selected and "Edit all" is off
 - **THEN** the switch "Edit all 3 selected photos" is off, changes apply only to the open photo, and "Reset all" removes only its edits
 
 #### Scenario: Reset several photos
-- **WHEN** three photos are selected, "Edit all" is on and the user resets all edits
+- **WHEN** three photos are selected, one of them is open, "Edit all" is on and the user resets all edits
 - **THEN** the button has named three photos, and a message says that the edits of three photos were removed and offers to undo it
 
 ### Requirement: Keys after a slider
-The keys of a project SHALL work on after a slider was moved with the mouse. A slider that was reached with the keyboard SHALL only keep the keys that move it.
+After a slider is moved with a mouse or finger, the keys SHALL belong to the photos again. A slider reached with Tab SHALL keep the keys that move it. Rating keys SHALL still work, but Delete SHALL NOT remove photos while the slider has focus.
 
 #### Scenario: Rate after the exposure
 - **WHEN** a user drags the exposure and then presses 4
@@ -246,8 +272,10 @@ A look SHALL be a step of its own over the edits of the user, with a strength. A
 - **THEN** the look stays marked and as strong as before
 
 #### Scenario: Take it away
-- **WHEN** a photo has own edits and a look, and the user chooses "None"
+- **WHEN** a photo has own edits and a look, and the user chooses "None" or the reset beside "Looks"
 - **THEN** the photo looks as it did with the own edits alone
+- **AND** with "Edit all" on, each photo loses only its own look and the layers that came with it, keeps its own layers and recovers its own underlying profile
+- **AND** one undo restores the looks of all affected photos
 
 #### Scenario: Look with a camera profile
 - **WHEN** a look with a camera profile is applied to a RAW photo
@@ -263,11 +291,22 @@ A look SHALL be a step of its own over the edits of the user, with a strength. A
 - **WHEN** the user chooses the group "Black & White"
 - **THEN** the built-in looks and the own ones of this group are shown, and "None" stays the first picture
 
+#### Scenario: Open Looks before the saved looks arrive
+- **WHEN** a user opens Looks and the first request for their own looks is still pending
+- **THEN** the built-in looks and "None" are available, and "Own" does not claim to be empty
+- **AND** without a connection the panel says that the user's looks will load automatically when the connection returns
+- **AND** when they arrive, the chosen look stays applied. A failed request offers "Try again" beside the looks
+
 #### Scenario: See before choosing
 - **WHEN** the user opens the looks for a photo
 - **THEN** each look is shown on this photo with its other edits, and the photo itself does not wait for these pictures
 - **AND** after a change of the photo or of its edits, a tile is empty until its new picture is there, and those in sight come first
 - **AND** a tile of a RAW photo has the camera profile that the photo has after a tap: its own one, or that of the look
+
+#### Scenario: Changing the preview
+- **WHEN** tiles of looks or layer templates scroll into view
+- **THEN** only visible tiles need to render, using portable layers and leaving out painted and found masks
+- **AND** if the user goes back to a cached edit, a late answer for another edit cannot replace the picture
 
 #### Scenario: Looks in sight
 - **WHEN** the looks are open at 1024×768 or on a phone with 390×844 pixels, and one is chosen
@@ -281,7 +320,7 @@ A look SHALL be a step of its own over the edits of the user, with a strength. A
 
 #### Scenario: Apply to a selection
 - **WHEN** several photos are selected, "Edit all" is on and a look is tapped
-- **THEN** all selected photos have the look, and one undo takes it back for all of them
+- **THEN** the open photo and all selected photos have the look, and one undo takes it back for all of them
 
 #### Scenario: Nothing to save
 - **WHEN** the photo has no look and no edits other than crop and geometry
@@ -405,6 +444,10 @@ A user SHALL be able to keep all edits of a photo, with crop, geometry, repairs 
 - **WHEN** a photo has 50 versions and another one is saved
 - **THEN** it is refused with a message
 
+#### Scenario: A delayed list or save
+- **WHEN** a user names a version before the list arrives, or enters a second name while saving the first
+- **THEN** saving waits for the list so an existing version can be identified, and completion keeps the newer draft and focus
+
 ### Requirement: Readable sliders
 A slider with two directions SHALL rest in the middle for a photo without edits and show 0. Changes SHALL be shown with a sign, up to 100, or in a real unit where there is one. Every slider SHALL have a name for screen readers.
 
@@ -443,18 +486,24 @@ A point SHALL only be added on the line of a curve, where it does not change the
 - **THEN** the tools scroll to its numbers, and the chosen point stays chosen
 
 ### Requirement: Enter a value
-The value of a slider SHALL be editable as a number. A number outside the range SHALL be set to its nearest end.
+The value of a slider SHALL be editable as a number. A number outside the range SHALL be set to its nearest end. Enter SHALL accept the number and Escape SHALL discard it. Both SHALL return focus to the value and leave the active tool open.
 
 #### Scenario: Type a number
 - **WHEN** a user taps the value of the contrast, types 25 and presses Enter
 - **THEN** the contrast is +25
 
-#### Scenario: Cancel
-- **WHEN** a user types a number and presses Escape
-- **THEN** the value stays as it was
+#### Scenario: Cancel a number while painting
+- **WHEN** a user types a new brush size and presses Escape
+- **THEN** the old size has focus and the brush stays active
+- **AND** pressing Escape again puts the brush away
 
 ### Requirement: Order of the tools
 The tools SHALL be in parts, in the order of the work and the same on every device: develop, light, color, crop, detail, looks and retouch. "Develop" has what makes a photo out of the file: the profile of the camera, the calibration and the development of film (see `camera-profiles` and `film-studio`). Beside a wide photo, the mask of a chosen layer comes before them (see `photo-layers`). In each part, the most frequent tool comes first. Each part SHALL have a symbol and a word. The parts MUST NOT change with the kind of the photo. If they do not fit beside each other, the bar SHALL show that it goes on. On a wide screen, only the first tool of a part SHALL be open at first. Until the user chooses a part, the tools SHALL begin with "develop" for a RAW photo and for scans of film, and with "light" for others. A photo is known as a scan if it was developed as film or has data of its film; that the tools for film are on says nothing about it. The device SHALL remember the part, which tools are open, and the chosen channel or color of a tool. A part and a tool with changes SHALL be marked, also while they are closed.
+
+#### Scenario: Parts for the whole photo
+- **WHEN** a user edits the photo itself on a computer or a phone
+- **THEN** the first six parts are Develop, Light, Color, Crop, Detail and Looks, in that order
+- **AND** the last part is Retouch on a computer, where layers are above the parts, and Layers on a phone, where it also contains retouching
 
 #### Scenario: Closed tool with changes
 - **WHEN** a photo has a vignette and its tool is closed
@@ -468,6 +517,19 @@ The tools SHALL be in parts, in the order of the work and the same on every devi
 - **WHEN** a user goes from a RAW photo to a JPEG while "Develop" is open
 - **THEN** "Develop" stays open and says that there is nothing to develop, and the bar has the same parts
 
+### Requirement: Tools on the photo
+While a tool acts on the photo, arrow keys, Home and End SHALL NOT open another photo. Rating shortcuts that can advance to another photo SHALL wait as well. A focused handle or control SHALL keep its own keys. Closing the section or panel that holds the tool, or switching away from its controls, SHALL end the tool and keep completed edits. The mask brush stays ready while adjusting the same layer as specified in `photo-layers`. The crop keeps its own Done and Cancel controls as specified in `photo-crop`.
+
+#### Scenario: Arrow keys after a click
+- **WHEN** a user clicks Heal and presses the right arrow key
+- **THEN** the same photo stays open and Heal stays pressed
+- **AND** after Escape ends Heal, the right arrow key opens the next photo
+
+#### Scenario: Close the controls
+- **WHEN** a user closes Retouch on a wide screen or chooses another tool on a phone while repairing a photo
+- **THEN** the repairs stay, the brush is gone and Escape has no hidden tool to end
+- **AND** opening Retouch again leaves its buttons unpressed
+
 ### Requirement: One tool at a time
 A tool with changes SHALL offer in its head to reset it, and to show the photo without it for as long as a button is held. Holding SHALL NOT change the edits. The crop cannot be hidden, because the photo would change its shape.
 
@@ -477,6 +539,14 @@ A tool with changes SHALL offer in its head to reset it, and to show the photo w
 
 ### Requirement: Actions for all edits
 On a wide screen, undo, redo, copy, paste, the versions and reset all edits SHALL stay in sight above the tools. On a phone, undo and redo SHALL stay in sight, and the versions and reset all edits SHALL be below the tools of every part. Copying and pasting SHALL be confirmed, with the number of photos that changed and with undo.
+
+#### Scenario: Change parts while editing the whole photo
+- **WHEN** a user switches from Light to Looks
+- **THEN** "Versions" stays before "Reset all", above the parts on a wide screen and below the tools on a phone
+
+#### Scenario: Select a layer
+- **WHEN** a user selects a layer instead of the photo
+- **THEN** "Versions" and "Reset all" are disabled in place on a wide screen and omitted on a phone until the photo is selected again (see `photo-layers`)
 
 #### Scenario: Paste to three photos
 - **WHEN** a user copies the edits of a photo, selects three others and presses V
@@ -583,7 +653,12 @@ The app SHALL say what was corrected or that there is nothing to correct, and SH
 
 #### Scenario: No connection
 - **WHEN** the photos cannot be analysed
-- **THEN** a message says so
+- **THEN** an alert explains the failure and offers "Try again" until the user acts or dismisses it
+
+#### Scenario: Only some photos could be analysed
+- **WHEN** one photo was corrected, another needed no correction and a third could not be analysed
+- **THEN** the alert reports the correction and the failure and offers "Undo" for the correction
+- **AND** "Try again" repeats the same correction only for the third photo, even if the selection changed
 
 ### Requirement: Values have limits
 The server SHALL refuse edits with values that are no finite numbers or far outside of what the interface offers. Whatever the values are, rendering a photo SHALL NOT end the server or use memory without a limit.
@@ -708,3 +783,22 @@ Users SHALL be able to take up to eight colors from a photo and change only colo
 #### Scenario: On a layer
 - **WHEN** a layer is chosen while a color is taken
 - **THEN** the color belongs to the layer, and the rest of the photo stays as it is
+
+### Requirement: Incremental browser storage
+When many photos wait for a connection, a change to one photo SHALL only require
+a bounded part of the list to be written again. The browser SHALL preserve the
+basis for conflict resolution and SHALL keep a readable copy of earlier changes
+until their replacement is stored or the server has answered for them.
+
+#### Scenario: Another edit while offline
+- **WHEN** a user edits one of a thousand waiting photos and immediately reloads
+- **THEN** the browser has written only a small part of the list
+- **AND** all changes are present, including the latest edit with its original basis
+
+#### Scenario: No room during recovery
+- **WHEN** the browser reads changes left by an earlier page and cannot write a replacement
+- **THEN** the original changes are still available after another restart
+
+#### Scenario: A late answer from another session
+- **WHEN** the user changes accounts while the server is saving a photo
+- **THEN** the answer cannot change the waiting edits or their basis in the new session

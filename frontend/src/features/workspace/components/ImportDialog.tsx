@@ -24,9 +24,11 @@ import {
   photoFiles,
 } from '../../../shared/photoFiles'
 import { chooseCard, type Card } from '../../../shared/card'
+import { formatNumber } from '../../../shared/format'
 import CardIcon from '../../../shared/icons/CardIcon'
 import LibraryIcon from '../../../shared/icons/LibraryIcon'
 import PhotosIcon from '../../../shared/icons/PhotosIcon'
+import WarningIcon from '../../../shared/icons/WarningIcon'
 import { hasPlugin } from '../../../shared/native'
 import { chooseWindowFolder, urlOf } from '../../../shared/windowFolder'
 import { isInWindow } from '../../../shared/windowKey'
@@ -85,12 +87,12 @@ function PhotoTile({ photo, onToggle }: { photo: ChosenPhoto; onToggle: () => vo
       aria-label={file.name}
       title={file.name}
       onClick={onToggle}
-      className={`relative aspect-square overflow-hidden rounded-lg bg-[var(--sand-100,#F3EBDD)] [content-visibility:auto] ${selected ? '' : 'opacity-45'}`}
+      className={`choice-tile relative aspect-square bg-surface-muted [content-visibility:auto] ${selected ? '' : 'opacity-45'}`}
     >
       {failed ? (
         <span className="flex h-full flex-col items-center justify-center gap-1 px-2 text-xs">
           <span className="font-semibold uppercase">{extensionOf(file.name)}</span>
-          <span className="w-full truncate text-center text-[11px] text-[var(--text-muted,#6B645B)]">
+          <span className="w-full truncate text-center text-[11px] text-text-muted">
             {file.name}
           </span>
         </span>
@@ -106,7 +108,7 @@ function PhotoTile({ photo, onToggle }: { photo: ChosenPhoto; onToggle: () => vo
       )}
       <span
         aria-hidden="true"
-        className={`absolute right-1.5 top-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-white shadow ${selected ? 'bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)]' : 'bg-black/20'}`}
+        className={`absolute right-1.5 top-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-white shadow ${selected ? 'bg-primary text-primary-contrast' : 'bg-black/20'}`}
       >
         {selected ? <CheckIcon className="h-4 w-4" /> : null}
       </span>
@@ -225,6 +227,31 @@ function FolderRow({
   )
 }
 
+function UnreadableFiles({ paths }: { paths: string[] }) {
+  const [shown, setShown] = useState(3)
+  const hidden = paths.length - shown
+  return (
+    <div className="message message--warning mb-3 space-y-2">
+      <div role="alert" className="flex items-start gap-2">
+        <WarningIcon className="h-5 w-5 shrink-0" />
+        <div className="min-w-0 break-words">
+          <p>{t('Could not be read: {value}', { value: paths.slice(0, shown).join(', ') })}</p>
+          <p>{t('Check that you can open these files or folders, then choose them again.')}</p>
+        </div>
+      </div>
+      {hidden > 0 ? (
+        <button
+          type="button"
+          onClick={() => setShown(shown + SHOWN_AT_ONCE)}
+          className="btn btn--plain w-full"
+        >
+          {t('Show more names ({hidden} left)', { hidden: formatNumber(hidden) })}
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
 /** Brings photos of this device or of the library into the project. */
 export default function ImportDialog({
   projectId,
@@ -275,8 +302,16 @@ export default function ImportDialog({
       )
     )
 
-  const add = useCallback((files: File[], failed: string[] = []) => {
-    setUnreadable(failed)
+  const add = useCallback((files: File[], failed: string[] = [], visited?: Set<string>) => {
+    // Adding another folder keeps earlier warnings until those paths can be read.
+    setUnreadable((before) => {
+      if (!before.length) return failed
+      const missing = new Set(before)
+      visited?.forEach((path) => missing.delete(path))
+      for (const file of files) missing.delete(pathOf(file))
+      for (const path of failed) missing.add(path)
+      return [...missing]
+    })
     if (!files.length) return
     const usable = files.filter(isMediaFile)
     setLeftOut(files.length - usable.length)
@@ -300,12 +335,14 @@ export default function ImportDialog({
       const control = new AbortController()
       readingRef.current = control
       const failed: string[] = []
+      const visited = new Set<string>()
       let shownAt = 0
       try {
         const files = await readFiles({
           signal: control.signal,
           onUnreadable: (path) => failed.push(path),
           onProgress: (found, folder) => {
+            visited.add(folder)
             const now = performance.now()
             if (now - shownAt < 100 || control.signal.aborted) return
             shownAt = now
@@ -313,8 +350,8 @@ export default function ImportDialog({
           },
         })
         if (control.signal.aborted) return
-        add(files, failed)
-        if (!files.some(isMediaFile))
+        add(files, failed, visited)
+        if (!failed.length && !files.some(isMediaFile))
           setFolderHint(t('There are no photos or videos in what you chose.'))
       } catch (error) {
         if (control.signal.aborted) return
@@ -521,7 +558,13 @@ export default function ImportDialog({
       }}
     >
       <ModalShell
-        title={t('Import photos')}
+        title={
+          projectId
+            ? projectName
+              ? t('Import photos into “{project}”', { project: projectName })
+              : t('Import photos into this project')
+            : t('Import photos into the library')
+        }
         steady={!touch}
         onClose={onClose}
         footerLeft={
@@ -552,12 +595,13 @@ export default function ImportDialog({
           )
         }
       >
+        {unreadable.length && !reading ? <UnreadableFiles paths={unreadable} /> : null}
         {reading ? (
           <ReadingFiles reading={reading} />
         ) : photos.length ? (
           <>
             <div className="mb-3 flex flex-wrap items-center gap-x-3 text-footnote">
-              <p className="flex-1 whitespace-nowrap text-[var(--text-muted,#6B645B)]">
+              <p className="flex-1 whitespace-nowrap text-text-muted">
                 {photos.length === chosen.length
                   ? mediaLabel(photos.map(({ file }) => file.name))
                   : t('{value} of {value2}', {
@@ -653,22 +697,12 @@ export default function ImportDialog({
           </p>
         ) : null}
         {leftOut && !reading ? (
-          <p role="status" className="mt-3 text-footnote text-[var(--text-muted,#6B645B)]">
+          <p role="status" className="mt-3 text-footnote text-text-muted">
             {count(
               leftOut,
               '1 file is no photo or video and was left out.',
               '{n} files are no photos or videos and were left out.'
             )}
-          </p>
-        ) : null}
-        {unreadable.length && !reading ? (
-          <p role="alert" className="mt-3 break-words text-footnote text-danger">
-            {unreadable.length > 3
-              ? t('Could not be read: {value} and {value2} more', {
-                  value: unreadable.slice(0, 3).join(', '),
-                  value2: unreadable.length - 3,
-                })
-              : t('Could not be read: {value}', { value: unreadable.slice(0, 3).join(', ') })}
           </p>
         ) : null}
       </ModalShell>

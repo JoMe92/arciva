@@ -21,12 +21,14 @@ function useSending(send: () => Promise<void>) {
     ) : null,
     submit: async (event: React.FormEvent) => {
       event.preventDefault()
+      if (pending) return
       setPending(true)
       setError(null)
       try {
         await send()
       } catch (reason) {
         setError((reason as Error).message)
+      } finally {
         setPending(false)
       }
     },
@@ -60,6 +62,7 @@ export function NameDialog({ visit, sender }: { visit: Visit; sender?: string })
             <input
               autoFocus
               autoComplete="name"
+              readOnly={pending}
               maxLength={60}
               value={name}
               onChange={(event) => setName(event.target.value)}
@@ -76,11 +79,13 @@ export function NameDialog({ visit, sender }: { visit: Visit; sender?: string })
 
 /** What sending means, and afterwards that it has worked. */
 export function SendDialog({
+  open,
   visit,
   gallery,
   chosen,
   onClose,
 }: {
+  open: boolean
   visit: Visit
   gallery: Gallery
   chosen: number
@@ -88,7 +93,12 @@ export function SendDialog({
 }) {
   const formId = useId()
   const [message, setMessage] = useState('')
-  const { pending, error, submit } = useSending(() => visit.send(message.trim()))
+  const { pending, error, submit } = useSending(async () => {
+    await visit.send(message.trim())
+    setMessage('')
+  })
+  // Keep the draft and any outstanding request while the dialog is closed.
+  if (!open) return null
   const { sender, selection_limit: limit, comments_allowed, me } = gallery
   const who = sender || t('The photographer')
 
@@ -122,7 +132,7 @@ export function SendDialog({
             ? count(chosen, 'Send {n} photo', 'Send {n} photos')
             : t('Send without photos')
       }
-      primaryDisabled={pending}
+      primaryDisabled={pending || visit.unsaved}
     >
       <form id={formId} onSubmit={submit} className="space-y-3">
         <p className="text-body">
@@ -157,6 +167,7 @@ export function SendDialog({
             <textarea
               rows={4}
               maxLength={2000}
+              readOnly={pending}
               value={message}
               onChange={(event) => setMessage(event.target.value)}
               {...field}

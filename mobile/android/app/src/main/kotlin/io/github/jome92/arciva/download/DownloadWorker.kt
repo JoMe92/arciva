@@ -41,6 +41,7 @@ class DownloadWorker(context: Context, parameters: WorkerParameters) : LongWorke
 
     override fun doWork(): Result {
         if (Downloads.find(applicationContext, id) == null) return Result.success()
+        if (Server.isParked(applicationContext)) return Result.retry()
         return keptRunning(::load)
     }
 
@@ -130,7 +131,7 @@ class DownloadWorker(context: Context, parameters: WorkerParameters) : LongWorke
         lookedAt = now
         val data = PhoneData.of(applicationContext)
         val isMetered = data.status().network.metered
-        mayGoOn = (!isMetered || isAny && !data.isForbidden) &&
+        mayGoOn = !Server.isParked(applicationContext) && (!isMetered || isAny && !data.isForbidden) &&
             Downloads.find(applicationContext, id) != null && !Offline.isLoggingOut(applicationContext)
         return mayGoOn
     }

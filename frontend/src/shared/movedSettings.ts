@@ -23,8 +23,11 @@ export const MOVES: readonly string[] = [
   'workspace-edit-groups',
   'workspace-edit-tab',
   'workspace-export-last',
+  'workspace-export-last-device',
   'workspace-export-presets',
+  'workspace-hidden-effects',
   'workspace-hsl-color',
+  'workspace-layer-effects',
   'workspace-levels-channel',
   'workspace-mask-display',
   'workspace-new-layer',
@@ -44,6 +47,8 @@ export const STAYS: readonly string[] = [
   'arciva:unsaved:',
   // The next server may be a newer one.
   'arciva:server-is-old',
+  // Update reminders can name the owner and the release offered by this server.
+  'arciva:update:',
   'arciva-welcomed-',
   'arciva-phone-ai-asked-',
   'arciva-phone-ai-no-',

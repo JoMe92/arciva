@@ -94,6 +94,33 @@ After an export as image files, the dialog SHALL offer the share sheet of the de
 - **WHEN** the browser cannot share the file
 - **THEN** the file is downloaded at once and only the download is offered
 
+### Requirement: Sharing a draft or social media image
+When sharing an exported draft, a social media image or a series fails, the dialog SHALL keep the finished files for the current settings and show the failure. It SHALL offer a retry and an explicit download. Cancelling the share sheet SHALL leave the dialog open without an error or download.
+
+#### Scenario: The device refuses a file
+- **WHEN** the user chooses "Share or save" and the device refuses the share
+- **THEN** nothing is downloaded and "Try again" shares the same files without creating them again
+- **AND** "Download" saves those files only when chosen
+
+#### Scenario: Changed settings
+- **WHEN** the user changes the format after a failed share
+- **THEN** the old files are no longer offered for retry or download
+
+### Requirement: Download feedback in the phone app
+The app SHALL announce a saved file only after the device confirms the save. For a download over mobile data it SHALL announce the start only after permission and the request to the device. A failure SHALL remain visible and accessible until dismissed or retried, with a way to try again when possible.
+
+#### Scenario: The phone cannot save a file
+- **WHEN** saving an exported image fails and the user chooses "Try again" after closing the export dialog
+- **THEN** the app tries to save the same image again and reports success only once the phone confirms it
+
+#### Scenario: The app cannot check the network or get permission
+- **WHEN** the user retries a download that could not start
+- **THEN** the app checks whether it may use mobile data for that file again before starting the download
+
+#### Scenario: Cancel the mobile data question
+- **WHEN** the user declines to use mobile data
+- **THEN** no download starts and the app announces neither success nor failure
+
 ### Requirement: Fast exports
 Exported photos SHALL be encoded by native code, with the color profile of the original and full color resolution. Transparency SHALL be kept in PNG, TIFF and AVIF and shown in white in JPEG.
 
@@ -113,7 +140,7 @@ Photos SHALL be exportable as AVIF, with the quality that the user chooses, and 
 - **THEN** the AVIF file is smaller
 
 ### Requirement: Export by purpose
-The export SHALL offer the purposes "To share" (JPEG, long edge 2048 px), "Full size" (JPEG) and "To edit further" (TIFF), and the presets of the user. It SHALL start with the choice of the last export. All single settings SHALL be available in a section that is closed at first.
+The server export SHALL offer the purposes "To share" (JPEG, long edge 2048 px), "Full size" (JPEG) and "To edit further" (TIFF), and the presets of the user. It SHALL start with the choice of the last server export. All single settings SHALL be available in a section that is closed at first.
 
 #### Scenario: Small phone
 - **WHEN** a user opens the export on a phone with 360×640
@@ -134,6 +161,19 @@ The export SHALL offer the purposes "To share" (JPEG, long edge 2048 px), "Full 
 #### Scenario: Own preset
 - **WHEN** a user saves the settings as a preset
 - **THEN** the preset is offered next to the purposes and can be deleted
+
+### Requirement: Export on the phone
+When the phone makes the files for a project, the dialog SHALL explain why and offer separate JPEGs with edits, without location. It SHALL show the available size limits, offer only JPEG quality and longest side, and show only purposes and presets whose settings the phone can apply in full. Hidden settings MUST NOT affect validation or be overwritten by a phone export. The dialog SHALL announce changes between phone and server export and remember the last choices separately.
+
+#### Scenario: One photo is only on the phone
+- **WHEN** a selection includes a photo only the phone has
+- **THEN** the phone exports the whole selection as JPEG, with up to 24 megapixels from originals on the phone or 2048 px from previews
+- **AND** a preset for JPEG quality and size is available, while a JPEG preset with a watermark or location is absent
+
+#### Scenario: Connection lost and restored
+- **WHEN** the server becomes unreachable while a user is setting up a PNG export with a contact sheet
+- **THEN** the open dialog offers the phone's JPEG choices and leaves the server settings intact
+- **AND** when the server can export all the photos again, the dialog restores PNG and the contact sheet even if the user changed a phone setting
 
 ### Requirement: Download all originals
 The application SHALL offer all originals of the library, except those in the trash, as one ZIP archive with a folder for each day the photos were taken. The archive SHALL be written while it is sent, without a copy on the server or in the memory of the browser, and its size SHALL be known from the start. An interrupted download SHALL continue where it stopped, as long as the photos are the same.
@@ -207,11 +247,19 @@ With several photos selected, a user SHALL be able to make an image for each pho
 - **THEN** each photo fills its place, and its edges may be cut off
 
 ### Requirement: Social media image on phones
-On phones, the preview, all formats, the background and the button of the social media image SHALL be visible without scrolling, in portrait and in landscape. If the device can share files, a touch device SHALL offer the share sheet.
+On phones at the standard text size, the preview, all formats, the background and the button of the social media image SHALL be visible without scrolling, in portrait and in landscape. If the device can share files, a touch device SHALL offer the share sheet.
 
 #### Scenario: Small phone
 - **WHEN** a user opens the social media image on a phone with 360×640
 - **THEN** the preview, the formats, the background and "Share or save" are visible
+
+#### Scenario: Turn the phone
+- **WHEN** a user chooses a ratio and background on a 390×844 phone and turns it to 844×390
+- **THEN** the preview, all five ratios, the background colours and the main action remain visible with the same choices and keyboard focus
+
+#### Scenario: Larger text
+- **WHEN** the user doubles the size of the text and the choices no longer fit together
+- **THEN** the dialog can scroll to reveal every control, including its main action, without shrinking touch targets
 
 ### Requirement: Corrected dates in exports
 Exported photos SHALL carry the corrected capture date.

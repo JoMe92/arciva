@@ -127,6 +127,38 @@ class User(Base):
     analog_tools: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
 
 
+class LibraryRevision(Base):
+    """The order of one account. A fresh value invalidates all earlier anchors."""
+
+    __tablename__ = "library_revisions"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    revision: Mapped[uuid.UUID] = mapped_column(GUID, nullable=False)
+
+
+class ScoreRevision(Base):
+    """AI scores can change while the order of the library remains the same."""
+
+    __tablename__ = "score_revisions"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    revision: Mapped[uuid.UUID] = mapped_column(GUID, nullable=False)
+
+
+@event.listens_for(Base.metadata, "after_create")
+def _library_triggers(metadata: Any, conn: Any, tables: list[Any], **_: Any) -> None:
+    # Tools and tests build fresh databases from the models alone. On an upgrade
+    # schema_utils first has to add the columns that the triggers read.
+    if Asset.__table__ in tables and LibraryRevision.__table__ in tables:
+        from .library_triggers import create_missing
+
+        create_missing(conn)
+
+
 class UserSession(Base):
     __tablename__ = "user_sessions"
 
@@ -473,10 +505,10 @@ class Asset(Base):
     kind_by: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
     # The user wants to keep it, so that no analysis suggests to delete it.
     keep: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
-    # The AI needs at least this answer, "photos" or "yes", because of another file of the
-    # shot or a source of the merged photo that is gone by now. "said" was "yes" before the
-    # user said what this photo shows, and "doubt" is "yes" until the user says that it is
-    # not from a phone. See `ai_consent`.
+    # The AI needs at least this answer, "photos" or "yes", because of another file
+    # of the shot or a source of the merged photo that is gone by now. "said" was
+    # "yes" before the user said what this photo shows, and "doubt" is "yes" until
+    # the user says that it is not from a phone. See `ai_consent`.
     needs_consent: Mapped[Optional[str]] = mapped_column(String(8), nullable=True)
     # True until the edits that the phone has announced with the upload are here.
     edits_pending: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
@@ -682,7 +714,7 @@ class ProjectAsset(Base):
             sqlite_where=text(CHOSEN),
             postgresql_where=text(CHOSEN),
         ),
-        # All photos of a project in the order in which `ix_assets_row_source` has them, so that
+        # All photos of a project in the order of `ix_assets_row_source`, so that
         # a hard disk reads both from the start to the end.
         Index(
             LISTED_LINKS,
@@ -1104,6 +1136,17 @@ class Gallery(Base):
         JSON().with_variant(JSONB, "postgresql")
     )
     feedback_number: Mapped[Optional[int]] = mapped_column(Integer)
+    #: Retired hosts can have issued the same visitor and comment IDs as a new host.
+    feedback_id_base: Mapped[int] = mapped_column(
+        BigInteger, default=0, server_default="0"
+    )
+    #: Local cursor across both the visitor tables and the last hosted snapshot.
+    feedback_revision: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0"
+    )
+    feedback_checked_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True)
+    )
     #: The owner has not looked at it.
     feedback_new: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
     #: The gallery whose selection this one delivers, finished. It may be gone.
@@ -1139,6 +1182,8 @@ class GalleryMark(Base):
     number: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
     chosen: Mapped[bool] = mapped_column(Boolean, nullable=False)
     stars: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: Version the visitor rated. Empty for unrated and legacy marks.
+    version: Mapped[Optional[int]] = mapped_column(Integer)
 
 
 class GalleryComment(Base):
@@ -1254,7 +1299,7 @@ class AgentTurn(Base):
 
 
 class AgentOrder(Base):
-    """A change of many photos that the assistant has begun, see services/agent_orders."""
+    """Changes the assistant began on many photos. See services/agent_orders."""
 
     __tablename__ = "agent_orders"
     __table_args__ = (

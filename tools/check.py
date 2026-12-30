@@ -1,6 +1,8 @@
 """Plan and run focused checks from the repository root. See Contributing."""
 
 import argparse
+from contextlib import ExitStack
+import errno
 import os
 from pathlib import Path
 import shlex
@@ -11,9 +13,19 @@ import time
 DESIGN = "src/design-system/__tests__/"
 RULES = {DESIGN + "rules.test.ts", DESIGN + "ruleNumbers.test.ts"}
 BACKEND = "backend/tests/"
-CONTROLS = BACKEND + "test_agent_tools.py::test_explains_only_controls_that_exist"
-TRANSLATIONS = BACKEND + "test_translations.py"
+TEXTS = BACKEND + "test_translations.py"
+CONTROLS = "TestControls"
+TRANSLATIONS = "TestTranslations"
 PNPM = ["pnpm", "--filter", "./frontend"]
+
+
+def python() -> str:
+    """The active environment, or else the one of this checkout."""
+    if sys.prefix != sys.base_prefix or "CONDA_PREFIX" in os.environ:
+        return sys.executable
+    own = Path(__file__).resolve().parents[1] / ".venv"
+    candidates = [own / "bin" / "python", own / "Scripts" / "python.exe"]
+    return next((str(p) for p in candidates if p.exists()), sys.executable)
 
 
 def git(*args: str) -> str:
@@ -38,6 +50,8 @@ def external_tests(paths: set[str], modified: set[str]) -> set[str]:
     """Vitest also reads a few files outside frontend/."""
     tests: set[str] = set()
     for path in paths:
+        if path == "docs/user-guide/shortcuts.md":
+            tests.add("src/shared/__tests__/shortcuts.test.ts")
         if path.startswith("docs/design-system/"):
             tests.update(RULES | {DESIGN + "designSystem.test.ts"})
         # Both rules only check that a test named in the guide exists.
@@ -94,38 +108,60 @@ def plan(paths: set[str], modified: set[str], selected: set[str]) -> list[list[s
     backend = {p for p in tests if backend_test(p)}
     frontend = {p.removeprefix("frontend/") for p in tests if frontend_test(p)}
     commands: list[list[str]] = []
-    python = {p for p in paths if p.startswith("backend/") and p.endswith(".py")}
+    sources = {p for p in paths if p.startswith("backend/") and p.endswith(".py")}
     scripts = {
         p
         for p in paths
         if p.startswith("frontend/src/") and p.endswith((".ts", ".tsx"))
     }
-    if python and not backend:
+    if sources and not backend:
         raise ValueError("Add a relevant backend test file or run the full checks.")
     if scripts and not frontend:
         raise ValueError("Add a relevant frontend test file or run the full checks.")
 
-    if files := sorted(python & existing):
-        commands.extend([["black", "--check", *files], ["flake8", *files]])
+    if files := sorted(sources & existing):
+        commands.extend(
+            [
+                [python(), "-m", "black", "--check", *files],
+                [python(), "-m", "flake8", "--config=backend/.flake8", *files],
+            ]
+        )
     if files := sorted(scripts & existing):
         commands.append(
             [*PNPM, "exec", "eslint", *(p.removeprefix("frontend/") for p in files)]
         )
 
     # The assistant reads labels from application sources, not from tests.
-    if (
-        any("/__tests__/" not in p for p in scripts)
-        and CONTROLS.split("::")[0] not in backend
-    ):
-        backend.add(CONTROLS)
+    texts = []
+    if any("/__tests__/" not in p for p in scripts):
+        texts.append(CONTROLS)
     if any(
-        p.startswith(("frontend/src/locales/", "mobile/android/app/src/main/kotlin/"))
+        p.startswith(
+            (
+                "frontend/src/locales/",
+                "mobile/android/app/src/main/kotlin/",
+                "mobile/android/app/src/main/res/values",
+                "mobile/ios/App/",
+            )
+        )
         or p in {"native/src/profiles.json", "backend/app/knowledge/film_profiles.json"}
         for p in paths
     ):
-        backend.add(TRANSLATIONS)
+        texts.append(TRANSLATIONS)
+    if backend == {TEXTS}:
+        commands.append(
+            [sys.executable, "-m", "unittest", "backend.tests.test_translations"]
+        )
+        backend.clear()
+    elif texts and TEXTS not in backend:
+        # Keep a mixed run in one pytest process. A frontend checkout needs only Python.
+        if backend:
+            backend.update(f"{TEXTS}::{case}" for case in texts)
+        else:
+            cases = [f"backend.tests.test_translations.{case}" for case in texts]
+            commands.append([sys.executable, "-m", "unittest", *cases])
     if backend:
-        commands.append([sys.executable, "-m", "pytest", "-q", *sorted(backend)])
+        commands.append([python(), "-m", "pytest", "-q", *sorted(backend)])
     frontend.update(external_tests(paths, modified))
     if frontend:
         commands.append([*PNPM, "test", "--run", "--maxWorkers=2", *sorted(frontend)])
@@ -136,14 +172,65 @@ def plan(paths: set[str], modified: set[str], selected: set[str]) -> list[list[s
     ):
         commands.append(["npm", "--prefix", "website", "test"])
     if paths & {"tools/check.py", "tools/test_check.py"}:
-        commands.append([sys.executable, "-m", "unittest", "tools.test_check"])
+        commands.append([python(), "-m", "unittest", "tools.test_check"])
     return commands
+
+
+def reserve(fd: int) -> bool:
+    """One cooperating run across worktrees. Closing the file releases the lock."""
+    try:
+        if os.name == "nt":
+            import msvcrt
+
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as error:
+        if error.errno in (errno.EAGAIN, errno.EACCES):
+            return False
+        raise
+    return True
+
+
+def run(commands: list[list[str]], *, preview: bool, if_idle: bool) -> int:
+    with ExitStack() as stack:
+        if if_idle and not preview:
+            folder = Path(git("rev-parse", "--git-common-dir").strip())
+            lock = stack.enter_context((folder / "arciva-check.lock").open("a+b"))
+            lock.seek(0)
+            if not reserve(lock.fileno()):
+                print(
+                    "Another shared check is running. No checks ran.", file=sys.stderr
+                )
+                return 75
+        for command in commands:
+            print("+", shlex.join(command), flush=True)
+            if not preview:
+                started = time.monotonic()
+                result = subprocess.run(command)
+                print(f"{time.monotonic() - started:.1f}s", flush=True)
+                if result.returncode:
+                    return result.returncode
+    return 0
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument(
         "--base", default="origin/develop", help="compare from merge base"
+    )
+    scope.add_argument(
+        "--focus",
+        action="store_true",
+        help="run only the named test files while editing",
+    )
+    parser.add_argument(
+        "--if-idle",
+        action="store_true",
+        help="exit 75 if another --if-idle run holds the slot",
     )
     parser.add_argument("--plan", action="store_true", help="only show commands")
     parser.add_argument("--frontend-pr", action="store_true", help=argparse.SUPPRESS)
@@ -157,6 +244,12 @@ def main() -> int:
     for path in selected:
         if not (backend_test(path) or frontend_test(path)) or not Path(path).is_file():
             parser.error(f"Expected an existing test file, got {path}")
+    if args.focus:
+        if not selected:
+            parser.error("--focus needs at least one test file.")
+        commands = plan(set(), set(), selected)
+        return run(commands, preview=args.plan, if_idle=args.if_idle)
+
     start = git("merge-base", args.base, "HEAD").strip()
     paths, modified = changed_files(start)
     try:
@@ -172,15 +265,8 @@ def main() -> int:
             "Check native, mobile, packaging and workflow changes separately.",
             flush=True,
         )
-    for command in [["git", "diff", "--check", start], *commands]:
-        print("+", shlex.join(command), flush=True)
-        if not args.plan:
-            started = time.monotonic()
-            result = subprocess.run(command)
-            print(f"{time.monotonic() - started:.1f}s", flush=True)
-            if result.returncode:
-                return result.returncode
-    return 0
+    commands.insert(0, ["git", "diff", "--check", start])
+    return run(commands, preview=args.plan, if_idle=args.if_idle)
 
 
 if __name__ == "__main__":

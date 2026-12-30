@@ -22,6 +22,13 @@ if (!isNative()) {
       .then(({ registerSW }) => {
         registerSW({
           immediate: true,
+          onRegisteredSW: (_, registration) => {
+            if (registration) {
+              window.setInterval(() => {
+                void registration.update().catch(() => undefined)
+              }, 24 * 60 * 60 * 1000)
+            }
+          },
           // Without this, the page reloads by itself in the middle of somebody's work.
           onNeedReload: () => announceNewVersion(() => window.location.reload()),
           onOfflineReady() {

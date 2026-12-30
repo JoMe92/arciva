@@ -23,14 +23,16 @@ The interface has the address `https://arciva.invalid` as long as there is no se
 | Call | Answer |
 | --- | --- |
 | `state` | `alone` opens the local library. Otherwise Android offers the phone or a server. Older apps without this call still ask for an address. When `canConnect` is false the app opens its own library directly and has no server form |
-| `state` with a server | Only the page of the login asks: `{before}` is true if the app was used without a server and will be again after `disconnect`. The button there then leads back to this phone |
+| `state` with a server | `before` is true if the app was used without a server and will be again after `disconnect`. The button there then leads back to this phone |
 | `connect({address, settings})`, `disconnect({settings, alone})` | `settings` are the values of the interface that move to the next address, `null` for one that is not set. The app saves them in one step with the address, and puts them into the storage of the next page before anything of it runs. With `alone`, the library of the phone is what comes next |
+| `state` on Android | `canSwitch` means a server is configured. `parked` and `alone` are true while the user is in Phone with that server saved. No switch if these fields are missing |
+| `switchLibrary({phone, settings})` | Reopens Phone or Cloud with the same server configuration and login. Requires `canSwitch` and an actual change. The settings omit the photo source filter. No logout, transfer of work or change to the backup rules |
 | `startAlone` | The user has chosen it. Refused while the app has a server |
 
 - With `alone`, `GET /auth/me` is answered by the local library with the user `this-phone`, who has no email. Nobody logs in or out. In the app, the rules and copies of this user have the owner `""`.
 - **Arciva sends nothing from the phone.** `ServerRequests` answers 504 to everything that is not part of the app itself, whatever its address, and the WebView blocks the network. Older WebViews let a WebSocket out nevertheless, so each file of the app also carries a content security policy that only allows the app itself. The interface does not ask: `canDo()` is false for everything that needs a server, and pages that do say so. What is asked nevertheless gets 501 from the local library.
 - **The WebView by itself** asks a server of Google about each new form, and `ServerRequests` does not hear of it. `WayOut.kt` closes its way to the network with `ProxyController` as long as there is no server, and opens it when one is connected. Requests of the page wait until the WebView has confirmed the change, 20 seconds at most. After that, there is a page of the app that says why nothing is shown. The app does not use this way for its own requests, such as those that look for a server. Safe Browsing is off without a server, because the services of Google Play look up the addresses for it, past the proxy.
-- With a server and a login, `state` is never asked, and nothing of this is seen.
+- While parked, the app refuses `connect` and `disconnect`. Return to Cloud to manage the server.
 
 ## Local JPEG export
 
@@ -134,7 +136,7 @@ One SQLite file, whose tables the app makes and upgrades, as the backup reads so
 | `facts` | `scope`, `name`, `value`. Primary key: the first two |
 | | Without a server, `left/<project>/<photo>` says that the user has taken the photo out of the project. The value has its marks and changes in JSON, in case it comes back. The interface writes it. The app reads it for the backup, and moves it if the photo gets another ID. `deleted/<project>` says that the project was deleted. It does not go to an account |
 | `photos` | `id` (primary key), `scope`, `state` (`here`, `gone`, `removed`, `trashed`, `deleted`, `old`), `sha256`, `name`, `type`, `size`, `width`, `height`, `taken`, `added`, `album`, `kind`, `rule`, `replacedBy`, `onServer` (0 or 1), `fileDate`. If the app has read the date in the file, `taken` is that one, and `fileDate` is what the gallery says. Otherwise `fileDate` is null. Whether two rows are the same photo is only decided by the date of the gallery |
-| `places` | `photo`, `volume`, `mediaId`, `folder`, `name`, `size`, `taken`, `version`, `dated`. Primary key: `volume`, `mediaId`. A photo can have several. `taken` is what the gallery says. `dated` is null if Android knows when the photo was taken. Otherwise it is 0 until the app has read the date in the file, and 1 afterwards |
+| `places` | `photo`, `volume`, `mediaId`, `folder`, `name`, `size`, `taken`, `version`, `dated`. Primary key: `volume`, `mediaId`, `photo`. A photo can have several. `taken` is what the gallery says. `dated` is null if Android knows when the photo was taken. Otherwise it is 0 until the app has read the date in the file, and 1 afterwards |
 | `projects` | `id` (primary key), `scope`, `title`, `dataJson`, `createdAt`, `updatedAt`, `confirmed` (0 or 1), `gone` (0 or 1) |
 | `inProjects` | `project`, `photo`, `rating`, `label`, `flag`, `editsJson`, `addedAt`, `updatedAt`. Primary key: the first two |
 | `changes` | `id` (primary key), `scope`, `kind`, `project`, `photo`, `dataJson`, `at`. All that waits for the server, also for photos of the server |
@@ -153,7 +155,7 @@ One SQLite file, whose tables the app makes and upgrades, as the backup reads so
 - Rows are objects with the names of the columns. Long lists are read in pages.
 - Android 8 has SQLite 3.18: no `ON CONFLICT … DO UPDATE`, no `RETURNING`, no window functions.
 - `run` sees the rows of all scopes. The interface limits each statement to its scope, and keeps the library of another account hidden.
-- One file of the gallery has one row in `places`, in the library that is used now. If another library is used again, `refresh()` finds its files again.
+- Each library can have one row in `places` for the same gallery file. The scope comes from `photos`. Refreshing a library preserves the other libraries’ rows.
 - If the server names an ID that a photo of another scope has, the row keeps its own ID.
 - After `photoId`, the interface writes nothing with the old ID. A list in `dataJson` can name a photo twice after two rows became one.
 - `album` is the ID of the album, as in the rules.
@@ -252,7 +254,7 @@ JSON in UTF-8, written and read by `editsFile.ts`. Times are milliseconds.
 | `release({id})` | The action is over |
 | `has({paths})` | `{here: [path, …]}`: those of these pictures that are on this phone. `paths` are the addresses from the lists, at most 1,000 at once |
 | `keep({…, small})` | As before. `small` says that `pictures` has only the small ones, and comes back in `projects` of the status |
-| `photos()` | `{ids, projects}`: the photos whose smallest picture is on this phone, and for each project whose list the app has kept how many of them it has. For the filter "Only on this phone" and the list of projects, which do not know the addresses of all pictures |
+| `photos()` | `{ids, projects}`: the photos whose smallest picture is on this phone, and for each project whose list the app has kept how many of them it has. For the filter "With a picture on this phone" and the list of projects, which do not know the addresses of all pictures |
 | `load({paths})` | Loads these pictures because the user asked for them, also in `saving`, not with `nothing`. Answers `{loaded, failed, skipped, full}` when it is done. `full`: the phone has no space to keep more, so the rest is `skipped` and costs nothing. They count for the month, and if its amount is reached on the way, the rest is `skipped`. If it was used up before, the user has seen that and asks all the same |
 
 Event of the window `arciva:data` with `data`, whenever `state`, `reason`, `network` or `allowed` changes. Event `arciva:pictures` with `{paths}` after pictures came to the phone, at most once a second. The app may forget old pictures at its start only, so `has` stays right while the page is open.

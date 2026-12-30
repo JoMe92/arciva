@@ -18,16 +18,17 @@ router = APIRouter(prefix="/v1/processing", tags=["processing"])
 
 
 async def processing_state(
-    db: AsyncSession, current_user: models.User
+    db: AsyncSession, current_user: models.User, *, waiting: int | None = None
 ) -> schemas.ProcessingState:
-    waiting = await db.scalar(
-        select(func.count(models.Asset.id)).where(
-            models.Asset.user_id == current_user.id,
-            models.Asset.status.in_(
-                (models.AssetStatus.QUEUED, models.AssetStatus.PROCESSING)
-            ),
+    if waiting is None:
+        waiting = await db.scalar(
+            select(func.count(models.Asset.id)).where(
+                models.Asset.user_id == current_user.id,
+                models.Asset.status.in_(
+                    (models.AssetStatus.QUEUED, models.AssetStatus.PROCESSING)
+                ),
+            )
         )
-    )
     uploading = await db.scalar(
         select(func.count(models.Asset.id)).where(
             models.Asset.user_id == current_user.id,

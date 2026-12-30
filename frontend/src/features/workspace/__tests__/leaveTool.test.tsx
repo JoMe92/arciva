@@ -1,4 +1,4 @@
-import { act, configure, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { listenForBack } from '../../../shared/back'
 import { openOutbox } from '../../../shared/saving/outbox'
@@ -50,6 +50,39 @@ afterEach(async () => {
   vi.restoreAllMocks()
 })
 
+it('steps through photos after rotation and leaves the active tool alone', async () => {
+  await openSmallProject(PHOTOS, { phone: true })
+  fireEvent.click((await screen.findAllByRole('img', { name: /a\.jpg/ }))[0])
+  await button(ARROW)
+  expect(screen.getAllByRole('button', { name: 'Next photo' })).toHaveLength(1)
+  Object.assign(window, { innerWidth: 844, innerHeight: 390 })
+  fireEvent.resize(window)
+  const header = within(screen.getByRole('banner'))
+  expect(header.getByRole('button', { name: 'Previous photo' })).toBeDisabled()
+  fireEvent.click(header.getByRole('button', { name: 'Next photo' }))
+  expect(await header.findByText('2 of 2')).toBeInTheDocument()
+  expect(header.getByRole('button', { name: 'Next photo' })).toBeDisabled()
+
+  await press('Edit')
+  fireEvent.click(header.getByRole('button', { name: 'Previous photo' }))
+  expect(await header.findByText('1 of 2')).toBeInTheDocument()
+  await startTool()
+  expect(screen.queryByRole('button', { name: 'Next photo' })).toBeNull()
+  await press('Remove')
+  expect(await header.findByRole('button', { name: 'Next photo' })).toBeEnabled()
+})
+
+it('steps through photos beside the count below the photo on a desktop', async () => {
+  await openSmallProject(PHOTOS)
+  fireEvent.keyDown(window, { key: 'd' })
+  const bar = within(screen.getByRole('group', { name: 'Cull' }))
+  fireEvent.click(bar.getByRole('button', { name: 'Next photo' }))
+  expect(await bar.findByText('2 of 2')).toBeInTheDocument()
+  expect(screen.getAllByRole('button', { name: 'Previous photo' })).toHaveLength(1)
+  fireEvent.keyDown(window, { key: 'f' })
+  expect(screen.queryByRole('button', { name: 'Previous photo' })).toBeNull()
+})
+
 it.each([
   ['the arrow', () => press(ARROW)],
   ['"Photos" in the navigation', () => press('Photos')],
@@ -94,15 +127,88 @@ it('leaves an open photo with one step after its tool was left on', async () => 
   expect(inGrid()).toBe(true)
 })
 
-it('ends the tool with its photo, also on a desktop', async () => {
+const editOnDesktop = async () => {
   await openSmallProject(PHOTOS)
   fireEvent.keyDown(window, { key: 'd' })
   fireEvent.keyDown(window, { key: 'q' })
+}
+
+const startOnDesktop = async () => {
+  await editOnDesktop()
   await startTool(false)
-  fireEvent.keyDown(window, { key: 'ArrowRight' })
-  await waitFor(async () => expect(await tool()).toHaveAttribute('aria-pressed', 'false'))
-  fireEvent.keyDown(window, { key: 'ArrowLeft' })
-  await settle()
+}
+
+it('keeps the photo and its tool until Escape gives the arrow keys back', async () => {
+  await startOnDesktop()
+  const first = await button(/^View a\.jpg/)
+  const second = await button(/^View b\.jpg/)
+  // The tool sees a real key on its way from the focused control to the page shortcuts.
+  const remove = await tool()
+  remove.focus()
+  const key = (event: KeyboardEventInit) => fireEvent.keyDown(document.activeElement!, event)
+  for (const event of [
+    { key: 'ArrowRight' },
+    { key: 'End' },
+    { key: '#', shiftKey: true, code: 'Digit3' },
+  ]) {
+    key(event)
+    expect(first).toHaveAttribute('aria-current', 'true')
+    expect(await tool()).toHaveAttribute('aria-pressed', 'true')
+  }
+  key({ key: 'Escape' })
+  expect(await tool()).toHaveAttribute('aria-pressed', 'false')
+  key({ key: 'ArrowRight' })
+  expect(second).toHaveAttribute('aria-current', 'true')
+})
+
+it('ends the tool when another photo is opened from the film strip', async () => {
+  await startOnDesktop()
+  await press(/^View b\.jpg/)
+  expect(await tool()).toHaveAttribute('aria-pressed', 'false')
+  await press(/^View a\.jpg/)
+  expect(await tool()).toHaveAttribute('aria-pressed', 'false')
+})
+
+it.each([
+  ['Retouch', 'Retouch'],
+  ['Collapse photo panel', 'Expand photo panel'],
+])('ends the tool when its controls disappear with %s', async (close, open) => {
+  await startOnDesktop()
+  await press(close)
+  expect(phoneBack()).toBe(false)
+  await press(open)
+  expect(await tool()).toHaveAttribute('aria-pressed', 'false')
+})
+
+it('ends the tool in photo-only view so one Escape brings back the controls', async () => {
+  await startOnDesktop()
+  fireEvent.keyDown(window, { key: 'f' })
+  expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull()
+  fireEvent.keyDown(window, { key: 'Escape' })
+  expect(await tool()).toHaveAttribute('aria-pressed', 'false')
+})
+
+it('ends picking a color when its controls disappear, but not with another section', async () => {
+  await editOnDesktop()
+  fireEvent.click(await screen.findByRole('tab', { name: 'Color' }))
+  await press('Point Color')
+  await press('Take a color')
+  await press('HSL')
+  await press('HSL')
+  expect(screen.getAllByText('Tap the color in the photo.').length).toBeGreaterThan(0)
+  fireEvent.click(await screen.findByRole('tab', { name: 'Light' }))
+  expect(phoneBack()).toBe(false)
+  fireEvent.click(await screen.findByRole('tab', { name: 'Color' }))
+  expect(await button('Take a color')).toBeEnabled()
+})
+
+it('ends retouching when a phone shows another tool in the same part', async () => {
+  await openSmallProject(PHOTOS, { phone: true })
+  await press('Edit')
+  await startTool()
+  await press('Layers')
+  expect(phoneBack()).toBe(false)
+  await press('Retouch')
   expect(await tool()).toHaveAttribute('aria-pressed', 'false')
 })
 

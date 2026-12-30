@@ -45,8 +45,10 @@ If the computer disappears in the middle, somebody else gets the photo after abo
 
 You need the same version of Arciva on both computers, and both must reach each other: in the same home network, or with Tailscale. Only the owner of the server can connect a computer.
 
-1. **On the server,** open Arciva and choose **Settings → Devices → Show devices → Connect a computer…**. Enter your password. An address and a code appear.
-2. **On the fast computer,** install the [desktop application](../desktop.md) and open it. Choose **Settings → Devices → Show devices**, and go to **Help another Arciva**.
+If the desktop application has no address for the other computer, check [Settings → Server → Phone and other devices](../desktop.md#phone-and-other-devices). You decide who can connect. If you run the server yourself and opened Arciva at `localhost`, reopen it at the address the other computer uses.
+
+1. **On the server,** open Arciva and choose **Settings → Server → Devices → Show devices → Connect a computer…**. Enter your password. An address and a code appear.
+2. **On the fast computer,** install the [desktop application](../desktop.md) and open it. Choose **Settings → Server → Devices → Show devices**, and go to **Help another Arciva**.
 3. Enter the address and the code there, and choose **Connect**.
 
 ![A window with an address and a code](images/devices-connect.webp "The code works once, for 10 minutes.")
@@ -55,7 +57,7 @@ That is all. From now on, the computer helps whenever it is on, also while the w
 
 ## See what happens
 
-**Settings → Devices → Show devices** on the server shows all computers, what is left to do, about how long it takes, and what each one has done today.
+**Settings → Server → Devices → Show devices** on the server shows all computers, what is left to do, about how long it takes, and what each one has done today.
 
 ![The server, two helpers and the work that is left](images/devices.webp "The page Devices")
 

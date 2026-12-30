@@ -46,7 +46,7 @@ import type { VersionsOf } from './VersionsTool'
 import { withoutGroup } from '../perspective/framing'
 import type { LineTool } from '../perspective/useLineTool'
 import type { ProfilePhoto } from './ProfileTool'
-import { LayersOfPhoto, MaskOfLayer } from './tools/LayersGroup'
+import { LayersOfPhoto, MaskOfLayer, WholeLayerOpacity } from './tools/LayersGroup'
 import { VersionsButton, VersionsGroup } from './tools/VersionsGroup'
 import { DevelopPart } from './parts/DevelopPart'
 import { LightPart } from './parts/LightPart'
@@ -63,6 +63,7 @@ import type { Look } from '../lookSteps'
 import { useServerIsOld } from '../../../shared/hooks/useServerIsOld'
 import { keyLabel } from '../../../shared/keyboard'
 import { t } from '../../../shared/i18n'
+import { scrollBehavior } from '../../../shared/showOpened'
 
 const TOOLS_ID = 'workspace-edit-tools'
 
@@ -219,7 +220,9 @@ function QuickFixPanelComponent({
   const hasMask = onLayer || lookingFor
   const [maskWanted, setMaskWanted] = useState(false)
   const maskTool =
-    local?.tool?.type === 'mask' || local?.tool?.type === 'object' ? local.tool : null
+    local?.tool?.type === 'mask' || local?.tool?.type === 'object' || local?.tool?.type === 'place'
+      ? local.tool
+      : null
   const [seenMaskTool, setSeenMaskTool] = useState(maskTool)
   // Whoever takes a tool for the mask, also with a key, wants to see what it can.
   if (maskTool !== seenMaskTool) {
@@ -253,7 +256,9 @@ function QuickFixPanelComponent({
   const changeTab = (next: ToolTab | 'mask') => {
     // Whoever goes on is done, and one step brings the earlier crop back.
     if (inCrop && next !== 'crop') crop?.onDone()
-    if (lines?.active && next !== 'crop') lines.close()
+    // The brush stays ready while adjusting the same layer.
+    if (showsMask && next !== 'mask' && maskTool && local?.part?.type !== 'brush')
+      local?.endTool()
     setMaskWanted(next === 'mask')
     if (next !== 'mask') setTab(next)
   }
@@ -282,14 +287,17 @@ function QuickFixPanelComponent({
     else if (compact && panel.parentElement) panel.parentElement.scrollTop = 0
     shownTab.current = shown
   }, [compact, tab, tool, photoId, showsMask, showToolRow])
+  const openLayerSliders = () => {
+    changeTab('light')
+    if (panelRef.current) panelRef.current.scrollTop = 0
+  }
   const onAuto = onLayer ? undefined : onAutoPhoto
   const chooseTool = (title: string, button: HTMLElement) => {
     if (inCrop && title !== tool) crop?.onDone()
-    if (lines?.active && title !== tool) lines.close()
     if (title === tool) showToolRow()
     rememberTool(tab, title)
     setTools(lastTools())
-    button.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: 'smooth' })
+    button.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: scrollBehavior() })
   }
 
   const controlsDisabled = !hasSelection || !quickFixState
@@ -321,6 +329,8 @@ function QuickFixPanelComponent({
       }
     return {
       onReset: () => {
+        // Like "None", remove each photo's own look, including its profile and layers.
+        if (group === 'look' && onApplyLook) return onApplyLook(null)
         if (onLayer)
           change(
             (prev) => withoutTool(prev, group),
@@ -353,7 +363,7 @@ function QuickFixPanelComponent({
             onClick={histogramSwitch.onToggle}
             aria-label={t('Histogram')}
             title={t('Histogram')}
-            className="icon-button border-transparent bg-transparent aria-pressed:bg-surface-muted"
+            className="icon-button icon-button--plain"
           >
             <HistogramIcon />
           </button>
@@ -456,7 +466,7 @@ function QuickFixPanelComponent({
         <div className={compact ? 'px-1' : 'px-4 py-2'}>{note}</div>
       ) : null}
       {disableMessage ? (
-        <div className="px-4 py-3 text-xs text-[var(--text-muted,#6B645B)]">{disableMessage}</div>
+        <div className="px-4 py-3 text-xs text-text-muted">{disableMessage}</div>
       ) : null}
 
       {!disableMessage && selectionCount > 1 ? (
@@ -480,8 +490,10 @@ function QuickFixPanelComponent({
       ) : null}
 
       {compact && onLayer && (showsMask || tool !== t('Layers')) ? (
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-[var(--border,#EDE1C6)] bg-[var(--sand-100,#F3EBDD)] px-4 py-1 text-xs text-[var(--text,#1F1E1B)]">
-          <span className="min-w-0 truncate">
+        <div
+          className={`flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-muted px-4 py-1 text-xs text-text ${barInside ? '' : 'sticky top-0 z-10'}`}
+        >
+          <span className="min-w-0 flex-1 basis-32 truncate">
             {t('Editing')} <strong>{local?.layer?.name}</strong>
           </span>
           <button
@@ -497,20 +509,14 @@ function QuickFixPanelComponent({
       {/* All of them stay here, and those that are not chosen show nothing: so they keep what was
           chosen in them. */}
       {showsMask ? <MaskOfLayer /> : null}
+      {onLayer && !showsMask && tab === 'light' ? <WholeLayerOpacity /> : null}
       <DevelopPart />
       <LightPart />
       <ColorPart />
       <CropPart />
       <DetailPart />
       <LooksPart />
-      <LocalPart
-        onMask={() => setMaskWanted(true)}
-        onWholePhoto={() => {
-          // It has no mask to change, and the list has no sliders.
-          setMaskWanted(false)
-          setTab('light')
-        }}
-      />
+      <LocalPart onMask={() => setMaskWanted(true)} onWholePhoto={openLayerSliders} />
 
       {barInside ? bar : null}
       {compact && !onLayer ? <VersionsGroup /> : null}
@@ -603,7 +609,7 @@ function QuickFixPanelComponent({
         {local && !disableMessage ? (
           // It stays in sight, so that nobody changes the whole photo by mistake.
           <div className="max-h-[65%] flex-shrink-0 overflow-y-auto border-b border-border-strong bg-surface-subtle px-4 py-1.5">
-            <LayersOfPhoto onWholePhoto={() => setMaskWanted(false)} />
+            <LayersOfPhoto onWholePhoto={openLayerSliders} />
           </div>
         ) : null}
         <div className="flex-shrink-0 px-2 py-1.5">{tabBar}</div>
@@ -635,7 +641,7 @@ function QuickFixPanelComponent({
                 type="button"
                 aria-pressed={tool === title}
                 onClick={(event) => chooseTool(title, event.currentTarget)}
-                className={`relative h-11 flex-shrink-0 px-2 text-[0.8125rem] font-semibold ${
+                className={`relative h-control min-w-control flex-shrink-0 px-2 text-[0.8125rem] font-semibold ${
                   tool === title
                     ? 'text-text shadow-[inset_0_-2px_0_var(--primary)]'
                     : 'text-text-muted'

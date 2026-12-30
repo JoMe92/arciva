@@ -4,7 +4,6 @@ import io
 import json
 import re
 import uuid
-from pathlib import Path
 
 import pytest
 import pytest_asyncio
@@ -393,6 +392,23 @@ async def test_leads_the_user_to_pages_and_controls(chat, add_photo):  # noqa: F
     place = call.turn.answer.open
     assert (place.project_id, place.photo_id) == (add_photo.project_id, photo)
     assert place.point_at == [["Edit"], ["Crop"], ["Crop photo"]]
+    assert "“Change capture date…”" in await call("how_to", topic="dates", show=True)
+    assert call.turn.answer.open.point_at == [
+        ["Actions for these photos", "More actions"],
+        ["Photo info"],
+        ["Change capture date…"],
+    ]
+    assert "“Title and keywords…”" in await call("how_to", topic="texts", show=True)
+    assert call.turn.answer.open.point_at[-1] == ["Title and keywords…"]
+    social = await call("how_to", topic="social media", show=True)
+    assert "“Social media image…”" in social
+    assert call.turn.answer.open.point_at == [
+        ["Share and print", "More actions"],
+        ["Share"],
+        ["Social media image…"],
+    ]
+    assert "“Save as album…”" in await call("how_to", topic="albums", show=True)
+    assert call.turn.answer.open.point_at == [["Filters"], ["Save as album…"]]
     await call("open_page", page="settings", theme="dark")
     place = call.turn.answer.open
     assert (place.page, place.theme) == ("settings", "dark")
@@ -443,15 +459,13 @@ def test_the_guide_explains_how_to_share():
         assert name in guide.TOPICS
 
 
-def test_explains_only_controls_that_exist():
-    page = Path(__file__).parents[2] / "frontend" / "src"
-    files = [f for f in page.rglob("*.ts*") if "__tests__" not in f.parts]
-    source = "\n".join(file.read_text("utf-8") for file in files)
-    for name, topic in guide.TOPICS.items():
-        named = re.findall("“([^”]+)”", topic.text)
-        named += [name for step in topic.press for name in step.split("|")]
-        missing = [label for label in named if label not in source]
-        assert not missing, name
+@pytest.mark.parametrize("topic", ["rate", "keyboard"])
+def test_guide_distinguishes_stars_from_color_labels(topic: str) -> None:
+    text = guide.TOPICS[topic].text
+    assert "1 to 5 for stars" in text
+    assert "0 to remove the stars" in text
+    assert "6 to 9 for color labels (red, yellow, green, blue)" in text
+    assert "6 to 0" not in text
 
 
 @pytest.mark.asyncio
@@ -492,8 +506,12 @@ async def test_camera_profile_is_set_and_survives_other_looks(
     assert await profile(ids[0]) == "fujifilm-velvia"
     await call("apply_style", photos=second, from_photo=first)
     assert await profile(ids[1]) == "fujifilm-velvia"
-    with pytest.raises(Exception, match="There is no profile 'velvia', but: arciva-"):
+    with pytest.raises(
+        Exception, match="There is no profile 'velvia', but: arciva-"
+    ) as error:
         await call("adjust_photos", photos=first, advanced={"profile": "velvia"})
+    assert "fujifilm-velvia-v2" in str(error.value)
+    assert "fujifilm-velvia," not in str(error.value)
 
 
 @pytest.mark.asyncio

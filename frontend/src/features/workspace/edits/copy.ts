@@ -1,7 +1,7 @@
 import { t } from '../../../shared/i18n'
 import { mirrorCrop, type MirrorAxis } from '../cropUtils'
 import type { FilmState } from '../film/types'
-import { combineLayers } from '../layers/layerState'
+import { combineLayers, isDrawn } from '../layers/layerState'
 import { hasQuickFixAdjustments, isQuickFixGroupDefault } from './compare'
 import { colorsChangeGrays, showInBlackWhite, withMixOf } from './colorOrGray'
 import { cloneQuickFixState, createDefaultQuickFixState, DEFAULT_STATE } from './defaults'
@@ -70,7 +70,13 @@ export function copyChangedGroups(
       next.look = { ...target.look, strength }
   }
   next.retouch = target.retouch
-  if (next.layers !== target.layers) next.layers = combineLayers(after.layers, target.layers)
+  if (next.layers !== target.layers) {
+    // Adding or retouching a portrait must leave other photos' gradients in place.
+    const portable = (state: QuickFixState) => state.layers.filter((layer) => !isDrawn(layer))
+    next.layers = deepEqual(portable(before), portable(after))
+      ? target.layers
+      : combineLayers(after.layers, target.layers)
+  }
   return cloneQuickFixState(next as QuickFixState)
 }
 
@@ -137,11 +143,17 @@ export function differsInFineDetail(before: QuickFixState, after: QuickFixState)
   return !deepEqual(before, after) && deepEqual(rest(before), rest(after))
 }
 
+// The menu only needs to know what would transfer. Applying the edits here
+// would clone every layer and even pick a new grain pattern on each photo step.
+const canCopyGroup = (state: QuickFixState, group: QuickFixGroupKey) =>
+  group === 'layers'
+    ? state.layers.some((layer) => !isDrawn(layer))
+    : !isQuickFixGroupDefault(state, group)
+
 /** Those that were changed in a photo. Repairs only fit the photo they were made for. */
 export function groupsToCopy(state: QuickFixState | null | undefined) {
-  if (!state) return []
-  const layers = withFraming(state, createDefaultQuickFixState()).layers
-  return COPIED_GROUPS.filter(({ group }) => !isQuickFixGroupDefault({ ...state, layers }, group))
+  if (!state || state === DEFAULT_STATE) return []
+  return COPIED_GROUPS.filter(({ group }) => canCopyGroup(state, group))
 }
 
 type Colored = Pick<QuickFixState, 'blackWhite'>
@@ -221,6 +233,11 @@ export const hasLook = (state: QuickFixState | null | undefined): state is Quick
     geometry: DEFAULT_STATE.geometry,
   })
 
+// These four groups stay with the target in withFraming unless explicitly chosen.
+const LOOK_GROUPS = COPIED_GROUPS.filter(
+  ({ group }) => !['film', 'calibration', 'crop', 'geometry'].includes(group)
+)
+
 /** Whether there are edits that suit other photos too. */
 export const hasPortableLook = (state: QuickFixState | null | undefined): state is QuickFixState =>
-  Boolean(state) && hasQuickFixAdjustments(withFraming(state!, createDefaultQuickFixState()))
+  !!state && state !== DEFAULT_STATE && LOOK_GROUPS.some(({ group }) => canCopyGroup(state, group))

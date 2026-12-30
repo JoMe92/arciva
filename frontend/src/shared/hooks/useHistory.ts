@@ -27,6 +27,18 @@ export function useHistory<T>() {
     [change]
   )
 
+  /** A delayed refusal can arrive after this item has moved to either stack. */
+  const discard = useCallback(
+    (item: HistoryItem<T>) => {
+      const { past, future } = latest.current
+      change({
+        past: past.filter((other) => other !== item),
+        future: future.filter((other) => other !== item),
+      })
+    },
+    [change]
+  )
+
   const undo = useCallback(
     (onStep?: (item: HistoryItem<T>) => void) => {
       const { past, future } = latest.current
@@ -55,6 +67,7 @@ export function useHistory<T>() {
 
   return {
     push,
+    discard,
     undo,
     redo,
     /** The step that undo would take back. */

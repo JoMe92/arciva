@@ -12,6 +12,7 @@ export function readConnectLink(text: string): { server: string; code: string } 
   }
 }
 
-/** Whether only this computer knows the server by this address. */
+/** App pages and loopback addresses cannot be opened from another device. */
 export const isOnlyHere = (address: string) =>
-  /^(localhost|127\.|\[::1\])/.test(new URL(address).host)
+  !/^https?:\/\//.test(address) ||
+  /^(localhost|127\.[\d.]+|0\.0\.0\.0|\[::1?\])$/.test(new URL(address).hostname)

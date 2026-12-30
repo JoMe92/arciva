@@ -2,6 +2,19 @@ import type { Texts } from '../../shared/i18n'
 
 /** Photos that only the phone has, and what waits on it. */
 const texts: Texts = {
+  'Your projects, ratings and edits stay on this phone. Choosing albums here does not turn on backup. Your existing backup resumes when you return to Cloud.':
+    'Deine Projekte, Bewertungen und Bearbeitungen bleiben auf diesem Handy. Wenn du hier Alben auswählst, richtest du keine Sicherung ein. Eine bestehende Sicherung läuft weiter, sobald du zur Cloud zurückkehrst.',
+  // features/phone/LibrarySwitch.tsx
+  'Photo library': 'Fotobibliothek',
+  Cloud: 'Cloud',
+  'Open phone photos': 'Handyfotos öffnen',
+  'Opening phone photos…': 'Handyfotos werden geöffnet…',
+  'Opening the cloud…': 'Cloud wird geöffnet…',
+  'Cloud paused': 'Cloud pausiert',
+  'Could not save your changes on this phone.':
+    'Deine Änderungen konnten nicht auf diesem Handy gespeichert werden.',
+  'Could not switch libraries. Try again.':
+    'Der Wechsel ist fehlgeschlagen. Versuch es noch einmal.',
   'Save to photos': 'In Fotos sichern',
   'Saved in the Arciva album.': 'Im Album „Arciva“ gespeichert.',
   'Save a copy in the Arciva album on this phone.':
@@ -13,6 +26,9 @@ const texts: Texts = {
   'They are saved on this phone. The first time, Arciva looks at all photos of the phone, which can take a minute.':
     'Sie sind auf diesem Handy gespeichert. Beim ersten Mal sieht Arciva alle Fotos des Handys durch, das kann eine Minute dauern.',
   // features/phone/PhoneAccess.tsx
+  'Choose albums': 'Alben auswählen',
+  'Your camera photos appear here automatically. Choose Albums for other folders.':
+    'Deine Kamerafotos erscheinen hier automatisch. Weitere Ordner wählst du unter „Alben“ aus.',
   'Arciva shows only the photos that you have selected. New ones do not come by themselves.':
     'Arciva zeigt nur die Fotos, die du ausgewählt hast. Neue kommen nicht von selbst dazu.',
   'Arciva may not see the photos of this phone yet.':
@@ -178,8 +194,8 @@ const texts: Texts = {
   'The photos stay in the gallery. Under “This phone”, you can bring them back with their stars and edits.':
     'Die Fotos bleiben in der Galerie. Unter „Dieses Handy“ kannst du sie mit Sternen und Bearbeitungen zurückholen.',
   'Also from this phone': 'Auch von diesem Handy',
-  'Needs Android 11 or newer. Delete them in the gallery app instead.':
-    'Braucht Android 11 oder neuer. Lösche sie stattdessen in der Galerie-App.',
+  'Only from Android 11, because older versions have no trash. Delete them in the gallery app instead.':
+    'Erst ab Android 11, denn ältere Versionen haben keinen Papierkorb. Lösche sie stattdessen in der Galerie-App.',
   'The photos go to the trash of this phone. Android asks you once more.':
     'Die Fotos kommen in den Papierkorb dieses Handys. Android fragt dich noch einmal.',
   'Delete from this phone…': 'Von diesem Handy löschen…',
@@ -286,12 +302,12 @@ const texts: Texts = {
     'Auto, Drehen und Objekterkennung brauchen einen Server.',
 
   // features/workspace/ExportDialog.tsx
-  'This phone makes JPEG files with your edits: from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Videos, watermarks and contact sheets need a server.':
-    'Dieses Handy erstellt JPEG-Dateien mit deinen Bearbeitungen: von seinen eigenen Fotos mit bis zu {DEVICE_MEGAPIXELS} Megapixeln, von allen anderen mit bis zu {DEVICE_EDGE} Pixeln. Videos, Wasserzeichen und Kontaktabzüge brauchen einen Server.',
-  '{n} photo is only on this phone, so the phone makes the files itself: JPEG with your edits, from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Videos, watermarks and contact sheets need the server.':
-    '{n} Foto ist nur auf diesem Handy. Deshalb erstellt das Handy die Dateien selbst: JPEG mit deinen Bearbeitungen, von seinen eigenen Fotos mit bis zu {DEVICE_MEGAPIXELS} Megapixeln, von allen anderen mit bis zu {DEVICE_EDGE} Pixeln. Videos, Wasserzeichen und Kontaktabzüge brauchen den Server.',
-  '{n} photos are only on this phone, so the phone makes the files itself: JPEG with your edits, from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Videos, watermarks and contact sheets need the server.':
-    '{n} Fotos sind nur auf diesem Handy. Deshalb erstellt das Handy die Dateien selbst: JPEG mit deinen Bearbeitungen, von seinen eigenen Fotos mit bis zu {DEVICE_MEGAPIXELS} Megapixeln, von allen anderen mit bis zu {DEVICE_EDGE} Pixeln. Videos, Wasserzeichen und Kontaktabzüge brauchen den Server.',
+  'This phone exports JPEG files with your edits.':
+    'Dieses Handy exportiert JPEG-Dateien mit deinen Bearbeitungen.',
+  '{n} photo is only on this phone. The phone exports all photos as JPEG with your edits.':
+    '{n} Foto ist nur auf diesem Handy. Das Handy exportiert alle Fotos als JPEG mit deinen Bearbeitungen.',
+  '{n} photos are only on this phone. The phone exports all photos as JPEG with your edits.':
+    '{n} Fotos sind nur auf diesem Handy. Das Handy exportiert alle Fotos als JPEG mit deinen Bearbeitungen.',
 
   // features/workspace/ProjectWorkspace.tsx
   'Masks and retouching were left out for photos that only this phone has.':
@@ -333,6 +349,7 @@ const texts: Texts = {
   'Not on this phone': 'Nicht auf diesem Handy',
 
   // components/ProjectTile.tsx
+  'on this phone': 'auf diesem Handy',
   '{n} on this phone': '{n} auf diesem Handy',
 
   // features/phone/MissingPicture.tsx
@@ -404,8 +421,10 @@ const texts: Texts = {
   'This phone has too little space left to keep more pictures.':
     'Auf diesem Handy ist zu wenig Platz, um weitere Bilder zu behalten.',
   'Pictures that are not on this phone': 'Bilder, die nicht auf diesem Handy sind',
-  '{n} photo here is only on the server.': '{n} Foto hier ist nur auf dem Server.',
-  '{n} photos here are only on the server.': '{n} Fotos hier sind nur auf dem Server.',
+  '{n} photo here has no picture on this phone.': '{n} Foto hier hat kein Bild auf diesem Handy.',
+  '{n} photos here have no picture on this phone.':
+    '{n} Fotos hier haben kein Bild auf diesem Handy.',
+  'With a picture on this phone': 'Mit Bild auf diesem Handy',
   '{n} picture could not be loaded.': '{n} Bild konnte nicht geladen werden.',
   '{n} pictures could not be loaded.': '{n} Bilder konnten nicht geladen werden.',
   'Load these {n} · about {size}': 'Diese {n} laden · etwa {size}',
@@ -422,6 +441,8 @@ const texts: Texts = {
   'Pictures are not loaded with mobile data.': 'Bilder werden mit mobilen Daten nicht geladen.',
 
   // pages/ThisPhone.tsx
+  'Arciva is still reading the gallery of this phone. Your photos will appear here.':
+    'Arciva liest noch die Galerie dieses Handys. Deine Fotos erscheinen hier.',
   'You use Arciva without a server. Arciva sends nothing from this phone, and there is no backup: your ratings, projects and edits are only here.':
     'Du nutzt Arciva ohne Server. Arciva sendet nichts von diesem Handy, und es gibt keine Sicherung: Deine Bewertungen, Projekte und Bearbeitungen sind nur hier.',
 

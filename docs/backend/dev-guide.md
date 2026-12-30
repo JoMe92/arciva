@@ -21,6 +21,16 @@ pixi run setup
 
 `backend/.env.example` stores the data in `~/arciva-data`. Without a `.env` file it goes to `.dev/app-data`. Both paths in the file must be absolute.
 
+### A worktree for tests
+
+```bash
+python3 tools/setup_worktree.py            # or only: backend, frontend
+```
+
+This makes a `.venv` with exactly the packages of the lockfiles and the native module, the ExifTool of the image, and `node_modules`, without starting anything. It needs [uv](https://docs.astral.sh/uv/), Rust and pnpm, and also works on arm64. The files come from the caches of uv and pnpm, and the native module of each state of `native/` is built only once and kept in `~/.cache/arciva-dev`. So the first worktree takes minutes, and the next ones seconds. Run it again after `git pull`, or after a change in `native/`, which it then builds with faster settings than a release. Everything in `~/.cache/arciva-dev` can be deleted at any time.
+
+`tools/check.py` uses this `.venv` by itself, unless another environment is active.
+
 ## Run
 
 ```bash
@@ -81,6 +91,20 @@ There is no migration tool. `ensure_base_schema()` in `backend/app/schema_utils.
 
 The list of a project is read from two indexes that have all its columns, `ix_assets_row_source` and `ix_project_assets_listed`. A new column of the list belongs there, too. A test fails otherwise. See [ADR-0014](../architecture/adrs/ADR-0014-lean-photo-list.md).
 
+The project API sets UTC timestamps on creation and changes so two projects created within one second can still be sorted newest first on SQLite. The phone and server use the ID to break exact ties. The session keeps the written values after commit, so creating or editing a project needs no second read of that row.
+
+The library [pages projects](../../backend/app/services/project_counts.py) by the latest live addition in `ix_project_assets_shown`, with the project ID to break ties. Select the page before counting photos. The overview and details count links in the index and subtract the few uploads that are duplicates or have stopped. An upload with an active writer still counts. The open list keeps a place for a stopped upload.
+
+The [automatic covers](../../backend/app/services/project_covers.py) share one query across all cards. The database ranks only picked photos, then uses `ix_project_assets_shown` to find the newest usable photo for each project without a pick. When a project needs several previews, look up sparse picks by link ID. If the ID list would grow past four times the preview limit, read picks in order of addition. Keep the tests for the query count in `test_projects.py` and the SQLite query plans in `test_photo_date.py` when changing the order.
+
+An open page asks for changes every few seconds. [Find changed IDs](../../backend/app/services/library.py) by timestamp before checking whether a photo belongs to the project. Removed links still signal a change. Apply the limit to distinct IDs, since one photo can change in more than one project. On SQLite, stream the branches with `UNION ALL` into `DISTINCT` so the limit can stop the scan. Use `UNION` on PostgreSQL to let the planner merge sorted rows from indexes. The project total counts live links in the index and subtracts temporary duplicates from uploads. This count still grows with project size. The library reuses the processing count for the worker status.
+
+When a [device sends changes](../../backend/app/services/device_changes.py), look up exact project and photo pairs. Independent lists of projects and photos can match thousands of unrelated links. Lock the metadata in a consistent order, skip the edits for a batch of ratings, and read versions for conflicts together. The [app queue](../../frontend/src/shared/saving/outbox.ts) tracks the rows touched since the last successful write. Acknowledging an older write must leave a newer edit in the queue.
+
+After restoring a project, [recount live links](../../backend/app/services/project_backup.py) for up to 500 photos per query. Scope the count to the account that owns the new project. A photo that is already in the library can belong to several projects.
+
+On worker recovery, [read the queue IDs together](../../backend/app/services/jobs.py). Paging by position can skip jobs as a worker takes them. Fetch at most 256 job bodies at a time. The list of IDs still needs memory proportional to the queue size.
+
 The SQL files in `backend/migrations/` are history and are not run.
 
 ### Measure with many photos
@@ -90,6 +114,8 @@ A query that is fast with your photos can take minutes with 300,000. This tool f
 ```bash
 python -m backend.tools.benchmark_library --folder /tmp/arciva-bench --photos 300000
 ```
+
+Add `--only jumps --rounds 30` to measure direct jumps with at least 5,101 photos. After the first 100 photos, it times the first window including the directory build, then 30 windows at 90% of the list and one compact request for the rest. It checks both windows against the IDs of the compact list and reports response sizes with gzip. These are local API calls without network latency or picture files. Use a fresh folder to change the number of photos.
 
 This one does the same for the pages of one large project, with RAW and JPEG pairs. It also counts how much of the database is read, which decides about the time on a hard disk, and measures with an empty cache:
 
@@ -149,6 +175,8 @@ pytest -q -m alone backend
 
 Each process has its own folder and, with PostgreSQL, its own database next to the given one. All tests of a file run in the same process, and each file begins with an empty database. Mark a test with `@pytest.mark.alone` if it fails when the computer is busy, for example because something has to happen within a second. A test must not use a fixed port or a file outside of `tmp_path`, and the parameters of `parametrize` must not be random.
 
+The tests hash passwords with a fast setting (`fast_passwords` in `conftest.py`). The program that stands in for Claude Code only loads the MCP client if the test gave it a plan with tools.
+
 CI runs all tests with both databases. Where they need different SQL, use the expressions in `backend/app/sql.py`, and do not ask for the name of the database.
 
 To test with your own photos, see [the fixtures](../../backend/tests/fixtures/README.md), and never commit them. The checks that run in CI are listed in [Contributing](../contributing/conventions.md#checks).
@@ -157,7 +185,7 @@ To test with your own photos, see [the fixtures](../../backend/tests/fixtures/RE
 
 The tests with real RAW files are skipped if the files are missing. `python tools/raw_tests/download_samples.py` downloads free (CC0) samples of 35 cameras, or only some with a part of their name, for example `Fujifilm`. Git ignores them.
 
-`tools/camera_profiles` makes the camera profiles again from further samples. Only run it if you want to change the profiles.
+`tools/camera_profiles/build.py` makes the base camera profiles from further samples. Only run it if you want to change the profiles. For the Fujifilm corrections, see the [LightCraft data, credits and reproduction steps](../../tools/camera_profiles/README.md).
 
 ## Try the import by hand
 

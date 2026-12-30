@@ -36,6 +36,7 @@ beforeEach(() => {
       if (url.pathname === '/v1/ai/search')
         return new Promise<Response>((resolve) => answers.push(resolve))
       if (url.pathname === '/v1/image-hub/projects') return Response.json({ projects: [] })
+      if (url.pathname === '/v1/smart-albums') return Response.json([])
       if (url.pathname === '/v1/image-hub/folders') {
         lists.push(JSON.parse(url.searchParams.get('filters') ?? 'null'))
         return Response.json([{ path: '2024', asset_count: TOTAL, exported: false }])

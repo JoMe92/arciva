@@ -2,7 +2,8 @@ import { send } from '../../shared/api/send'
 import { isNative, renderJpeg, releaseImages, type DeviceImage } from '../../shared/native'
 import { withBase } from '../../shared/api/base'
 import { phoneOriginal } from '../../shared/phone'
-import type { ExportSettingsSnapshot } from './exportPresets'
+import type { DeviceExportSettings } from './exportPresets'
+import type { EditSource } from './edits/projectEdits'
 import { renderedPayload, type QuickFixState } from './quickFixState'
 import type { Photo } from './types'
 import { developedPreview } from './utils'
@@ -66,8 +67,8 @@ async function loadLarge(photo: Photo, adjustments: QuickFixState | null, signal
 /** Exports photos without the server. Those that are not on this device are skipped. */
 export async function exportOnDevice(
   photos: Photo[],
-  adjustments: Record<string, QuickFixState>,
-  settings: Pick<ExportSettingsSnapshot, 'sizeMode' | 'longEdge' | 'jpegQuality'>,
+  adjustments: EditSource,
+  settings: DeviceExportSettings,
   options: {
     signal: AbortSignal
     onProgress: (progress: { completed: number; total: number }) => void
@@ -87,7 +88,7 @@ export async function exportOnDevice(
       options.signal.throwIfAborted()
       let name = nameOf(photo)
       for (let number = 2; names.has(name); number += 1) name = `${nameOf(photo)}-${number}`
-      const state = adjustments[photo.id] ?? null
+      const state = adjustments.get(photo.id) ?? null
       const native =
         photo.onPhone && photo.type !== 'RAW' && !state?.film
           ? await renderJpeg(

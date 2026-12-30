@@ -17,7 +17,7 @@ type Selected = {
   onClear?: () => void
 }
 
-const Count = ({ count, className = '' }: { count: number; className?: string }) => (
+export const SelectedCount = ({ count, className = '' }: { count: number; className?: string }) => (
   <p aria-live="polite" className={`whitespace-nowrap text-body font-semibold ${className}`}>
     {count ? t('{value} selected', { value: formatNumber(count) }) : null}
   </p>
@@ -52,7 +52,7 @@ export function SelectedAtTop({
     // As high as its buttons from the start, so that nothing moves when they appear.
     <div className="sticky top-0 z-10 -mx-6 -mt-6 flex min-h-20 flex-wrap items-center gap-2 bg-surface-subtle px-6 py-4">
       <div className="min-w-52 flex-1">{children}</div>
-      <Count count={count} className="mr-1" />
+      <SelectedCount count={count} className="mr-1" />
       {count ? (
         <>
           <Clear disabled={disabled} onClear={onClear} />
@@ -87,7 +87,7 @@ export function SelectedAtBottom({ count, actions, disabled, onClear }: Selected
             short ? 'safe-bottom' : ''
           }`}
         >
-          <Count count={count} />
+          <SelectedCount count={count} />
           <Clear disabled={disabled} onClear={onClear} />
         </div>
       </div>

@@ -20,6 +20,7 @@ export type Comment = {
   id: number
   /** Null: about the whole gallery. */
   number: number | null
+  version?: number | null
   text: string
   shape: Shape | null
   created_at: string
@@ -58,7 +59,7 @@ export const canDownload = ({ downloads, downloads_paused, complete, photos }: G
 
 /** Selecting is for the owner, or else to download only some photos. */
 export const canSelect = (gallery: Gallery) =>
-  gallery.selection ? !gallery.me?.sent : canDownload(gallery)
+  gallery.selection ? !gallery.me?.sent : canDownload(gallery) && gallery.photos.length > 1
 
 export class Refused extends Error {
   constructor(
@@ -71,6 +72,7 @@ export class Refused extends Error {
 
 const words = (status: number) => {
   if (status === 429) return t('That was too often. Please wait a moment.')
+  if (status === 412) return t('This photo has changed. Reload the gallery.')
   if (status === 409) return t('That is not possible any more. Load the page again.')
   return t('That did not work. Please try again.')
 }

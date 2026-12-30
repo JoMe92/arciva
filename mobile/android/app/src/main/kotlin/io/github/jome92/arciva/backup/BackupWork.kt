@@ -13,6 +13,7 @@ import io.github.jome92.arciva.WebCookies
 import io.github.jome92.arciva.data.MobileData
 import io.github.jome92.arciva.data.PhoneData
 import io.github.jome92.arciva.data.UploadCounter
+import io.github.jome92.arciva.forLog
 import io.github.jome92.arciva.library.BackupLibrary
 import io.github.jome92.arciva.library.Library
 import io.github.jome92.arciva.library.LibraryStore
@@ -63,7 +64,7 @@ class BackupWork(
         } catch (_: LoginUnreadable) {
             later(null)
         } catch (error: LibraryUnreadable) {
-            Log.w("Arciva", "The library cannot be read, so nothing is sent", error)
+            Log.w("Arciva", "The library cannot be read, so nothing is sent", error.forLog())
             later(Conditions.NO_LIBRARY)
         } catch (_: Server.OtherServer) {
             away(Conditions.OTHER_SERVER)
@@ -94,7 +95,9 @@ class BackupWork(
     }
 
     private fun send(origin: String): End {
+        val generation = Server.generation
         val api = ArcivaApi(origin, WebCookies(context, origin)) {
+            if (generation != Server.generation) throw IOException()
             Server.check(context, origin, mayLearn = !UncheckedWifi.isUnchecked(context))
         }
         val account = api.accountInBackground()
@@ -125,7 +128,8 @@ class BackupWork(
         // What was sent since the last look, for the numbers of the month.
         val counter = UploadCounter(data::addUpload)
         val run = BackupRun(
-            api, log, ::queue, mobile, Metered(context)::now, Room(data)::now, stopped, library?.forBackup,
+            api, log, ::queue, mobile, Metered(context)::now, Room(data)::now,
+            { stopped() || generation != Server.generation }, library?.forBackup,
             onFinished = { file, reason ->
                 if (reason == null) (file.file as? PickedFile)?.let { files.picked.forget(it, log) }
             },
@@ -140,7 +144,7 @@ class BackupWork(
         try {
             library?.let { settle(api, it, log) }
         } catch (error: SQLiteException) {
-            Log.w("Arciva", "The library cannot be used", error)
+            Log.w("Arciva", "The library cannot be used", error.forLog())
         }
         if (mine && !permitted) return waits(Conditions.NOT_PERMITTED)
         if (!mine) return End.DONE
@@ -171,7 +175,7 @@ class BackupWork(
             AccountLibrary(library, scope)
         }
     } catch (error: SQLiteException) {
-        Log.w("Arciva", "The library cannot be used", error)
+        Log.w("Arciva", "The library cannot be used", error.forLog())
         null
     }
 
@@ -193,7 +197,7 @@ class BackupWork(
                 library.store.keepFact(library.scope, ASKED, System.currentTimeMillis().toString())
             }
         } catch (error: SQLiteException) {
-            Log.w("Arciva", "The library cannot be used", error)
+            Log.w("Arciva", "The library cannot be used", error.forLog())
         }
     }
 

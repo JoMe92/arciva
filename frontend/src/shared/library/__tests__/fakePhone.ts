@@ -20,12 +20,18 @@ type Node = {
 const { DatabaseSync } = (globalThis as unknown as Node).process.getBuiltinModule('node:sqlite')
 
 const first = kotlin.slice(kotlin.indexOf('FIRST = listOf('))
+const upgrades = kotlin.slice(
+  kotlin.indexOf('val UPGRADES ='),
+  kotlin.indexOf('private val FIRST =')
+)
 const TABLES = [
   ...[...first.matchAll(/"""(CREATE [^"]*)"""|"(CREATE [^"]*)"/g)].map(
     ([, long, short]) => long ?? short
   ),
   // Then the steps of the later versions.
-  ...[...kotlin.matchAll(/"(ALTER TABLE [^"]*)"/g)].map(([, step]) => step),
+  ...[...upgrades.matchAll(/\.execSQL\(\s*(?:"""([^"]*)"""|"([^"]*)")/g)].map(
+    ([, long, short]) => long ?? short
+  ),
 ]
 
 /** What SQLite 3.18 of Android 8 does not know, or what the plugin refuses. */
@@ -69,6 +75,16 @@ export class FakePhone {
   /** Whether the user has chosen to work without a server. Undefined in an app that is older. */
   alone: boolean | undefined
   canConnect = true
+  private canSwitch = false
+  switches: boolean[] = []
+
+  withServerSwitch() {
+    this.canSwitch = true
+    this.alone = this.scope === ''
+    const app = (window as unknown as { Capacitor: { plugins: string[] } }).Capacitor
+    app.plugins.push('ArcivaServer')
+  }
+
   /** How often the page asked for it. */
   askedAlone = 0
   /** The projects that the page has named after a library was taken over. */
@@ -83,6 +99,10 @@ export class FakePhone {
   /** What was passed to the app last, and whether the user then chooses a place for it. */
   file: { name: string; text: string } | null = null
   savesFiles = true
+  /** As long as the app reads a large gallery. */
+  reading?: Promise<void>
+  /** Until then, the app counts the photos for the state of the backup. */
+  counting?: Promise<void>
   /** Photos whose files are not in the gallery now. */
   readonly withoutFile = new Set<string>()
   /** What a look at the gallery finds again after the file of the library broke. */
@@ -161,6 +181,7 @@ export class FakePhone {
       this.db.exec('BEGIN')
       if (there) this.db.prepare('DELETE FROM photos WHERE id = ?').run(from)
       else this.db.prepare('UPDATE photos SET id = ? WHERE id = ?').run(to, from)
+      this.db.prepare('UPDATE places SET photo = ? WHERE photo = ?').run(to, from)
       this.db.prepare('UPDATE OR REPLACE inProjects SET photo = ? WHERE photo = ?').run(to, from)
       this.db.prepare('UPDATE changes SET photo = ? WHERE photo = ?').run(to, from)
       this.db.exec('COMMIT')
@@ -176,12 +197,14 @@ export class FakePhone {
     plugin: string,
     method: string,
     options: {
+      phone?: boolean
       steps: Step[]
       ids: string[]
       email: string
       projects: Record<string, string>
       project?: string
       title?: string
+      brief?: boolean
     }
   ) {
     if (plugin === 'ArcivaCard') return this.card?.(method, options as never) ?? {}
@@ -207,7 +230,13 @@ export class FakePhone {
       this.askedAlone++
       if (this.alone === undefined) throw new Error('not implemented')
       if (method === 'startAlone') this.alone = true
-      return { alone: this.alone, canConnect: this.canConnect }
+      if (method === 'switchLibrary') this.switches.push(Boolean(options.phone))
+      return {
+        alone: this.alone,
+        canConnect: this.canConnect,
+        canSwitch: this.canSwitch,
+        parked: this.canSwitch && this.alone,
+      }
     }
     if (plugin === 'ArcivaBackup' && method === 'takePhoneRules') {
       if (this.failure) throw this.failure
@@ -220,7 +249,8 @@ export class FakePhone {
     if (plugin === 'ArcivaBackup') {
       const account = this.rulesOf === undefined ? this.scope?.split(' ').at(-1) : this.rulesOf
       if (method === 'allow') this.access = this.allows
-      return {
+      if (options.brief) return { permitted: this.access === 'all' }
+      const status = {
         rules: this.rules,
         copies: this.copies,
         account: account || null,
@@ -228,10 +258,14 @@ export class FakePhone {
         selected: this.access === 'selected',
         albums: this.albums,
       }
+      return this.counting ? this.counting.then(() => status) : status
     }
     if (method === 'run') return { results: this.run(options.steps) }
     if (method === 'loginMark') return { mark: `mark of ${options.email.trim().toLowerCase()}` }
-    if (method === 'refresh') return { added: 0, gone: 0, back: 0, replaced: 0, left: 0 }
+    if (method === 'refresh') {
+      const found = { added: 0, gone: 0, back: 0, replaced: 0, left: 0 }
+      return this.reading ? this.reading.then(() => found) : found
+    }
     if (method === 'findLost') {
       this.lost?.()
       return {}
@@ -250,7 +284,7 @@ export class FakePhone {
         this.db.prepare('UPDATE photos SET sha256 = ? WHERE id = ?').run(sumOf(id), id)
       return { ids: Object.fromEntries(options.ids.map((id) => [id, sumOf(id)])) }
     }
-    return { version: 1, scope: this.scope, photos: 0, waiting: 0, gone: 0, broken: 0 }
+    return { version: 4, scope: this.scope, photos: 0, waiting: 0, gone: 0, broken: 0 }
   }
 
   private run(steps: Step[]): Result[] {

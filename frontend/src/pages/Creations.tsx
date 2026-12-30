@@ -5,7 +5,7 @@ import { AppHeader, BottomNav } from '../components/AppNav'
 import EmptyState from '../components/EmptyState'
 import Loading from '../components/Loading'
 import NoticeBar from '../components/NoticeBar'
-import { MoreIcon, OverflowMenu } from '../components/OverflowMenu'
+import { OverflowMenu } from '../components/OverflowMenu'
 import PageTitle from '../components/PageTitle'
 import { useNarrowPage } from '../features/agent/agentSize'
 import { sizeLabel } from '../features/creations/document'
@@ -116,7 +116,7 @@ export default function Creations() {
               </EmptyState>
             </div>
           ) : (
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            <ul className="grid grid-cols-2 gap-3 large-letters:grid-cols-1 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] lg:gap-5">
               {query.data.map((creation) => (
                 <li
                   key={creation.id}
@@ -127,7 +127,7 @@ export default function Creations() {
                     className="flex flex-1 flex-col rounded-card hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                   >
                     <span
-                      className="flex aspect-square items-center justify-center p-4"
+                      className="flex aspect-square items-center justify-center p-4 large-letters:aspect-[3/2] large-letters:p-2"
                       style={{ containerType: 'size' }}
                     >
                       <span
@@ -143,16 +143,18 @@ export default function Creations() {
                         />
                       </span>
                     </span>
-                    <span className="block py-2.5 pl-3 pr-11">
-                      <span className="block truncate text-body font-semibold">
+                    <span className="block py-2.5 pl-3">
+                      <span className="line-clamp-2 wrap-anywhere pr-3 text-body font-semibold">
                         {creation.title}
                       </span>
-                      <span className="field-hint block">{describe(creation)}</span>
-                      {creation.project_title ? (
-                        <span className="field-hint block truncate">
-                          {t('Project: {title}', { title: creation.project_title })}
-                        </span>
-                      ) : null}
+                      <span className="block min-h-11 wrap-anywhere pr-11">
+                        <span className="field-hint block">{describe(creation)}</span>
+                        {creation.project_title ? (
+                          <span className="field-hint line-clamp-2">
+                            {t('Project: {title}', { title: creation.project_title })}
+                          </span>
+                        ) : null}
+                      </span>
                     </span>
                   </Link>
                   <div className="absolute bottom-1.5 right-0">
@@ -166,6 +168,7 @@ export default function Creations() {
                         },
                         {
                           key: 'delete',
+                          danger: true,
                           separated: true,
                           // Without "…": it can be undone, so there is no question.
                           label: t('Delete'),
@@ -173,11 +176,7 @@ export default function Creations() {
                           onSelect: () => remove.mutate(creation),
                         },
                       ]}
-                      // Without a border: it would touch the one of the tile.
-                      trigger={{
-                        className: 'icon-button icon-button--plain',
-                        content: <MoreIcon className="h-5 w-5" aria-hidden="true" />,
-                      }}
+                      trigger="plain"
                     />
                   </div>
                 </li>

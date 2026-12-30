@@ -4,7 +4,7 @@ import { useMutation } from '@tanstack/react-query'
 import ModalShell from '../../components/modals/ModalShell'
 import { changeGallery, type Gallery, type GalleryOptions } from '../../shared/api/galleries'
 import { t } from '../../shared/i18n'
-import { GalleryFields } from './GalleryFields'
+import { GalleryFields, MIN_GALLERY_PASSWORD_LENGTH, type PasswordAction } from './GalleryFields'
 
 export const optionsOf = (gallery: Gallery): GalleryOptions => ({
   title: gallery.title,
@@ -31,33 +31,81 @@ export function ChangeGalleryDialog({
 }) {
   const formId = useId()
   const [options, setOptions] = useState(() => optionsOf(gallery))
+  const [passwordAction, setPasswordAction] = useState<PasswordAction>('keep')
+  // A hidden draft must never reach the server. Only an explicit removal sends an empty string.
+  const { password: draft = '', ...fields } = options
+  const remove = gallery.has_password && passwordAction === 'remove'
+  const replace = gallery.has_password ? passwordAction === 'replace' : !!draft
+  const password = draft.trim()
   const change = useMutation({
-    mutationFn: () => changeGallery(gallery.id, { ...options, title: options.title.trim() }),
+    mutationFn: () => {
+      const body: GalleryOptions = { ...fields, title: fields.title.trim() }
+      if (remove) body.password = ''
+      else if (replace) body.password = password
+      return changeGallery(gallery.id, body)
+    },
     onSuccess: onChanged,
   })
+  const canSave =
+    !change.isPending &&
+    !!fields.title.trim() &&
+    (!replace || Array.from(password).length >= MIN_GALLERY_PASSWORD_LENGTH)
   return createPortal(
     <ModalShell
       title={t('Change gallery')}
       onClose={onClose}
+      closeDisabled={change.isPending}
       formId={formId}
       primaryLabel={change.isPending ? t('Saving…') : t('Save')}
-      primaryDisabled={change.isPending || !options.title.trim()}
+      primaryDisabled={!canSave}
+      footerRight={
+        remove ? (
+          <>
+            <button
+              type="button"
+              className="btn btn--secondary"
+              onClick={onClose}
+              disabled={change.isPending}
+            >
+              {t('Cancel')}
+            </button>
+            <button
+              type="submit"
+              form={formId}
+              className="btn btn--danger-plain"
+              disabled={!canSave}
+            >
+              {change.isPending ? t('Saving…') : t('Save and remove password')}
+            </button>
+          </>
+        ) : undefined
+      }
     >
       <form
         id={formId}
         onSubmit={(event) => {
           event.preventDefault()
-          change.mutate()
+          if (canSave) change.mutate()
         }}
         className="space-y-3"
       >
-        <GalleryFields
-          options={options}
-          keptEnd={gallery.expires_at}
-          hasPassword={gallery.has_password}
-          onHost={gallery.on_host}
-          onChange={setOptions}
-        />
+        <fieldset className="min-w-0" disabled={change.isPending}>
+          <GalleryFields
+            options={options}
+            keptEnd={gallery.expires_at}
+            passwordChange={
+              gallery.has_password
+                ? {
+                    action: passwordAction,
+                    onChange: setPasswordAction,
+                    disabled: change.isPending,
+                  }
+                : undefined
+            }
+            onHost={gallery.on_host}
+            onChange={setOptions}
+          />
+        </fieldset>
         {change.error ? (
           <p role="alert" className="message message--danger">
             {change.error.message}

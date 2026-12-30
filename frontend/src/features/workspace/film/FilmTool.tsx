@@ -68,7 +68,7 @@ export type FilmToolProps = {
   busy: boolean
   onDevelop: (kind: FilmKind | null, part?: FilmPart) => void
   /** How many of the shown photos are not developed. */
-  undeveloped: number
+  countUndeveloped: () => number
   onDevelopAll: () => void
   onChange: (updater: (prev: QuickFixState) => QuickFixState, description?: string) => void
   /** Shows a state that is not saved yet, or the saved one again. */
@@ -76,7 +76,7 @@ export type FilmToolProps = {
   local: LocalEdits
   cropping: boolean
   /** How many other photos of the roll there are to give these values to. */
-  others: number
+  countOthers: () => number
   onUseForOthers: () => void
   /** Counts how often the user asked for the tool with its key. */
   asked: number
@@ -140,9 +140,10 @@ export function useFindFrame(): (() => void) | undefined {
 }
 
 function Undeveloped(props: FilmToolProps) {
-  const { busy, onDevelop, selectionCount, forSelection, undeveloped } = props
+  const { busy, onDevelop, selectionCount, forSelection } = props
   const [kind, setKind] = useState<FilmKind | 'auto'>('auto')
   const several = forSelection && selectionCount > 1
+  const undeveloped = several ? 0 : props.countUndeveloped()
   return (
     <div className="space-y-3">
       <p className="text-xs text-text-muted">
@@ -170,7 +171,7 @@ function Undeveloped(props: FilmToolProps) {
             ? t('Develop {selectionCount}', { selectionCount: countLabel(selectionCount) })
             : t('Develop photo')}
       </button>
-      {!several && undeveloped > 1 ? (
+      {undeveloped > 1 ? (
         <button
           type="button"
           disabled={busy}
@@ -190,6 +191,7 @@ function Development(props: FilmToolProps) {
   const film = useLiveFilm(props)
   const value = film.value
   if (!state || !value) return null
+  const others = props.countOthers()
 
   return (
     <div className="space-y-4">
@@ -256,7 +258,7 @@ function Development(props: FilmToolProps) {
         >
           {t('Back to the scan')}
         </button>
-        {props.others ? (
+        {others ? (
           <button
             type="button"
             disabled={cropping || busy}
@@ -268,12 +270,12 @@ function Development(props: FilmToolProps) {
           >
             {props.forSelection && props.selectionCount > 1
               ? count(
-                  props.others,
+                  others,
                   'Use this development for {n} other',
                   'Use this development for {n} others'
                 )
               : count(
-                  props.others,
+                  others,
                   'Use for the whole roll ({n} other)',
                   'Use for the whole roll ({n} others)'
                 )}
@@ -330,7 +332,7 @@ function PickEnds({
             aria-pressed={picking === end}
             disabled={cropping || local.working}
             onClick={() => local.selectTool(picking === end ? null : { type: 'film', end })}
-            className={`${buttonClasses} px-1 aria-pressed:border-text aria-pressed:bg-surface-muted @min-[10rem]:px-2`}
+            className={`${buttonClasses} px-1 @min-[10rem]:px-2`}
           >
             {/* With large text, the words need its room. */}
             <DropperIcon className="hidden h-4 w-4 @min-[10rem]:block" />

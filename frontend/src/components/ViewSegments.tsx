@@ -1,6 +1,6 @@
 import { t } from '../shared/i18n'
 
-/** Switches how something is shown, in a bar. Quieter than `SegmentedChoice`, which sets a value. */
+/** Switches how something is shown, in a bar. */
 export default function ViewSegments<T extends string>({
   label,
   options,
@@ -13,11 +13,12 @@ export default function ViewSegments<T extends string>({
   onChange: (value: T) => void
 }) {
   return (
-    <div role="group" aria-label={label} className="view-segments">
+    <div role="group" aria-label={label} className="segments view-segments">
       {options.map((option) => (
         <button
           key={option.value}
           type="button"
+          className="segment"
           aria-pressed={value === option.value}
           onClick={() => onChange(option.value)}
           data-testid={option.testId}

@@ -6,6 +6,7 @@ import type { OddPhoto, OddState } from './gallery'
 import type { EditsState, ReadEdits, ToSave } from './editsFile'
 import { t } from '../i18n'
 import type { BeforeLogout, Goodbye } from './leave'
+import { forgetGaps } from '../serverGaps'
 import type { Library } from './library'
 import type { ReplacedPhoto } from './replaced'
 import type { SyncEvent, WaitingChange } from './sync'
@@ -101,6 +102,7 @@ export function startLibrary() {
 export async function openLibrary(account: string, email?: string): Promise<void> {
   const found = await parts
   if (!found) return
+  forgetGaps()
   // What waits of another account must not go out with the login of this one.
   await leaveOutbox(account)
   try {
@@ -180,6 +182,9 @@ export const sendLibrary = () => withLibrary(true, (found, lib) => found.sync(li
 
 /** After a change of the rules, or for a list that should be up to date. */
 export const lookAtGallery = () => withLibrary<void>(undefined, (found) => found.look())
+
+/** Until the app has compared the library with the gallery, if it does so now. */
+export const untilLooked = () => withLibrary<void>(undefined, (found) => found.untilLooked())
 
 /** Without a server: photos that the user has brought in, without naming a project. */
 export const putIntoPhoneProject = (ids: readonly string[]) =>

@@ -37,14 +37,17 @@ function valueOf(code: string, text: string, depth = 0): string | null {
 const written = files.flatMap(({ file, text }) =>
   [
     ...text.matchAll(/localStorage\s*\??\.\s*setItem\(\s*([^,]+),/g),
-    ...text.matchAll(/(?<!function )\buseRemembered(?:<[^(]*>)?\(\s*([^,]+),/g),
+    ...text.matchAll(/(?<!function )\b(?:useRemembered|usePanelWidth)(?:<[^(]*>)?\(\s*([^,]+),/g),
   ].map(([, code]) => ({ file, code, key: valueOf(code, text) }))
 )
 
 it('knows for each key of the storage whether it moves to another server', () => {
-  // The hook gets its key from where it is used.
+  // Both hooks receive their keys from the call sites scanned above.
   const unread = written.filter(({ key }) => key === null)
-  expect(unread.map(({ file }) => file)).toEqual(['shared/hooks/useRemembered.ts'])
+  expect(unread.map(({ file, code }) => [file, code.trim()]).sort()).toEqual([
+    ['features/workspace/panelFit.ts', 'key'],
+    ['shared/hooks/useRemembered.ts', 'key'],
+  ])
   const keys = [...new Set(written.flatMap(({ key }) => key ?? []))]
   expect(keys.length).toBeGreaterThan(30)
   const unknown = keys.filter(
@@ -70,10 +73,14 @@ afterEach(() => window.localStorage.clear())
 
 it('takes the settings along, and nothing of an account', () => {
   window.localStorage.setItem('arciva-theme-mode', 'dark')
+  window.localStorage.setItem('workspace-layer-effects', 'on')
+  window.localStorage.setItem('workspace-hidden-effects', '["orton"]')
   window.localStorage.setItem('stoneTrail:archive', '["p1"]')
   window.localStorage.setItem('arciva:unsaved:u1:page', '[]')
   const moved = settingsToMove()
   expect(moved['arciva-theme-mode']).toBe('dark')
+  expect(moved['workspace-layer-effects']).toBe('on')
+  expect(moved['workspace-hidden-effects']).toBe('["orton"]')
   // The next page has to forget an older choice.
   expect(moved['arciva-language']).toBeNull()
   expect(Object.keys(moved).filter((key) => !MOVES.includes(key))).toEqual([])

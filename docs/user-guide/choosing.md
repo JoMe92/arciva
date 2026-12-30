@@ -2,13 +2,18 @@
 
 ## Grid and detail
 
-A project opens as a **grid**. When you come back to it on the same device, it shows the photo and the view you left. Change the size of the photos with the slider **Size**, on a phone with two fingers. Click a photo to select it. A double click opens it in the **detail** view, and so does `D`. `G` brings you back.
+A project opens as a **grid**. When you come back to it on the same device, it shows the photo and the view you left. On a wide screen, use **Size** beside **Grid** to change the thumbnail size. If the slider is hidden, widen the window or narrow the chat. On a phone, pinch the grid or choose **Settings → Thumbnails**. The library uses the same size on your phone. On a computer, click a photo to select it. Double click or press `Enter` or `D` to open it in the **detail** view. `G` brings you back.
+
+With several photos selected in the project grid, press `Esc` to keep just the current photo selected. If you have just deselected it, the first selected photo gets the focus instead. In the [library and trash](library.md), `Esc` ends selection and a click opens a photo again.
 
 ![An open photo with its details](images/photo-info.webp "The detail view with the Info tab")
 
+- Use the arrows beside the photo count to go back and forth. On a phone they are at the top, even when you turn it sideways. You can also swipe. Finish using a tool on the photo to bring the arrows back.
 - Zoom with the mouse wheel or the zoom buttons. A double click, or `Z`, shows every pixel of the photo (100 %), and once more shows all of it again.
 - `F` hides everything except the photo.
 - Hold `B`, or the compare button, to see the photo without edits.
+
+When you zoom in, the preview stays in place until the original detail is ready. For a very large JPEG, Arciva can read just the area you are examining at 100 %. If you move around, it can also prepare the whole photo in memory. Edits that need the complete image still use the full calculation. No extra copy of the original is saved.
 
 ## Rate photos
 
@@ -19,7 +24,11 @@ A project opens as a **grid**. When you come back to it on the same device, it s
 | Reject | `X` | It is out. The photo is hidden, but not deleted. |
 | Colour | `6` red, `7` yellow, `8` green, `9` blue, purple with the mouse | Your own meaning, for example "to edit". |
 
-Marks apply to all selected photos. To select several, click the circle at the top right of each photo, which appears below the mouse. `Ctrl` or `Shift` with a click and `Ctrl`+`A` work as well. The bar below says how many are selected, and **Actions** beside it has what can be done with them. On a phone, tap **Select** first; the actions are then at the bottom, under **More**.
+Beside the stars, the tick means **Pick** and the cross means **Reject**. In a narrow space, including when comparing photos, only the symbols appear.
+
+Marks apply to all selected photos. On a computer, click the first photo, then the circle at the top right of each photo you want to add. Click a circle again to remove that photo from the selection. At least one stays selected. Check the count beside **Actions** below the grid before you rate them.
+
+`Ctrl` or `Shift` with a click and `Ctrl`+`A` work as well. On a phone, tap **Select** first. The actions are then at the bottom, under **More**.
 
 A way that works well: go through all photos once and only press `P` or `X`. Then filter by picked photos and give stars.
 
@@ -34,11 +43,11 @@ A way that works well: go through all photos once and only press `P` or `X`. The
 
 ![The filters of a project](images/filters.webp "The button at the bottom shows how many photos remain.")
 
-**Filters** narrows the project by search, camera, lens, stars, colour, file type, [exports](importing.md#originals-and-exports), and picked or rejected photos. **Sort** above the photos orders them by newest, oldest, last added or name. In **Date** on the left, click a year, a month or a day to see only its photos, and click it again to see all. The arrow beside a year or a month opens it without changing the photos.
+Press `/` to go straight to **Search photos** in **Filters**. You can combine a search with camera, lens, stars, colour, file type, [exports](importing.md#originals-and-exports), and picked or rejected photos. The button with the number of matches takes you back to the photos. **Sort** above the photos orders them by newest, oldest, last added or name. In **Date** on the left, click a year, a month or a day to see only its photos, and click it again to see all. The arrow beside a year or a month opens it without changing the photos.
 
 As long as a search or a filter is active, a bar above the photos says so. It names every filter and how many photos are left. Tap a filter to remove only that one, or **Clear all** to see everything again. On a phone on its side, tap **×** next to the filter button instead.
 
-A speech bubble on a photo counts [open requests from clients](exporting.md#client-comments-in-a-project). Under **Filters**, choose **Open requests**, **With comments** or **Selected by the client**. You can combine each of these with your own ratings and the other filters.
+A speech bubble on a photo counts [open requests from clients](exporting.md#client-comments-in-a-project). In **Filters → Client feedback**, choose **Open requests**, **With a marked place** or **Selected by the client**. You can [compare your own rating with a visitor’s](exporting.md#compare-your-rating-with-a-visitors) and use the other filters at the same time.
 
 If the project has photos from the backup of a phone, you can also show only them, or leave them out.
 
@@ -48,15 +57,19 @@ The filter by stars also counts the stars [the AI suggests](suggestions.md#descr
 
 ## Compare
 
-Select two to four photos and choose **Compare** above them, or press `Shift`+`C`. All photos zoom and move together, so you can check the sharpness of the same spot. Rate, pick or reject each photo right there, or take it out of the comparison.
+Select two to four photos and choose **Compare** above them, or press `Shift`+`C`. All photos zoom and move together, so you can check the sharpness of the same spot. Use the controls below each photo to rate, pick or reject it. In a narrow column the stars continue on a second row. You can also take a photo out of the comparison.
+
+After zooming in, choose **Move the view** beside the zoom buttons. Use the four directions or your arrow keys to inspect a different part of the photo. You can do this in a comparison, on one open project photo or in the library. Press Escape to return to the button.
+
+On a computer, use the zoom buttons at the bottom right of the last photo. Each press of `+` makes all photos 20 % larger, just as for one open photo. Use `−` to go back one step or press `0` to see all photos in full.
 
 ![Two photos side by side on a black background](images/compare.webp "Rate and zoom while comparing.")
 
 ## Slideshow
 
-**Slideshow** in the menu **⋮**, or `S`, shows the photos of the project one after the other on the whole screen, with your edits. It starts at the current photo and shows what the filters let through. If you select several photos, it shows only those.
+**Slideshow** in the menu **⋮**, or `S`, shows the photos of the project one after the other on the whole screen, with your edits. With a photo open on a phone, choose **⋮ → Share → Slideshow**. It starts at the current photo and shows what the filters let through. If you select several photos, it shows only those.
 
-Move the mouse or tap the photo to see the controls: pause, the photo before and after, and the time for each photo. On a phone you can also swipe. At the end it starts again.
+Move the mouse, tap the photo or press `Tab` to show the controls. You can pause, go to the previous or next photo and choose the time for each photo. The controls stay visible while you use them with the keyboard. On a phone you can also swipe. At the end it starts again.
 
 ## Stacks
 
@@ -73,7 +86,9 @@ Several photos can become one:
 - **Merge to HDR…**: photos of the same scene with different exposures, 2 to 9. The result shows details in the bright and in the dark parts. A tripod is good, but not needed.
 - **Merge to panorama…**: photos that overlap, 2 to 20. Let each photo share about a third with the next one, and turn on the spot instead of walking.
 
-Select the photos and choose one of the two under **Actions** (on a phone under **More**). After a few seconds, a preview shows the result. If a photo does not fit, Arciva says which one: take it out of the selection and try again. For a panorama, **Shape** changes how a wide view is laid out on the flat picture. Choose **Merge**, and the new photo appears next to the others.
+Select the photos and choose one of the two under **Actions** (on a phone under **More**). After a few seconds, a preview shows the result. For a panorama, **Shape** changes how a wide view is laid out on the flat picture. Each change brings a new preview. Once you see it, choose **Merge**. The new photo appears next to the others.
+
+If the preview fails, **Try again** keeps your choices and makes another preview. If Arciva names a photo that does not fit, close the dialog and take that photo out of the selection first.
 
 - The new photo is a JPEG with up to 50 megapixels. The other photos stay as they are, and **Stack the photos below the new one** hides them in the grid.
 - Merge first and edit afterwards: edits of the single photos are not used. RAW photos are developed first.

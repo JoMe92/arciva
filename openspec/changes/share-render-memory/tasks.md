@@ -1,0 +1,4 @@
+- [x] Divide the render allowance according to deployment and container limits.
+- [x] Sample Linux and Windows memory and expose local queue measurements.
+- [x] Reduce starts under pressure, preserve fairness and restore capacity in steps.
+- [x] Test with simulated readings and document the limits.

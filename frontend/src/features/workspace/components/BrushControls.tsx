@@ -2,6 +2,7 @@ import { brushRadius, type BrushSettings } from '../layers/brush'
 import { SliderControl } from './QuickFixSlider'
 import { t } from '../../../shared/i18n'
 import { formatPercent } from '../../../shared/format'
+import { BRUSH_KEYS } from '../../../shared/shortcuts'
 
 export function BrushControls({
   brush,
@@ -18,6 +19,7 @@ export function BrushControls({
     <>
       <SliderControl
         label={t('Size')}
+        shortcuts={BRUSH_KEYS.size}
         value={brush.size}
         min={0}
         max={1}

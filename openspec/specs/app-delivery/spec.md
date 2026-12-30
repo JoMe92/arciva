@@ -96,6 +96,14 @@ The owner SHALL be able to choose who opens the desktop application: only this c
 - **WHEN** the laptop is in the home network again
 - **THEN** the phone reaches Arciva without a further step
 
+#### Scenario: Allow another home network
+- **WHEN** the owner opens the settings with the home network selected and no address to show
+- **THEN** the selection stays in place and the settings explain how to reconnect or allow access on the current network
+- **AND** opening the settings or pressing the selected option leaves access unchanged
+- **WHEN** the owner chooses "Allow access on this network"
+- **THEN** Arciva tries to open on the current network and shows the address if one is available
+- **AND** if the request fails, the settings show the error and let the owner try again
+
 ### Requirement: Private folders of the desktop application
 Folders that the desktop application creates for photos and the database SHALL be closed to the other accounts of the computer, also on another drive. The rights of a folder that exists already MUST NOT be changed. If other accounts can open it on Windows, the owner SHALL be told.
 
@@ -106,6 +114,18 @@ Folders that the desktop application creates for photos and the database SHALL b
 #### Scenario: Folder from before
 - **WHEN** other accounts of the Windows computer can open the data folder
 - **THEN** the owner sees a message with the folder and with the way to close it, and it stays as it is
+
+### Requirement: Closing a desktop window
+On Windows and Linux, each desktop window SHALL check for work that the browser would warn about before leaving. If closing could lose work, the window SHALL ask once and close only on explicit confirmation. Cancelling or dismissing the question SHALL keep the window and its work open.
+
+#### Scenario: Changes could not be kept
+- **WHEN** the user tries to close the window with changes that could be saved neither on the device nor on the server
+- **THEN** the window asks and Escape leaves the changes available for another try
+- **AND** after saving succeeds the same window closes without asking
+
+#### Scenario: Confirm closing
+- **WHEN** the user confirms closing during an upload
+- **THEN** the window closes without asking again
 
 ### Requirement: Folders in the window of the desktop application
 The window of the desktop application SHALL let people choose a folder in the dialog of the system, and the server on the same computer SHALL read it. Only the page in this window SHALL be able to open the dialog. What is in a chosen folder SHALL only be given to the account that chose it, through the window on this computer, and until the application closes. Nothing outside the folder SHALL be reachable, neither with a path nor through links. A server without a window MUST NOT open or read folders this way.
@@ -204,3 +224,98 @@ The owner SHALL be able to let the server ask once a day whether there is a newe
 #### Scenario: New version
 - **WHEN** the owner has turned it on and there is a newer version
 - **THEN** the settings name it and link to its description
+
+#### Scenario: Another start the same day
+- **WHEN** the owner has agreed and opens Arciva again within a day of a successful check
+- **THEN** Arciva uses the saved result unless the owner explicitly checks again
+
+#### Scenario: Offline
+- **WHEN** the check fails
+- **THEN** the app opens normally, the settings say the check failed and the next automatic attempt waits at least an hour
+
+### Requirement: Offer an update
+Arciva SHALL check for an update when the owner opens it and periodically while open, subject to the owner's choice. It SHALL offer a newer stable release above the next page and in Settings. It MUST NOT interrupt an import or open a dialog by itself. A browser with Arciva open SHALL also check for a new interface daily.
+
+#### Scenario: Later
+- **WHEN** somebody postpones the offer
+- **THEN** the same version stays in Settings and its notice waits a day on that device
+
+#### Scenario: Connected Android app
+- **WHEN** the owner has agreed and an Android package newer than the installed app is published
+- **THEN** a connected phone offers the download and explains how to confirm the update in Android, even if the server is current or the user is not its owner
+
+#### Scenario: Phone without a server
+- **WHEN** the app runs without a server
+- **THEN** it sends no update requests
+
+### Requirement: Install on the computer running Arciva
+Only the owner in the original window of the packaged Windows or Linux application SHALL be able to download and install an update through Arciva. The computer MUST choose the package itself and check the version, size and SHA-256 digest against the official release. Installation MUST wait for a separate confirmation to close after changes are saved.
+
+#### Scenario: Windows
+- **WHEN** the owner confirms the prepared update
+- **THEN** the server stops and the Windows setup starts
+
+#### Scenario: Linux
+- **WHEN** the owner confirms a prepared update for this processor
+- **THEN** Arciva exchanges the program folders, keeps the previous copy and starts with the same data folder and port
+
+#### Scenario: Damaged package or cancelled download
+- **WHEN** the download is incomplete, cancelled or does not match the release
+- **THEN** no installer starts, the running version stays in place and the owner can try again
+
+#### Scenario: Browser or server without a window
+- **WHEN** the owner chooses to update from a browser
+- **THEN** Arciva explains how to update on the host and the browser cannot start a program or stop the server
+
+### Requirement: Desktop window resources
+The desktop launcher SHALL open the page as soon as its server is ready and
+SHALL avoid routing resource requests through Python when the window has no
+listeners for them. Minimizing the window SHALL leave the page able to save
+changes and the server able to finish exports.
+
+#### Scenario: Starting the local archive on Windows
+- **WHEN** a new Windows window starts its own server
+- **THEN** the window can show what it is waiting for and elapsed seconds without access to the server
+- **AND** it opens the archive only once the server is ready, or shows a failure if startup fails
+
+#### Scenario: Cold start
+- **WHEN** the local server starts listening
+- **THEN** the launcher can proceed without waiting for a polling interval
+
+#### Scenario: Loading a grid
+- **WHEN** the desktop window loads thumbnails without request listeners
+- **THEN** the browser handles the requests and its usual HTTP cache policy applies
+
+#### Scenario: Work in the background
+- **WHEN** the window is minimized and restored during an export
+- **THEN** the export continues and the same page remains open
+
+#### Scenario: Window fails to open
+- **WHEN** the launcher exits after a failed window check
+- **THEN** it stops its own server and leaves a previously running server alone
+
+### Requirement: Desktop startup and local imports
+The API and local worker SHALL start without loading the chat tool server or the
+optional tracing SDK unless needed. With an OTLP endpoint configured, tracing
+SHALL be set up before requests and worker jobs run. The local worker SHALL
+resume queued and interrupted imports from the database in bounded groups,
+ordered by queue time and photo ID, with missing times first.
+
+#### Scenario: First chats in two accounts
+- **WHEN** two accounts ask their first questions together and one stops its request
+- **THEN** the tool code loads once outside the event loop and the other account can continue with its own server, session and key
+- **AND** if loading fails, a later request can try again
+
+#### Scenario: Restart during a large import
+- **WHEN** a desktop installation restarts with more pending photos than one group
+- **THEN** the server can start accepting requests before reading the backlog
+- **AND** photos with equal or missing queue times are recovered without skipping any as earlier photos finish
+- **AND** a duplicate delivery cannot process a photo twice at the same time or restart a finished import
+
+#### Scenario: New work during recovery
+- **WHEN** a new photo arrives and a user requests an interactive job
+- **THEN** the new photo is accepted and the interactive job can take the next free worker ahead of queued imports
+
+#### Scenario: Close during recovery
+- **WHEN** the server stops while reading or processing a group
+- **THEN** the local queue stops reading and leaves unfinished photos in the database for the next start

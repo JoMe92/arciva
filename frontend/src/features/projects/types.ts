@@ -16,6 +16,8 @@ export type Project = {
   tags?: string[]
   archived?: boolean
   assetCount?: number
+  /** Without a connection: `assetCount` is only what this phone has. */
+  serverMissing?: boolean
   createdAt?: string
   updatedAt?: string
   source?: 'static' | 'api'

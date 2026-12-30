@@ -1,50 +1,113 @@
 # UX audit
 
-Walks through Arciva with Playwright on phone, tablet, laptop and desktop
-viewports, takes a screenshot of every step and writes a `report.txt` per
-viewport. The report lists horizontal overflow, controls outside the viewport,
-controls that are too small to touch, page errors and failed requests. These
-are the rules with the check "Audit" in
-[the rules of the design system](../../docs/design-system/rules.md).
+Playwright walks through Arciva and writes screenshots and a `report.txt` for
+each viewport. It checks for horizontal overflow, controls outside the viewport
+and small targets. See [reviewing the interface](../../docs/design-system/reviewing.md)
+for the parts that need a person.
 
-Run it against a test instance, never against your real library:
+Run it against a test instance with a test account. The library needs visible
+thumbnails and the project needs at least three photos, including an editable
+color photo in third place. The walk opens dialogs without creating a project,
+editing a photo, importing or exporting. Use a fresh output directory. Reports
+and pictures can contain private information. Never commit them.
 
 ```bash
 npm install --no-save playwright && npx playwright install chromium
+node --test --test-concurrency=1 tools/ux-audit/audit.test.js
 ARCIVA_URL=http://127.0.0.1:8000 \
 ARCIVA_EMAIL=demo@example.com ARCIVA_PASSWORD=... ARCIVA_PROJECT_ID=... \
-  node tools/ux-audit/audit.js ux-audit-output mobile,desktop
+  node tools/ux-audit/audit.js ux-audit-output mobile,narrow
 ```
 
-The project needs at least three photos. Screenshots contain your photos, so the
-output directory is ignored by Git. Do not commit it.
+Omit `mobile,narrow` to run all seven viewports in sequence. The audit sets
+the browser language to English. Repeat critical steps in German, in both
+themes and with large text as described in the review guide.
+
+## Inventory
+
+With frontend dependencies installed, run from the repository root.
+
+```bash
+node --test tools/ux-audit/inventory.test.js
+node tools/ux-audit/inventory.js > /tmp/arciva-interactions.jsonl
+```
+
+Read one JSON object per source location, with file, line, kind, name and event props.
+Use `route` for entry points, `surface` for candidate dialogs, menus and overlays,
+`control` for controls and component callbacks, `listener` for DOM input listeners
+and `keys` for shortcut and Back hooks. Recreate it for each revision. A shared
+dialog may appear at both its definition and its callers. The scan omits tests
+and the design gallery. Dynamic roles, spread props, imperative controls,
+platform code and OS dialogs need a separate trace. The inventory measures
+source coverage only. The [application review](../../docs/design-system/review-2026-12-30.md)
+gives the task, observed result and remaining checks.
 
 ## What it walks through
 
 | Viewports | Steps |
 | --- | --- |
-| all | login, projects, their filters, "New project", library, grid of the project, its filters, the menu "More actions" |
-| `mobile`, `small`, `landscape`, `tablet` | selecting photos, export of the selection, open photo, "Edit" with "Exposure" and "Color", "Info", "Project", back to the grid, import, "Social media image" |
-| `laptop`, `desktop` | detail view, the tab "Edit", export, import |
+| All | Login, projects, project filters, New project, library, library filters, project grid, photo filters and More actions |
+| `small` (360×640), `mobile` (390×844), `landscape` (844×390), `tablet` (820×1180) | Select two photos, export the selection, open a photo, Edit → Light → Exposure and Color → Color, Info, Project, back to the grid, import and Social media image |
+| `narrow` (1024×768), `laptop` (1280×720), `desktop` (1440×900) | Detail, the Edit tab, export and import |
 
-The viewports are named in `DEVICES` in `audit.js`. Without the second argument
-all six run, one after the other.
+The walk waits for each view to be ready. For example, a thumbnail must be
+visible in the library and project grid. In Edit the chosen tab, pressed tool
+and its controls must agree. Each wait has a limit of 60 seconds. Set
+`ARCIVA_WAIT_MS` to change it on a busy machine.
+
+## Development gallery
+
+Start `pnpm --filter ./frontend dev`, then run `node tools/ux-audit/design-system.js`
+from the repository root with Playwright available. Use `ARCIVA_URL` to select
+another development server. This check needs no account or API. At 360 px in light mode
+and 390 px in dark mode with normal and doubled text, it tries the
+[six recovery examples](../../docs/design-system/recovery.md#try-both-sides-of-the-action),
+checks the count and keyboard focus after removing a filter and operates the
+tabs and the thumbnail size independently.
 
 ## Reading the report
 
-- `overflowX` above 0: the page scrolls sideways.
-- `small`: controls below 40 px for a finger, or below 24 px for a mouse, with
-  their size. A handle for resizing a panel and a link in a line of text are
-  listed too. They are known and no finding.
-- `offscreen`: controls that are cut by the edge of the screen.
-- `FAIL step`: the step did not find its control. Either the interface has
-  another name for it now, then adapt the step in `audit.js`. Or the control is
-  gone, which is a finding.
-- `HTTP 401 …/v1/projects` in the first line belongs to the login page and is
-  expected.
+- A positive `overflowX` means the page scrolls sideways. `offscreen` lists
+  controls cut off at the horizontal edges outside scrollable strips.
+- `splitWords` lists words broken across lines in a phone navigation link.
+  Check the label in the screenshot. Wrapping between words is fine.
+- `small` lists controls under 44 CSS pixels wide or high on touch screens
+  (SPACE-2), or under 24 pixels with a mouse. Check whether a larger label
+  or a surrounding touch area makes the full target big enough.
+- In **Social media image** the preview, all five formats, the background
+  colors and the primary action must be visible together before scrolling.
+  The check tests the upper and lower edges to catch controls hidden
+  behind the footer even when the page fits horizontally.
+- `FAIL` names the step that failed. The walk stops for that viewport and
+  continues with the next one. It exits with code 1 if any step failed and
+  code 2 for invalid arguments or missing credentials. A completed walk can
+  still have layout findings.
+- Check `PAGEERROR` and `HTTP` lines for page and request errors. A 401 for
+  the list of projects before login is expected.
 
-A step waits 20 seconds for its control. On a slow or busy machine, set
-`ARCIVA_WAIT_MS=40000`.
+## First visit to a shared gallery
 
-The walk uses the English names of the controls, so the browser of Playwright
-must not be set to German.
+Run `pnpm --filter ./frontend dev` and use the Playwright installation above.
+In a second terminal at the repository root, run
+
+```bash
+node tools/ux-audit/visitor.js
+```
+
+The check opens `/g/layout-example` on the local Vite server and supplies
+synthetic photos and gallery data in the browser. No API, login or private
+link is needed. The default `ARCIVA_URL` is `http://127.0.0.1:5173`.
+Only loopback addresses are accepted.
+
+The portrait selection includes a cover, message, expiry, downloads, stars and
+comments. It runs in German and English, light and dark, at all five sizes
+from [LAY-14](../../docs/design-system/reviewing.md#where-to-look). At 390
+and 1440 px the check also tries double text size, delivery of one landscape
+photo, feedback only, viewing only and a grid with twelve photos.
+
+The check measures the first photo before any click can scroll it into view,
+then opens it. Inspect the sun and the white frame in the screenshots for
+[PHOTO-12](../../docs/design-system/screens.md#shared-gallery-for-visitors).
+The report and screenshots go to `ux-audit-output/visitor/` by default.
+A failure sets a nonzero exit code. For a single case, use a name from
+`report.txt`, for example `VISITOR_CASE=grid-390-de-light node tools/ux-audit/visitor.js`.

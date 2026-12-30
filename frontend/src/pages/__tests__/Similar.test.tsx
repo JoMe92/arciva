@@ -37,7 +37,20 @@ function show(groups = [GROUP], total = groups.length, photos = 3, compared = ph
 }
 
 describe('Similar', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(moveToTrash).mockImplementation(async (ids) => ({ changed: ids.length }))
+    vi.mocked(restoreFromTrash).mockImplementation(async (ids) => ({ changed: ids.length }))
+  })
+
+  it('does not offer to restore the whole stack after a partial move', async () => {
+    vi.mocked(moveToTrash).mockResolvedValueOnce({ changed: 1 })
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark the others' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Move to trash' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('The list changed.')
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+  })
 
   it('keeps the best photo and brings the others back', async () => {
     show()
@@ -66,10 +79,29 @@ describe('Similar', () => {
     mac.mockRestore()
   })
 
+  it('draws and names the suggested shot until the user selects it', async () => {
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Open two.jpg' }))
+    const viewer = within(screen.getByRole('dialog', { name: 'Similar photos' }))
+    const shots = within(viewer.getByRole('group', { name: 'Shots' }))
+    const best = shots.getByRole('button', { name: /^Show one\.jpg/ })
+    expect(best).toHaveTextContent(/^$/)
+    expect(best.querySelector('svg[fill="currentColor"]')).toHaveAttribute('aria-hidden', 'true')
+    expect(best).toHaveAccessibleName('Show one.jpg, Suggested')
+    expect(shots.getByRole('button', { name: 'Show two.jpg' }).querySelector('svg')).toBeNull()
+
+    fireEvent.click(best)
+    fireEvent.click(viewer.getByRole('button', { name: 'Select one.jpg' }))
+    expect(best).toHaveAccessibleName('Show one.jpg, Selected')
+    expect(best.querySelector('.badge--photo')).toBeNull()
+  })
+
   it('selects photos in the large view', async () => {
     show()
     fireEvent.click(await screen.findByRole('button', { name: 'Open two.jpg' }))
     const dialog = screen.getByRole('dialog', { name: 'Similar photos' })
+    expect(within(dialog).getByTestId('photo-area')).toHaveClass('bg-photo-ground')
+    expect(dialog).toHaveClass('bg-photo-backdrop', 'text-on-photo')
     expect(within(dialog).getByText('2 of 3')).toBeInTheDocument()
     fireEvent.keyDown(dialog, { key: 'x' })
     expect(within(dialog).getByRole('button', { name: 'Select two.jpg' })).toHaveAttribute(

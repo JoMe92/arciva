@@ -14,6 +14,16 @@ const texts: Texts = {
   Dates: 'Datum',
   Folders: 'Ordner',
   'All ratings': 'Alle Bewertungen',
+  'Project for my rating': 'Projekt für meine Bewertung',
+  'Choose a project…': 'Projekt wählen…',
+  'Unavailable project': 'Projekt nicht verfügbar',
+  'My rating in {project} · {stars} ★': 'Meine Bewertung in „{project}“ · {stars} ★',
+  'Change feedback filters': 'Kundenfeedback-Filter ändern',
+  'Remove client feedback filters': 'Filter für Kundenfeedback entfernen',
+  'Client feedback needs your Arciva server.':
+    'Für Kundenfeedback brauchst du deinen Arciva-Server.',
+  '{gallery} · {person}': '{gallery} · {person}',
+  'Load feedback again': 'Kundenfeedback erneut laden',
   'All dates': 'Gesamter Zeitraum',
   '{value} selected': '{value} ausgewählt',
   '{value} moved to the trash.': '{value} in den Papierkorb gelegt.',
@@ -27,6 +37,8 @@ const texts: Texts = {
   'Use AI ratings': 'KI-Bewertungen übernehmen',
   'AI rating': 'KI-Bewertung',
   'Add to project': 'Zum Projekt hinzufügen',
+  'Add to project…': 'Zum Projekt hinzufügen…',
+  Turn: 'Drehen',
   'Turn left': 'Links drehen',
   'Turn right': 'Rechts drehen',
   'Turn upright': 'Aufrecht drehen',
@@ -34,12 +46,16 @@ const texts: Texts = {
   'New collage, book or film…': 'Collage, Fotobuch oder Film erstellen…',
   Collage: 'Collage',
   'Share gallery': 'Galerie teilen',
+  'Share gallery…': 'Galerie teilen…',
   'Move to trash': 'In den Papierkorb',
   'Select at most {MOST_AT_ONCE} at once, for example a year or a folder.':
     'Wähle höchstens {MOST_AT_ONCE} auf einmal aus, zum Beispiel ein Jahr oder einen Ordner.',
   'Shift + R': 'Umschalt + R',
-  'Go to {title}': 'Zu „{title}“ gehen',
-  'Import photos': 'Fotos importieren',
+  'Open in {title}': 'In „{title}“ öffnen',
+  'Original without project edits.': 'Original ohne Bearbeitungen aus Projekten.',
+  'Imported export without project edits.': 'Importierter Export ohne weitere Bearbeitungen.',
+  'Choose a project under More.': 'Wähle unter „Mehr“ ein Projekt.',
+  'Choose a project to see its version.': 'Wähle ein Projekt, um seine Version zu sehen.',
   'Select photos': 'Fotos auswählen',
   'Select all': 'Alle auswählen',
   'No label': 'Ohne Farbmarkierung',
@@ -59,6 +75,7 @@ const texts: Texts = {
   'Search photos': 'Fotos suchen',
   'Search photos (/)': 'Fotos suchen (/)',
   'Search name, camera, May 2024…': 'Name, Kamera, Mai 2024…',
+  'Name, camera…': 'Name, Kamera…',
   'Filters ({filterCount})': 'Filter ({filterCount})',
   Filters: 'Filter',
   Type: 'Typ',
@@ -74,9 +91,10 @@ const texts: Texts = {
   'All lenses': 'Alle Objektive',
   'And also…': 'Und außerdem…',
   'Remove filter: {name}': 'Filter entfernen: {name}',
-  'Clear filters': 'Filter zurücksetzen',
   'Show photos': 'Fotos anzeigen',
   'Show {total}': '{total} anzeigen',
+  'Could not verify the selection. Please select the photos again.':
+    'Die Auswahl konnte nicht überprüft werden. Bitte wähle die Fotos erneut aus.',
   'Could not load the photos. {message}': 'Die Fotos konnten nicht geladen werden. {message}',
   'Loading photos…': 'Fotos werden geladen…',
   'No photos match the search and filters.': 'Keine Fotos passen zur Suche und zu den Filtern.',
@@ -197,6 +215,8 @@ const texts: Texts = {
   Uploaded: 'Hochgeladen',
   '{value} failed': '{value} fehlgeschlagen',
   'Import queue': 'Import-Warteschlange',
+  'Closing the queue does not stop the import.': 'Schließen stoppt den Import nicht.',
+  'Hide queue': 'Ausblenden',
   'Stop import': 'Import stoppen',
   '1. Upload': '1. Hochladen',
   '{value} of {value2} · {value3} of {value4}': '{value} von {value2} · {value3} von {value4}',
@@ -208,14 +228,16 @@ const texts: Texts = {
   '2. Prepare on the server': '2. Auf dem Server vorbereiten',
   '{value} waiting': '{value} in der Warteschlange',
   'Nothing is waiting.': 'Die Warteschlange ist leer.',
-  'The server reads each photo and makes its previews. Nothing is lost if you close Arciva.':
-    'Der Server liest jedes Foto und erstellt die Vorschau. Wenn du Arciva schließt, geht nichts verloren.',
+  'The server makes previews of the photos that have arrived.':
+    'Der Server erstellt Vorschauen der angekommenen Fotos.',
   Now: 'Jetzt',
   'Next: {next} and {value} more': 'Als Nächstes: {next} und {value} weitere',
   'Next: {next}': 'Als Nächstes: {next}',
   '{value} not imported': '{value} nicht importiert',
-  'And {value} more': 'Und {value} weitere',
-  'And {value} more folders': 'Weitere Ordner: {value}',
+  'Failed uploads': 'Fehlgeschlagene Uploads',
+  'Show more failed uploads ({hidden} left)':
+    'Weitere fehlgeschlagene Uploads anzeigen (noch {hidden})',
+  'Show more folders ({hidden} left)': 'Weitere Ordner anzeigen (noch {hidden})',
   // features/hub/components/ImportStatus.tsx
   left: 'übrig',
   'All photos are at home. You can erase the card.':
@@ -268,7 +290,6 @@ const texts: Texts = {
   'All data of the file': 'Alle Daten der Datei',
   // features/hub/components/PhotoViewer.tsx
   'Add to project (L)': 'Zum Projekt hinzufügen (L)',
-  'Only the photo': 'Nur das Foto',
   'Back to the trash': 'Zurück zum Papierkorb',
   'Change capture date': 'Aufnahmedatum ändern',
   'Change capture date…': 'Aufnahmedatum ändern…',
@@ -302,9 +323,12 @@ const texts: Texts = {
   'Loading the storage at home…': 'Speicher zu Hause wird geladen…',
   Shots: 'Aufnahmen',
   'Show {original_filename}': '{original_filename} anzeigen',
+  'Loading your albums…': 'Deine Alben werden geladen…',
+  'Your albums will load automatically when you are back online.':
+    'Deine Alben werden automatisch geladen, sobald du wieder online bist.',
+  'Your albums could not be loaded.': 'Deine Alben konnten nicht geladen werden.',
   // features/hub/components/SmartAlbums.tsx
   'Delete “{name}”': '„{name}“ löschen',
-  Keep: 'Behalten',
   'The photos stay': 'Die Fotos bleiben',
   'Delete album': 'Album löschen',
   'The album “{name}” will be deleted for good. Its photos stay.':
@@ -402,6 +426,15 @@ const texts: Texts = {
   Connect: 'Verbinden',
   'Not every change is saved on this phone yet. Try again in a moment.':
     'Noch ist nicht jede Änderung auf diesem Handy gespeichert. Versuch es gleich noch einmal.',
+  'Enter a valid server address, such as photos.example.com.':
+    'Gib eine gültige Serveradresse ein, etwa photos.example.com.',
+  'Arciva is not at this address. Check the address in a browser.':
+    'Unter dieser Adresse läuft kein Arciva. Prüfe die Adresse im Browser.',
+  'No server answers at this address. Check the address and your network connection.':
+    'Unter dieser Adresse antwortet kein Server. Prüfe die Adresse und die Netzwerkverbindung.',
+  'This device does not trust the server certificate. Check the address and certificate with the server owner.':
+    'Dieses Gerät vertraut dem Serverzertifikat nicht. Kläre die Adresse und das Zertifikat mit dem Betreiber.',
+  'This app works only on this phone.': 'Diese App funktioniert nur auf diesem Handy.',
   'Your photos, projects and edits stay on this phone. After the login, you decide whether the account gets them.':
     'Deine Fotos, Projekte und Bearbeitungen bleiben auf diesem Handy. Nach der Anmeldung entscheidest du, ob das Konto sie bekommt.',
   'Connect with your server': 'Mit deinem Server verbinden',
@@ -414,6 +447,9 @@ const texts: Texts = {
   'All pages': 'Alle Seiten',
   Redo: 'Wiederholen',
   'Not saved': 'Nicht gespeichert',
+  'Unsaved changes': 'Ungespeicherte Änderungen',
+  'If you leave now, you will lose your unsaved changes.':
+    'Beim Verlassen gehen deine ungespeicherten Änderungen verloren.',
   'Could not open the draft. {message}': 'Der Entwurf konnte nicht geöffnet werden. {message}',
   'To all drafts': 'Zu allen Entwürfen',
   'All collages, books and films': 'Alle Collagen, Bücher, Filme',
@@ -446,7 +482,7 @@ const texts: Texts = {
   // pages/Creations.tsx
   'Delete {title}': '{title} löschen',
   'Photo book': 'Fotobuch',
-  'New collage, book or film': 'Collage, Fotobuch oder Film erstellen',
+  'New collage, book or film': 'Neu – Collage, Fotobuch oder Film erstellen',
   'Could not restore the draft. {message}':
     'Der Entwurf konnte nicht wiederhergestellt werden. {message}',
   'Could not delete the draft. {message}': 'Der Entwurf konnte nicht gelöscht werden. {message}',
@@ -466,9 +502,12 @@ const texts: Texts = {
   'Computers that help': 'Computer, die helfen',
   'None yet. Developing RAW photos and recognising people takes long on a small server. A computer with more power does that several times faster, whenever it is on.':
     'Noch keiner. RAW-Fotos zu entwickeln und Personen zu erkennen dauert auf einem kleinen Server lange. Ein stärkerer Computer macht das um ein Mehrfaches schneller, immer wenn er an ist.',
-  'This link connects a computer. Paste it into the desktop application of Arciva there, under Settings → Devices → Show devices → Help another Arciva.':
-    'Dieser Link verbindet einen Computer. Füge ihn dort in die Desktop-App von Arciva ein, unter Einstellungen → Geräte → Geräte anzeigen → Einem anderen Arciva helfen.',
+  'This link connects a computer. Paste it into the desktop application of Arciva there, under Settings → Server → Devices → Show devices → Help another Arciva.':
+    'Dieser Link verbindet einen Computer. Füge ihn dort in die Desktop-App von Arciva ein, unter Einstellungen → Server → Geräte → Geräte anzeigen → Einem anderen Arciva helfen.',
   'Phones and browsers': 'Handys und Browser',
+  'Loading the phones and browsers…': 'Handys und Browser werden geladen…',
+  'Could not load the phones and browsers. {message}':
+    'Die Handys und Browser konnten nicht geladen werden. {message}',
   // pages/FilmProfile.tsx
   '{text} On average {average}, and {before} with the standard profile.':
     '{text} Im Durchschnitt {average}, mit dem Standardprofil {before}.',
@@ -578,9 +617,12 @@ const texts: Texts = {
   ', hidden': ', ausgeblendet',
   'Find people and things': 'Personen und Dinge finden',
   'Nobody and nothing yet': 'Noch niemand und nichts',
+  'All entries are hidden': 'Alle Einträge sind ausgeblendet',
+  'You can show them here until you leave this page.':
+    'Du kannst sie anzeigen, bis du diese Seite verlässt.',
   'Open the settings': 'Einstellungen öffnen',
-  'Arciva can find out what is in your photos, and in which others it is. This happens on your server only.':
-    'Arciva kann herausfinden, was auf deinen Fotos ist und auf welchen anderen es noch vorkommt. Das geschieht nur auf deinem Server.',
+  'Arciva can find other photos of the same people and things. This happens on your server or on computers its owner has connected as helpers.':
+    'Arciva kann weitere Fotos derselben Personen und Dinge finden. Das geschieht auf deinem Server oder auf Computern, die der Inhaber als Helfer verbunden hat.',
   'Open a photo, choose Info, and give somebody or something a name. People who are in several photos appear here by themselves.':
     'Öffne ein Foto, wähle Info und gib jemandem oder etwas einen Namen. Personen, die auf mehreren Fotos sind, erscheinen hier von selbst.',
   'Show hidden': 'Ausgeblendete anzeigen',
@@ -644,6 +686,8 @@ const texts: Texts = {
   'Archive projects that are done. They leave the start page and keep their photos. Open the menu of a project on the start page and choose Archive.':
     'Archiviere Projekte, die abgeschlossen sind. Sie verschwinden von der Startseite und behalten ihre Fotos. Öffne dazu auf der Startseite das Menü eines Projekts und wähle „Archivieren“.',
   'All projects are in the archive': 'Alle Projekte sind im Archiv',
+  'To bring a project back here, open its menu in the archive and choose Unarchive.':
+    'Öffne im Archiv das Menü eines Projekts und wähle „Aus dem Archiv holen“, damit es hier wieder erscheint.',
   'No projects yet': 'Noch keine Projekte',
   'A project holds the photos of a trip, a client or a day, with their edits.':
     'Ein Projekt enthält die Fotos einer Reise, eines Kunden oder eines Tages, mit ihren Bearbeitungen.',
@@ -651,10 +695,16 @@ const texts: Texts = {
     'Ein Projekt enthält die Fotos einer Reise, eines Kunden oder eines Tages, mit ihren Bearbeitungen. Du kannst Fotos auch zuerst importieren und später in Projekte einsortieren.',
   'New project (N)': 'Neues Projekt (N)',
   'Search projects (/)': 'Projekte suchen (/)',
-  'More ways to begin': 'Weitere Wege zu beginnen',
+  'New project or import photos': 'Neues Projekt oder Fotos importieren',
+  'Import photos or restore a backup': 'Fotos importieren oder Sicherung wiederherstellen',
+  'Import photos into the library': 'Fotos in die Mediathek importieren',
+  'Choosing files starts the import.': 'Die Dateiauswahl startet den Import.',
   'Show {n} project': '{n} Projekt anzeigen',
   'Show {n} projects': '{n} Projekte anzeigen',
   // pages/Share.tsx
+  'Could not load the shared photos.': 'Die geteilten Fotos konnten nicht geladen werden.',
+  'Could not cancel the import. Please try again.':
+    'Der Import konnte nicht abgebrochen werden. Bitte versuche es erneut.',
   'Import {value}': '{value} importieren',
   '{n} photo could not be read. Please share it again.':
     '{n} Foto konnte nicht gelesen werden. Bitte teile es noch einmal.',
@@ -765,6 +815,10 @@ const texts: Texts = {
     'Arciva entwickelt Fotos auf seine eigene Art. Deshalb sehen Bearbeitungen ähnlich aus, aber nicht ganz gleich. <0>Mediathek öffnen</0>',
   // pages/Trash.tsx
   '{value} restored.': '{value} wiederhergestellt.',
+  'The list changed. Check the project and library.':
+    'Die Liste hat sich geändert. Prüfe das Projekt und die Mediathek.',
+  'The list changed. Check the library and trash.':
+    'Die Liste hat sich geändert. Prüfe die Mediathek und den Papierkorb.',
   '{total}. Deleted for good after {days} days.':
     '{total}. Nach {days} Tagen wird endgültig gelöscht.',
   Restore: 'Wiederherstellen',
@@ -813,6 +867,8 @@ const texts: Texts = {
     'Unter diesem Namen wird gerade auf keinem Foto jemand erkannt.',
   'Who is in these photos?': 'Wer ist auf diesen Fotos?',
   // pages/WhereElse.tsx
+  '{n} second elapsed': '{n} Sekunde vergangen',
+  '{n} seconds elapsed': '{n} Sekunden vergangen',
   Back: 'Zurück',
   '{count} confirmed.': '{count} bestätigt.',
   '{count} will not be suggested again.': 'Künftig nicht mehr vorgeschlagen: {count}.',
@@ -904,8 +960,20 @@ const texts: Texts = {
   'A project': 'Ein Projekt',
   'Only back up': 'Nur sichern',
   'The backup is off.': 'Die Sicherung ist aus.',
-  '{photos} waiting.': '{photos} in der Warteschlange.',
-  'Everything is backed up.': 'Alles ist gesichert.',
+  '{n} file waiting.': '{n} Datei wartet.',
+  '{n} files waiting.': '{n} Dateien warten.',
+  '{n} file could not be backed up.': '{n} Datei konnte nicht gesichert werden.',
+  '{n} files could not be backed up.': '{n} Dateien konnten nicht gesichert werden.',
+  '{n} file is too large for the server.': '{n} Datei ist zu groß für den Server.',
+  '{n} files are too large for the server.': '{n} Dateien sind zu groß für den Server.',
+  'No upload pending for the selected file.': 'Für die ausgewählte Datei steht kein Upload aus.',
+  'No uploads pending for the {n} selected files.':
+    'Für die {n} ausgewählten Dateien steht kein Upload aus.',
+  'No files match the backup rules.': 'Keine Datei entspricht den Sicherungsregeln.',
+  'Checking the backup…': 'Die Sicherung wird geprüft…',
+  'Backing up now.': 'Die Sicherung läuft.',
+  'The backup status is unavailable.': 'Der Stand der Sicherung ist unbekannt.',
+  'Could not load the backup status.': 'Der Stand der Sicherung konnte nicht geladen werden.',
   'Open “This phone”': '„Dieses Handy“ öffnen',
   'Choose at least one album.': 'Wähle mindestens ein Album.',
   'Give the new project a name.': 'Gib dem neuen Projekt einen Namen.',

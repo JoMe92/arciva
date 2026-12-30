@@ -5,7 +5,6 @@ import DialogWaits from '../../components/modals/DialogWaits'
 import { isTyping } from '../../shared/keyboard'
 import { topDialog } from '../../shared/openDialogs'
 import SettingsDialog from '../../components/modals/SettingsDialog'
-import { AiMark } from '../ai/AiMark'
 import { useAi } from '../ai/useAi'
 import {
   isAgentOpen,
@@ -100,21 +99,7 @@ export function AgentButton({
   onPhoto?: boolean
 }) {
   const ai = useAi().data
-  if (!ai?.enabled) {
-    if (onPhoto || !(ai?.installed || ai?.programs?.some((program) => program.installed)))
-      return null
-    return (
-      <button
-        type="button"
-        onClick={() => setAgentSettings(true, 'ai')}
-        aria-label={t('Set up the assistant')}
-        title={t('Set up the assistant')}
-        className={compact ? 'icon-button' : 'btn btn--secondary btn--compact'}
-      >
-        <AiMark className={compact ? 'h-5 w-5' : 'h-4 w-4'} />
-        {compact ? null : t('Assistant')}
-      </button>
-    )
-  }
-  return <OpenAgentButton compact={compact} onPhoto={onPhoto} />
+  const installed = ai?.installed || ai?.programs?.some((program) => program.installed)
+  const action = ai?.enabled ? 'chat' : !onPhoto && installed ? 'setup' : null
+  return <OpenAgentButton action={action} compact={compact} onPhoto={onPhoto} />
 }

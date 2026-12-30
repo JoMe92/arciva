@@ -1,6 +1,6 @@
 import { PhoneIcon } from '../../../shared/icons/PhoneIcon'
 import type { MergeKind } from '../../../shared/api/photoMerges'
-import type { MenuItem } from '../../../components/MenuEntries'
+import { usableMenuItems, type MenuItem } from '../../../components/MenuEntries'
 import TurnIcon from '../../../components/TurnIcon'
 import UprightIcon from '../../../components/UprightIcon'
 import CollageIcon from '../../../shared/icons/CollageIcon'
@@ -45,6 +45,7 @@ export type PhotoActions = {
   onPasteChosen?: () => void
   /** Quarters of a full turn, clockwise. */
   onTurn?: (quarters: 1 | 3) => void
+  turnInEditor?: boolean
   onUpright?: () => void
   onChangeDate?: () => void
   onChangePlace?: () => void
@@ -81,10 +82,6 @@ export const addToProjectLabel = (photos: number) =>
 export const newProjectLabel = (photos: number) =>
   count(photos, 'New project from this photo…', 'New project from {n} photos…')
 
-/** What cannot be done at the moment would only hide the rest. */
-export const usable = (items: MenuItem[]) =>
-  items.filter((item) => item.checked !== undefined || !item.disabled)
-
 /** A group of its own in a longer menu. */
 export const apart = (items: MenuItem[]) =>
   items.map((item, index) => (index ? item : { ...item, separated: true }))
@@ -114,7 +111,7 @@ export function shareItems({
 }: PhotoActions): MenuItem[] {
   const printed = selectedCount || shownCount
   const shared = severalCount({ selectedCount, shownCount })
-  return usable([
+  return usableMenuItems([
     ...(onOpenSocialExport
       ? [
           {
@@ -146,8 +143,8 @@ export function shareItems({
     {
       key: 'share-gallery',
       label: shared
-        ? count(shared, 'Share gallery of {n} photo', 'Share gallery of {n} photos')
-        : t('Share gallery'),
+        ? count(shared, 'Share gallery of {n} photo…', 'Share gallery of {n} photos…')
+        : t('Share gallery…'),
       icon: <LinkIcon className="h-5 w-5" />,
       onSelect: () => onShareGallery?.(),
       disabled: !onShareGallery,
@@ -156,12 +153,19 @@ export function shareItems({
 }
 
 /** Changes the photos themselves. */
-export function photoItems({
+export function photoItems(actions: PhotoActions): MenuItem[] {
+  const { edits, info, organize, remove } = photoItemGroups(actions)
+  return usableMenuItems([...edits, ...info, ...organize, ...remove])
+}
+
+/** The open photo on a phone shows these groups on separate tabs. */
+export function photoItemGroups({
   selectedCount,
   onCopyEdits,
   onPasteEdits,
   onPasteChosen,
   onTurn,
+  turnInEditor,
   onUpright,
   onChangeDate,
   onChangePlace,
@@ -176,8 +180,8 @@ export function photoItems({
   stack,
   onToProject,
   onRemove,
-}: PhotoActions): MenuItem[] {
-  return usable([
+}: PhotoActions) {
+  const edits: MenuItem[] = [
     {
       key: 'copy-edits',
       shortcut: 'C',
@@ -207,7 +211,7 @@ export function photoItems({
     },
     ...([3, 1] as const).map((quarters) => ({
       key: `turn-${quarters}`,
-      shortcut: quarters === 1 ? 'R' : t('Shift + R'),
+      shortcut: turnInEditor ? undefined : quarters === 1 ? 'R' : t('Shift + R'),
       separated: quarters === 3,
       label: quarters === 1 ? t('Turn right') : t('Turn left'),
       icon: <TurnIcon left={quarters === 3} className="h-5 w-5" />,
@@ -221,6 +225,8 @@ export function photoItems({
       onSelect: () => onUpright?.(),
       disabled: !onUpright,
     },
+  ]
+  const info: MenuItem[] = [
     {
       key: 'date',
       label: t('Change capture date…'),
@@ -279,6 +285,8 @@ export function photoItems({
       onSelect: () => onChangeFilmData?.(),
       disabled: !onChangeFilmData,
     },
+  ]
+  const organize: MenuItem[] = [
     {
       key: 'compare',
       shortcut: t('Shift + C'),
@@ -290,7 +298,6 @@ export function photoItems({
     },
     {
       key: 'merge-hdr',
-      separated: !onCompare,
       label: t('Merge to HDR…'),
       icon: <MergeIcon className="h-5 w-5" />,
       onSelect: () => onMerge?.('hdr'),
@@ -315,7 +322,6 @@ export function photoItems({
     {
       key: 'open-stack',
       shortcut: t('Shift + S'),
-      separated: !stack?.onStack,
       label: stack?.open ? t('Close stack') : t('Open stack'),
       icon: <StackIcon className="h-5 w-5" />,
       onSelect: () => stack?.onToggle?.(),
@@ -351,8 +357,11 @@ export function photoItems({
       onSelect: () => onToProject?.(true),
       disabled: !onToProject,
     },
+  ]
+  const remove: MenuItem[] = [
     {
       key: 'remove',
+      danger: true,
       shortcut: 'Delete',
       separated: true,
       label: t('Remove from project'),
@@ -365,6 +374,7 @@ export function photoItems({
       ? [
           {
             key: 'trash',
+            danger: true,
             label: t('Move to trash'),
             icon: <TrashIcon className="h-5 w-5" />,
             onSelect: () => onRemove?.('trash'),
@@ -372,5 +382,6 @@ export function photoItems({
           },
         ]
       : []),
-  ])
+  ]
+  return { edits, info, organize, remove }
 }

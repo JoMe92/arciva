@@ -12,15 +12,18 @@ function Versions() {
 
 /** Beside "Reset all" above the tools. The photo stays in sight while one is chosen. */
 export function VersionsButton() {
-  const { versions } = useEditPanel()
+  const { versions, onLayer } = useEditPanel()
   if (!versions) return null
+  const label = t('Versions')
+  const className = 'btn btn--secondary btn--compact px-3'
+  if (onLayer)
+    return (
+      <button type="button" className={className} disabled title={t('Only for the whole photo')}>
+        {label}
+      </button>
+    )
   return (
-    <Popover
-      label={t('Versions')}
-      name={t('Versions')}
-      button={t('Versions')}
-      className="btn btn--secondary btn--compact px-3"
-    >
+    <Popover label={label} name={label} button={label} className={className}>
       {() => <Versions />}
     </Popover>
   )

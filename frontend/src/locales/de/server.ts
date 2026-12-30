@@ -5,6 +5,10 @@ import type { Texts } from '../../shared/i18n'
  * Only what people can cause or see is here, not the answers to wrong programs.
  */
 const texts: Texts = {
+  'This update is no longer available.': 'Dieses Update ist nicht mehr verfügbar.',
+  'Arciva could not download and check this update.':
+    'Arciva konnte dieses Update nicht herunterladen und prüfen.',
+  'Download the update first.': 'Lade zuerst das Update herunter.',
   // The app for phones itself, see ServerRequests.kt
   'Arciva may not use mobile data.': 'Arciva darf keine mobilen Daten verwenden.',
   'This would use mobile data, and nobody has allowed it.':
@@ -31,6 +35,8 @@ const texts: Texts = {
     'Der Inhaber dieses Servers hat dieses Konto gesperrt.',
   'The current password is wrong.': 'Das aktuelle Passwort ist falsch.',
   'This device is not logged in any more.': 'Dieses Gerät ist nicht mehr angemeldet.',
+  'Account activity has changed. Reload Arciva to check it.':
+    'Die Kontoaktivität hat sich geändert. Lade Arciva neu, um sie zu prüfen.',
   'The second factor is on already.': 'Der zweite Faktor ist schon eingeschaltet.',
   'Please start again.': 'Bitte fang noch einmal an.',
   'This code is wrong. Is the clock of the phone right?':
@@ -210,6 +216,10 @@ const texts: Texts = {
 
   // Projects, versions and backups
   'Project not found': 'Projekt nicht gefunden',
+  'Project no longer available. Change the filter.':
+    'Dieses Projekt ist nicht mehr verfügbar. Ändere den Filter.',
+  'Gallery or visitor no longer available. Change the filter.':
+    'Die Galerie oder die ausgewählte Person ist nicht mehr verfügbar. Ändere den Filter.',
   'Project title confirmation mismatch': 'Der eingegebene Name passt nicht zum Projekt.',
   'Version not found': 'Diese Version gibt es nicht mehr.',
   'A photo can have {max} versions. Delete one first.':
@@ -302,6 +312,15 @@ const texts: Texts = {
     'Der Galerie-Server ist voll. Lösche Galerien, oder vergrößere ihn.',
   'The gallery host did not accept it (status {status}).':
     'Der Galerie-Server hat es nicht angenommen (Status {status}).',
+  'This gallery is no longer online.': 'Diese Galerie ist nicht mehr online.',
+  'The gallery host refers to an unknown photo.':
+    'Der Galerie-Server verweist auf ein unbekanntes Foto.',
+  'The gallery host returned older feedback.':
+    'Der Galerie-Server hat einen älteren Stand der Rückmeldungen geliefert.',
+  'The gallery host returned conflicting feedback.':
+    'Der Galerie-Server hat widersprüchliche Rückmeldungen geliefert.',
+  'The feedback changed during the request. Try again.':
+    'Die Rückmeldungen haben sich beim Abrufen geändert. Versuche es erneut.',
   'The gallery host answers in another way.': 'Der Galerie-Server antwortet anders als erwartet.',
   'A copy is missing. Update the photos.': 'Eine Kopie fehlt. Aktualisiere die Fotos.',
   'The gallery host lost some of the photos. Trying again.':

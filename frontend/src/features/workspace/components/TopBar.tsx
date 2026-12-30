@@ -1,8 +1,12 @@
+import ThumbnailSize from '../../../components/ThumbnailSize'
+import { useShortcuts } from '../../../shared/hooks/useShortcuts'
 import ViewSegments from '../../../components/ViewSegments'
 import { PhoneIcon } from '../../../shared/icons/PhoneIcon'
 import { canDo } from '../../../shared/library'
+import Field from '../../../components/Field'
 import SourceSelect from '../../../components/SourceSelect'
 import React, { useState, useRef, useEffect, useCallback, useLayoutEffect } from 'react'
+import ImportPhotosButton from '../../hub/components/ImportPhotosButton'
 import { ProgressSlot } from '../../hub/progressSlot'
 import TurnIcon from '../../../components/TurnIcon'
 import UprightIcon from '../../../components/UprightIcon'
@@ -28,7 +32,7 @@ import {
 } from './icons'
 import FilmIcon from '../../../shared/icons/FilmIcon'
 import { AgentButton } from '../../agent/Agent'
-import { usePageFrom, useRoomBesideAgent } from '../../agent/agentSize'
+import { usePageFrom } from '../../agent/agentSize'
 import CollageIcon from '../../../shared/icons/CollageIcon'
 import LinkIcon from '../../../shared/icons/LinkIcon'
 import MapIcon from '../../../shared/icons/MapIcon'
@@ -41,24 +45,28 @@ import ShortcutsDialog from '../../../components/ShortcutsDialog'
 import { OverflowMenu, type OverflowMenuItem } from '../../../components/OverflowMenu'
 import StoneTrailLogo from '../../../components/StoneTrailLogo'
 import { countLabel } from '../../hub/utils'
-import { ClearFiltersButton } from '../../../components/ActiveFilters'
+import { clearAndFocus, ClearFiltersButton } from '../../../components/ActiveFilters'
 import SaveStatus from '../../../components/SaveStatus'
 import { WorkspaceFilterControls, ColorTag } from '../types'
 import {
   apart,
+  photoItemGroups,
   photoItems,
   shareItems,
   slideshowLabel,
-  usable,
   type PhotoActions,
 } from './photoActions'
 import PhotoFinderFields from './PhotoFinderFields'
-import { OverlayDialog, CountBadge, StarIcon } from './Common'
+import FilterDialog from '../../../components/FilterDialog'
+import { CountBadge, StarIcon } from './Common'
 import { COLOR_MAP } from '../utils'
 import { AUTO_ACTIONS, type QuickFixAction } from '../autoActions'
 import { count, t } from '../../../shared/i18n'
 import { colorName } from '../../../shared/colorName'
-import { clientFilters, type ClientFilter } from '../clientFeedback'
+import { CommentIcon } from '../../../shared/icons/FeedbackIcons'
+import LoadFailed from '../../../components/LoadFailed'
+import { ClientFeedbackFilters } from '../../galleries/ClientFeedbackFilters'
+import { FeedbackSync } from '../../galleries/FeedbackSync'
 
 const FILTERS_DIALOG_ID = 'workspace-filters-dialog'
 
@@ -75,6 +83,7 @@ export function TopBar({
   onGridSizeChange,
   filters,
   filterCount,
+  filterButtonRef,
   onResetFilters,
   resetInHeader = false,
   stackPairsEnabled,
@@ -82,11 +91,13 @@ export function TopBar({
   stackTogglePending,
   nextAfterRating = false,
   onNextAfterRatingChange,
+  onOpenImport,
   onOpenExport,
   onOpenSettings,
   layout = 'desktop',
   onLogout,
   backLabel = t('Back to projects'),
+  backDestination = t('Projects'),
   onQuickFix,
   keepOnPhone,
   onPhonePhotos,
@@ -97,6 +108,7 @@ export function TopBar({
   onSlideshow,
   waiting = false,
   photoPosition,
+  photoSteps,
   actionsInBar = false,
   ...actions
 }: PhotoActions & {
@@ -112,6 +124,7 @@ export function TopBar({
   onGridSizeChange: (value: number) => void
   filters: WorkspaceFilterControls
   filterCount: number
+  filterButtonRef: React.RefObject<HTMLButtonElement | null>
   onResetFilters: () => void
   /** Phones on their side have no room to list the filters below the header. */
   resetInHeader?: boolean
@@ -120,11 +133,13 @@ export function TopBar({
   stackTogglePending?: boolean
   nextAfterRating?: boolean
   onNextAfterRatingChange?: (next: boolean) => void
+  onOpenImport: () => void
   onOpenExport: () => void
   onOpenSettings: () => void
   layout?: 'desktop' | 'mobile'
   onLogout?: () => void
   backLabel?: string
+  backDestination?: string
   onQuickFix?: (action: QuickFixAction) => void
   /** Only in the app for phones. */
   keepOnPhone?: {
@@ -150,6 +165,7 @@ export function TopBar({
   waiting?: boolean
   /** Which photo is open, on compact screens. */
   photoPosition?: string
+  photoSteps?: React.ReactNode
   /** The bar at the bottom has the actions on photos. */
   actionsInBar?: boolean
 }) {
@@ -157,34 +173,8 @@ export function TopBar({
 
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(projectName)
-  const [filtersOpen, setFiltersOpen] = useState(false)
   const inputRef = useRef<HTMLInputElement | null>(null)
-  const filtersButtonRef = useRef<HTMLButtonElement | null>(null)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
-  const [filtersAnchorRect, setFiltersAnchorRect] = useState<DOMRect | null>(null)
-
-  const syncFiltersAnchor = useCallback(() => {
-    if (!filtersButtonRef.current) return
-    setFiltersAnchorRect(filtersButtonRef.current.getBoundingClientRect())
-  }, [])
-
-  const closeFilters = useCallback(() => {
-    setFiltersOpen(false)
-    setFiltersAnchorRect(null)
-    filtersButtonRef.current?.focus()
-  }, [])
-
-  useLayoutEffect(() => {
-    if (!filtersOpen) return
-    const handle = () => syncFiltersAnchor()
-    handle()
-    window.addEventListener('resize', handle)
-    window.addEventListener('scroll', handle, true)
-    return () => {
-      window.removeEventListener('resize', handle)
-      window.removeEventListener('scroll', handle, true)
-    }
-  }, [filtersOpen, syncFiltersAnchor])
 
   useEffect(() => {
     if (!editing) {
@@ -248,14 +238,12 @@ export function TopBar({
     void commitRename()
   }, [commitRename, renamePending])
 
-  const filterLabel = filterCount
-    ? t('Filters, {filterCount} active', { filterCount })
-    : t('Filters')
   const compact = layout === 'mobile'
   const narrow = !usePageFrom(1180) && !compact
-  const room = useRoomBesideAgent()
-  // Before the name of the project is cut to a few letters.
-  const roomy = usePageFrom(1400)
+  // Leave room for the name with German labels, a selection and the grid size slider.
+  const showSize = usePageFrom(1280)
+  const showMoreWords = usePageFrom(1400)
+  const roomy = usePageFrom(1600)
   const wide = usePageFrom(1680)
   const canExport = selectedCount > 0
 
@@ -265,7 +253,11 @@ export function TopBar({
   /** A phone shows what belongs to the open photo, and the rest over all photos. */
   const photoOpen = compact && photoPosition !== undefined
 
-  const allItems: OverflowMenuItem[] = [
+  const galleries = filters.clients?.galleries.length ? (
+    <ProjectGalleries clients={filters.clients} />
+  ) : null
+
+  const corrections: OverflowMenuItem[] = [
     ...(compact && onUndo
       ? [
           {
@@ -298,6 +290,8 @@ export function TopBar({
           },
         ]
       : []),
+  ]
+  const phoneItems: OverflowMenuItem[] = [
     ...(keepOnPhone
       ? [
           {
@@ -330,17 +324,16 @@ export function TopBar({
           },
         ]
       : []),
-    {
-      key: 'slideshow',
-      shortcut: 'S',
-      label: slideshowLabel(actions),
-      icon: <PlayIcon className="h-5 w-5" aria-hidden="true" />,
-      onSelect: () => onSlideshow?.(),
-      disabled: !onSlideshow,
-    },
-    // Phones have no room for menus of their own.
-    ...(compact ? apart(shares) : []),
-    ...(compact && !actionsInBar ? apart(photoItems(actions)) : []),
+  ]
+  const slideshow: OverflowMenuItem = {
+    key: 'slideshow',
+    shortcut: 'S',
+    label: slideshowLabel(actions),
+    icon: <PlayIcon className="h-5 w-5" aria-hidden="true" />,
+    onSelect: () => onSlideshow?.(),
+    disabled: !onSlideshow,
+  }
+  const settings: OverflowMenuItem[] = [
     ...(photoOpen
       ? []
       : [
@@ -418,15 +411,38 @@ export function TopBar({
         ]
       : []),
   ]
-  const menuItems = usable(allItems)
-
-  const toggleFilters = () => {
-    if (filtersOpen) {
-      closeFilters()
-      return
+  function moreActions() {
+    if (photoOpen && !actionsInBar) {
+      const { edits, info, organize, remove } = photoItemGroups(actions)
+      const tabs = [
+        {
+          value: 'photo-actions',
+          label: t('Actions'),
+          items: [...corrections, ...apart(edits), ...remove],
+        },
+        { value: 'photo-info', label: t('Photo info'), items: info },
+        {
+          value: 'photo-share',
+          label: t('Share'),
+          items: [...shares, ...apart([slideshow])],
+        },
+        {
+          value: 'photo-project',
+          label: t('Project'),
+          items: [...organize, ...apart(phoneItems), ...settings],
+        },
+      ]
+      return <OverflowMenu tabs={tabs} />
     }
-    setFiltersOpen(true)
-    syncFiltersAnchor()
+    const items = [
+      ...corrections,
+      ...phoneItems,
+      slideshow,
+      ...(compact ? apart(shares) : []),
+      ...(compact && !actionsInBar ? apart(photoItems(actions)) : []),
+      ...settings,
+    ]
+    return <OverflowMenu items={items} />
   }
 
   usePageTitle(projectName)
@@ -453,50 +469,43 @@ export function TopBar({
       ) : null}
     </div>
   ) : (
-    <h1 className={`flex min-w-0 ${compact ? 'flex-1' : ''}`}>
+    <h1 className={compact ? 'flex min-w-1/5 flex-1' : 'flex min-w-0'}>
       <button
         type="button"
         onClick={startEditing}
         title={t('Rename project')}
-        className={`min-w-0 rounded-lg px-2 text-left text-[var(--text,#1F1E1B)] hover:bg-[var(--surface-hover,#F4EBDD)] ${compact ? 'phone-title phone-title--project min-h-11 flex-1' : 'h-9 truncate text-sm font-semibold'}`}
+        className={`btn btn--plain min-w-0 px-2 text-left ${compact ? 'phone-title phone-title--project flex-1 flex-col items-stretch gap-0' : 'btn--compact block truncate text-sm'}`}
       >
         {compact && photoPosition ? (
           <>
             {/* Phones enlarge the text, and lines with a fixed height would cut it off. */}
             <span className="block truncate leading-tight">{projectName}</span>
-            <span className="block text-[0.8em] font-normal leading-tight text-[var(--text-muted,#6B645B)]">
+            <span
+              aria-live="polite"
+              className="block truncate text-[0.8em] font-normal leading-tight text-text-muted"
+            >
               {photoPosition}
             </span>
           </>
+        ) : compact ? (
+          <span className="line-clamp-2 w-full wrap-anywhere whitespace-normal">{projectName}</span>
         ) : (
-          projectName
+          <span className="block truncate">{projectName}</span>
         )}
       </button>
     </h1>
   )
 
-  const dialogs = (
-    <>
-      {filtersOpen ? (
-        <FiltersDialog
-          controls={filters}
-          onReset={() => {
-            onResetFilters()
-            closeFilters()
-          }}
-          onClose={closeFilters}
-          anchorRect={filtersAnchorRect}
-        />
-      ) : null}
-      {shortcutsOpen ? <ShortcutsDialog onClose={() => setShortcutsOpen(false)} /> : null}
-    </>
-  )
+  const shortcuts = shortcutsOpen ? (
+    <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />
+  ) : null
 
   if (compact) {
     return (
-      <header className="safe-top z-40 flex-shrink-0 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
+      <header className="safe-top z-40 flex-shrink-0 border-b border-border bg-surface">
         <div className="safe-x">
-          <div className="phone-bar flex h-14 items-center gap-1.5 px-2">
+          {/* An import or a saving problem can need another row on a small phone. */}
+          <div className="phone-bar flex min-h-14 flex-wrap items-center gap-1.5 px-2">
             <button
               type="button"
               onClick={onBack}
@@ -507,82 +516,63 @@ export function TopBar({
               <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
             </button>
             {title}
-            {/* Filters belong to the list of the photos. */}
-            {photoPosition ? null : (
-              <button
-                type="button"
-                ref={filtersButtonRef}
-                onClick={toggleFilters}
-                className="icon-button relative"
-                aria-haspopup="dialog"
-                aria-expanded={filtersOpen}
-                aria-label={filterLabel}
-                title={filterLabel}
-              >
-                <FilterIcon className="h-5 w-5" aria-hidden="true" />
-                {filterCount ? (
-                  <span className="badge badge--news absolute -right-0.5 -top-0.5">
-                    {filterCount}
-                  </span>
-                ) : null}
-              </button>
-            )}
-            {resetInHeader && filterCount && !photoPosition ? (
-              <ClearFiltersButton onClear={onResetFilters} />
-            ) : null}
+            {photoOpen ? null : galleries}
             <ProgressSlot />
+            {photoSteps}
+            {resetInHeader && filterCount > 0 && !photoOpen ? (
+              <ClearFiltersButton
+                onClear={() => clearAndFocus(filterButtonRef, onResetFilters)}
+              />
+            ) : null}
             <SaveStatus compact />
+            {photoOpen ? null : (
+              <ImportPhotosButton destination="project" iconOnly onClick={onOpenImport} />
+            )}
             <AgentButton compact />
-            <OverflowMenu items={menuItems} />
+            {moreActions()}
           </div>
         </div>
-        {dialogs}
+        {shortcuts}
       </header>
     )
   }
 
   const pillLabel = narrow ? 'sr-only' : undefined
-  const pillClasses = `btn btn--secondary btn--compact whitespace-nowrap ${narrow ? 'min-w-9 px-2' : ''}`
+  const secondaryLabel = showMoreWords ? undefined : 'sr-only'
+  const pill = 'btn btn--secondary btn--compact whitespace-nowrap'
+  const icon = `${pill} min-w-9 px-2 pointer-coarse:min-w-control`
+  const pillClasses = narrow ? icon : `${pill} px-3`
+  const secondaryClasses = showMoreWords ? pillClasses : icon
 
   return (
-    <header className="z-40 flex-shrink-0 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
-      <div className={`wide-bar flex h-16 w-full items-center px-4 ${narrow ? 'gap-2' : 'gap-3'}`}>
+    <header className="z-40 flex-shrink-0 border-b border-border bg-surface">
+      <div className="wide-bar flex min-h-16 w-full flex-wrap items-center justify-end gap-2 px-4 py-2">
         <nav
-          className="flex min-w-0 flex-1 items-center gap-2 text-sm text-[var(--text-muted,#6B645B)]"
+          className={`flex flex-1 items-center gap-2 text-sm text-text-muted ${showMoreWords ? 'min-w-[18rem]' : 'min-w-[15rem]'}`}
           aria-label={t('Breadcrumb')}
         >
-          {narrow ? null : <StoneTrailLogo className="shrink-0" showLabel={false} />}
+          {showMoreWords ? <StoneTrailLogo className="shrink-0" showLabel={false} /> : null}
           <button
             type="button"
             onClick={onBack}
             data-testid="topbar-back"
             className="btn btn--plain btn--compact px-2"
           >
-            {t('Projects')}
+            {backDestination}
           </button>
           <ChevronRightIcon className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
           {title}
         </nav>
         <ProgressSlot />
         <SaveStatus />
-        {view === 'grid' && (room === null || room >= 1200) ? (
-          <label
-            data-testid="top-bar-size-control"
-            className="hidden h-9 w-[140px] flex-shrink-0 items-center gap-2 text-[12px] font-medium text-[var(--text-muted,#6B645B)] xl:flex"
-          >
-            {t('Size')}
-            <input
-              type="range"
-              min={minGridSize}
-              max={Math.max(240, minGridSize + 80)}
-              value={gridSize}
-              onChange={(event) => onGridSizeChange(Number(event.target.value))}
-              // The arrow keys belong to the photos again.
-              onPointerUp={(event) => event.currentTarget.blur()}
-              aria-label={t('Thumbnail size')}
-              className="h-1.5 min-w-0 flex-1 accent-[var(--text,#1F1E1B)]"
-            />
-          </label>
+        {view === 'grid' && showSize ? (
+          <ThumbnailSize
+            value={gridSize}
+            min={minGridSize}
+            max={Math.max(240, minGridSize + 80)}
+            initial={Math.max(140, minGridSize)}
+            onChange={onGridSizeChange}
+          />
         ) : null}
         <ViewSegments
           label={t('View')}
@@ -593,23 +583,17 @@ export function TopBar({
           value={view}
           onChange={onChangeView}
         />
-        <button
-          type="button"
-          ref={filtersButtonRef}
-          onClick={toggleFilters}
-          className={`${pillClasses} ${filterCount ? 'border-primary! bg-surface-muted!' : ''}`}
-          aria-haspopup="dialog"
-          aria-expanded={filtersOpen}
-          title={filterLabel}
-          data-testid="topbar-filters"
-        >
-          <FilterIcon className="h-4 w-4" aria-hidden="true" />
-          <span className={pillLabel}>{t('Filters')}</span>
-          {filterCount ? <span className="badge badge--news">{filterCount}</span> : null}
-        </button>
+        <ProjectFilters
+          triggerRef={filterButtonRef}
+          controls={filters}
+          count={filterCount}
+          onReset={onResetFilters}
+          desktop={{ className: pillClasses, narrow, waiting }}
+        />
+        {galleries}
         {onQuickFix ? (
           <OverflowMenu
-            label={t('Automatic corrections')}
+            label={t('Auto corrections')}
             items={[
               ...AUTO_ACTIONS.map(({ key, label }) => ({
                 key: key as string,
@@ -632,10 +616,10 @@ export function TopBar({
               content: (
                 <>
                   <WandIcon className="h-4 w-4" aria-hidden="true" />
-                  <span className={pillLabel}>{t('Auto')}</span>
+                  <span className={secondaryLabel}>{t('Auto')}</span>
                 </>
               ),
-              className: pillClasses,
+              className: secondaryClasses,
             }}
             disabled={waiting || !canExport}
           />
@@ -664,19 +648,20 @@ export function TopBar({
               content: (
                 <>
                   <LinkIcon className="h-4 w-4" aria-hidden="true" />
-                  <span className={pillLabel}>{t('Share')}</span>
+                  <span className={secondaryLabel}>{t('Share')}</span>
                 </>
               ),
-              className: pillClasses,
+              className: secondaryClasses,
             }}
           />
         ) : null}
+        <ImportPhotosButton destination="project" iconOnly={!roomy} onClick={onOpenImport} />
         <AgentButton compact={!roomy} />
         {settingsInHeader ? (
           <button
             type="button"
             onClick={onOpenSettings}
-            className={`${pillClasses} ${wide ? '' : 'w-9 px-0!'}`}
+            className={wide ? pillClasses : icon}
             aria-label={t('Settings')}
             title={t('Settings')}
           >
@@ -684,10 +669,55 @@ export function TopBar({
             {wide ? t('Settings') : null}
           </button>
         ) : null}
-        <OverflowMenu items={menuItems} />
+        {moreActions()}
       </div>
-      {dialogs}
+      {shortcuts}
     </header>
+  )
+}
+
+function ProjectGalleries({
+  clients,
+}: {
+  clients: NonNullable<WorkspaceFilterControls['clients']>
+}) {
+  const { galleries, openGallery } = clients
+  const news = galleries.filter((gallery) => gallery.selection_new).length
+  const label = news
+    ? count(news, 'New feedback in {n} gallery', 'New feedback in {n} galleries')
+    : t('Shared galleries')
+  const trigger = {
+    className: 'icon-button relative',
+    content: (
+      <>
+        <CommentIcon className="h-5 w-5" />
+        {news ? (
+          <span className="badge badge--news absolute -right-0.5 -top-0.5">{news}</span>
+        ) : null}
+      </>
+    ),
+  }
+  return galleries.length === 1 ? (
+    <button
+      type="button"
+      className={trigger.className}
+      title={label}
+      aria-label={label}
+      onClick={() => openGallery(galleries[0].id)}
+    >
+      {trigger.content}
+    </button>
+  ) : (
+    <OverflowMenu
+      label={label}
+      trigger={trigger}
+      items={galleries.map((gallery) => ({
+        key: gallery.id,
+        label: gallery.title,
+        hint: gallery.selection_new ? t('New feedback') : undefined,
+        onSelect: () => openGallery(gallery.id),
+      }))}
+    />
   )
 }
 
@@ -723,54 +753,135 @@ function WandIcon(props: React.SVGProps<SVGSVGElement>) {
   )
 }
 
+type ProjectFilterProps = {
+  triggerRef: React.RefObject<HTMLButtonElement | null>
+  controls: WorkspaceFilterControls
+  count: number
+  onReset: () => void
+}
+
+export function PhoneFilters(props: ProjectFilterProps) {
+  return <ProjectFilters {...props} />
+}
+
+/** Only the visible button owns the shortcut, in the desktop header or beside Sort on a phone. */
+function ProjectFilters({
+  triggerRef: button,
+  controls,
+  count: filterCount,
+  onReset,
+  desktop,
+}: ProjectFilterProps & {
+  desktop?: { className: string; narrow: boolean; waiting: boolean }
+}) {
+  const [openedFor, setOpenedFor] = useState<'filters' | 'search' | null>(null)
+  const open = openedFor !== null
+  const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null)
+  const anchored = open && Boolean(desktop)
+  const syncAnchor = useCallback(() => {
+    if (button.current) setAnchorRect(button.current.getBoundingClientRect())
+  }, [button])
+  useLayoutEffect(() => {
+    if (!anchored) return
+    window.addEventListener('resize', syncAnchor)
+    window.addEventListener('scroll', syncAnchor, true)
+    return () => {
+      window.removeEventListener('resize', syncAnchor)
+      window.removeEventListener('scroll', syncAnchor, true)
+    }
+  }, [anchored, syncAnchor])
+
+  const show = (target: 'filters' | 'search') => {
+    if (desktop) syncAnchor()
+    setOpenedFor(target)
+  }
+  const close = () => {
+    setOpenedFor(null)
+    setAnchorRect(null)
+    button.current?.focus()
+  }
+  const label = filterCount ? t('Filters ({filterCount})', { filterCount }) : t('Filters')
+  const search = canDo('search') && !desktop?.waiting ? t('Search photos (/)') : undefined
+  useShortcuts({ '/': search ? () => show('search') : undefined })
+
+  return (
+    <>
+      <button
+        type="button"
+        ref={button}
+        onClick={() => show('filters')}
+        className={desktop?.className ?? 'icon-button relative'}
+        data-active={filterCount > 0 || undefined}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? FILTERS_DIALOG_ID : undefined}
+        aria-label={label}
+        aria-description={search}
+        aria-keyshortcuts={search ? '/' : undefined}
+        title={desktop && !desktop.narrow && search ? `${label} · ${search}` : label}
+        data-testid={desktop ? 'topbar-filters' : undefined}
+      >
+        <FilterIcon className={desktop ? 'h-4 w-4' : 'h-5 w-5'} aria-hidden="true" />
+        {desktop ? (
+          <span className={desktop.narrow ? 'sr-only' : undefined}>{t('Filters')}</span>
+        ) : null}
+        {filterCount ? (
+          <span className={`badge badge--news${desktop ? '' : ' absolute -right-0.5 -top-0.5'}`}>
+            {filterCount}
+          </span>
+        ) : null}
+      </button>
+      {open ? (
+        <FiltersDialog
+          controls={controls}
+          focusSearch={openedFor === 'search'}
+          onReset={() => {
+            onReset()
+            close()
+          }}
+          onClose={close}
+          anchorRect={anchorRect}
+        />
+      ) : null}
+    </>
+  )
+}
+
 export function FiltersDialog({
   controls,
+  focusSearch,
   onReset,
   onClose,
   anchorRect,
 }: {
   controls: WorkspaceFilterControls
+  focusSearch?: boolean
   onReset: () => void
   onClose: () => void
   anchorRect?: DOMRect | null
 }) {
-  const showButton = (className: string) => (
-    <button type="button" onClick={onClose} className={`btn btn--primary ${className}`}>
-      {controls.resultCount === null
-        ? t('Show photos')
-        : controls.resultCount
-          ? t('Show {value}{value2}', {
-              value: countLabel(controls.resultCount),
-              value2: controls.resultsSoFar ?? '',
-            })
-          : t('No photos match{value}', { value: controls.resultsSoFar ?? '' })}
-    </button>
-  )
   return (
-    <OverlayDialog
+    <FilterDialog
       id={FILTERS_DIALOG_ID}
-      title={t('Filters')}
       onClose={onClose}
-      headerAction={
-        <>
-          <button
-            type="button"
-            onClick={onReset}
-            className="btn btn--plain btn--compact whitespace-nowrap"
-          >
-            {t('Clear all')}
-          </button>
-          {/* A phone on its side has no height to spare for a footer. */}
-          {showButton('hidden short:inline-flex')}
-        </>
-      }
-      footer={showButton('w-full')}
+      onClear={onReset}
+      clearLabel={t('Clear all')}
       anchorRect={anchorRect}
+      showLabel={
+        controls.resultCount === null
+          ? t('Show photos')
+          : controls.resultCount
+            ? t('Show {value}{value2}', {
+                value: countLabel(controls.resultCount),
+                value2: controls.resultsSoFar ?? '',
+              })
+            : t('No photos match{value}', { value: controls.resultsSoFar ?? '' })
+      }
     >
       {controls.dateFilterActive ? (
-        <div className="mb-3 rounded-xl border border-[var(--border,#E1D3B9)] bg-[var(--sand-50,#FBF7EF)] px-3 py-2">
-          <div className="text-[11px] font-semibold text-[var(--text,#1F1E1B)]">{t('Date')}</div>
-          <div className="mt-1 flex items-center justify-between text-[11px] text-[var(--text-muted,#6B645B)]">
+        <div className="mb-3 rounded-xl border border-border bg-surface-subtle px-3 py-2">
+          <div className="text-[11px] font-semibold text-text">{t('Date')}</div>
+          <div className="mt-1 flex items-center justify-between text-[11px] text-text-muted">
             <span className="truncate">{controls.selectedDateLabel ?? t('Custom date range')}</span>
             <button
               type="button"
@@ -786,15 +897,17 @@ export function FiltersDialog({
         </div>
       ) : null}
       <div className="space-y-3 short:grid short:grid-cols-2 short:items-start short:gap-x-6 short:gap-y-3 short:space-y-0">
-        {canDo('search') ? <PhotoFinderFields finder={controls.finder} /> : null}
+        {canDo('search') ? (
+          <PhotoFinderFields finder={controls.finder} focusSearch={focusSearch} />
+        ) : null}
         <div>
-          <div className="mb-1.5 text-[12px] font-medium text-[var(--text-muted,#6B645B)]">
+          <div className="mb-1.5 text-[12px] font-medium text-text-muted">
             {t('Rating')}
           </div>
           <MinStarRow value={controls.minStars} onChange={controls.setMinStars} />
         </div>
         <div>
-          <div className="mb-1.5 text-[12px] font-medium text-[var(--text-muted,#6B645B)]">
+          <div className="mb-1.5 text-[12px] font-medium text-text-muted">
             {t('Color')}
           </div>
           <ColorFilter value={controls.filterColor} onChange={controls.setFilterColor} />
@@ -821,36 +934,63 @@ export function FiltersDialog({
             {t('Hide rejects')}
           </FilterChip>
         </div>
-        {controls.clientError ? (
-          <p role="alert" className="field-error">
-            {t('Client comments could not be updated. {message}', {
-              message: controls.clientError,
-            })}
-          </p>
-        ) : null}
-        {controls.clients ? (
+        {controls.clients?.legacy ? (
           <div className="flex flex-wrap gap-2" role="group" aria-label={t('Shared galleries')}>
-            {(Object.keys(clientFilters) as ClientFilter[]).map((filter) => (
-              <FilterChip
-                key={filter}
-                on={controls.clients?.filter === filter}
-                onChange={(on) => controls.clients?.change(on ? filter : null)}
-              >
-                {clientFilters[filter]}
-              </FilterChip>
-            ))}
+            <FilterChip
+              on={controls.clients.filter.comment === 'open'}
+              onChange={(on) => controls.clients?.change(on ? { comment: 'open' } : {})}
+            >
+              {t('Open requests')}
+            </FilterChip>
+            <FilterChip
+              on={controls.clients.filter.comment === 'any'}
+              onChange={(on) => controls.clients?.change(on ? { comment: 'any' } : {})}
+            >
+              {t('With comments')}
+            </FilterChip>
+            <FilterChip
+              on={Boolean(controls.clients.filter.chosen)}
+              onChange={(on) => controls.clients?.change(on ? { chosen: true } : {})}
+            >
+              {t('Selected by the client')}
+            </FilterChip>
+          </div>
+        ) : controls.clients ? (
+          <div className="space-y-3 short:col-span-2">
+            <ClientFeedbackFilters
+              value={controls.clients.filter}
+              onChange={controls.clients.change}
+              galleries={controls.clients.galleries}
+            />
+            <FeedbackSync
+              galleries={controls.clients.galleries}
+              galleryId={controls.clients.filter.gallery}
+            />
           </div>
         ) : null}
+        {controls.clientError && controls.clients ? (
+          <LoadFailed onRetry={controls.clients.retry}>
+            {controls.clients.legacy
+              ? t('Client comments could not be updated. {message}', {
+                  message: controls.clientError,
+                })
+              : controls.clientError}
+          </LoadFailed>
+        ) : null}
         {controls.hasPhonePhotos || controls.source ? (
-          <SourceSelect
-            label={canDo('server') ? t('Phone photos') : t('Kind', undefined, 'photo')}
-            value={controls.source}
-            onChange={controls.setSource}
-            className="field field--compact"
-          />
+          <Field label={canDo('server') ? t('Phone photos') : t('Kind', undefined, 'photo')}>
+            {(field) => (
+              <SourceSelect
+                {...field}
+                value={controls.source}
+                onChange={controls.setSource}
+                className="field field--compact"
+              />
+            )}
+          </Field>
         ) : null}
       </div>
-    </OverlayDialog>
+    </FilterDialog>
   )
 }
 

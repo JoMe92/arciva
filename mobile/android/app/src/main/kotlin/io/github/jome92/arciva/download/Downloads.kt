@@ -14,12 +14,14 @@ import androidx.core.content.edit
 import androidx.work.BackoffPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import io.github.jome92.arciva.FilesPlugin
 import io.github.jome92.arciva.R
 import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.backup.ProgressNotification
+import io.github.jome92.arciva.forLog
 import io.github.jome92.arciva.offline.Offline
 import java.util.UUID
 import java.util.concurrent.TimeUnit
@@ -82,7 +84,7 @@ object Downloads {
     fun deletePart(context: Context, download: Download) = try {
         PartFile.find(context, download)?.delete()
     } catch (error: RuntimeException) {
-        Log.w("ArcivaDownload", "A part could not be deleted", error)
+        Log.w("ArcivaDownload", "A part could not be deleted", error.forLog())
     }
 
     /** Says how it has ended. With a file, a tap opens it. Without the permission, Android just does not show it. */
@@ -96,6 +98,20 @@ object Downloads {
         val notification = ProgressNotification(context, what, download.number, ProgressNotification.DOWNLOADS).makeLast(download.name, open)
         // The one with the progress goes away with the work, and has the same number.
         NotificationManagerCompat.from(context).notify(download.id, download.number, notification)
+    }
+
+    /** Wake downloads waiting for the cloud, with the original login and network restrictions. */
+    fun resume(context: Context) {
+        val origin = Server.saved(context) ?: return
+        val account = Offline.account(context)
+        val work = WorkManager.getInstance(context)
+        for (file in all(context).all()) {
+            if (file.origin != origin || file.account != account) continue
+            val jobs = work.getWorkInfosForUniqueWork(name(file.id)).get()
+            if (jobs.any { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount > 0 }) {
+                enqueue(context, file.id, file.anyNetwork, ExistingWorkPolicy.REPLACE)
+            }
+        }
     }
 
     /** Somebody else is logged in, or nobody, or there is another server. */
@@ -136,7 +152,7 @@ object Downloads {
             }
         } catch (error: RuntimeException) {
             // Some phones have switched that part of the system off.
-            Log.w("ArcivaDownload", "Could not look for older downloads", error)
+            Log.w("ArcivaDownload", "Could not look for older downloads", error.forLog())
         }
     }
 }

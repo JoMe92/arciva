@@ -10,6 +10,7 @@ export interface ModalShellProps {
   title: string
   subtitle?: string
   onClose: () => void
+  /** Locks every built-in way to close. A custom footer can still stop the work. */
   closeDisabled?: boolean
   onPrimary?: () => void
   /** The primary button submits this form instead of calling `onPrimary`. */
@@ -72,36 +73,26 @@ const ModalShell: React.FC<ModalShellProps> = ({
   useReportDialog(title, covers, panelRef)
   useDialogFocus(panelRef, covers)
 
+  const closeButton = (label: string) => (
+    <button type="button" onClick={onClose} disabled={closeDisabled} className="btn btn--secondary">
+      {label}
+    </button>
+  )
+
   const renderFooterRight = () => {
     if (done) {
       return (
         <>
           {footerRight}
-          {/* Outlined: it starts nothing, the changes are saved already. */}
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={closeDisabled}
-            className="btn btn--secondary"
-          >
-            {t('Done')}
-          </button>
+          {closeButton(t('Done'))}
         </>
       )
     }
     if (footerRight) return footerRight
-    if (!primaryLabel || !(onPrimary || formId)) {
-      return (
-        <button type="button" onClick={onClose} className="btn btn--secondary">
-          {t('Close')}
-        </button>
-      )
-    }
+    if (!primaryLabel || !(onPrimary || formId)) return closeButton(t('Close'))
     return (
       <>
-        <button type="button" onClick={onClose} className="btn btn--secondary">
-          {t('Cancel')}
-        </button>
+        {closeButton(t('Cancel'))}
         <button
           type={formId ? 'submit' : 'button'}
           form={formId}
@@ -116,7 +107,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
   }
 
   return (
-    <div className="dialog-backdrop z-[72]" data-assistant={covers ? 'covered' : 'beside'}>
+    <div className="dialog-backdrop z-(--layer-dialog)" data-assistant={covers ? 'covered' : 'beside'}>
       <div
         ref={panelRef}
         role="dialog"
@@ -125,9 +116,9 @@ const ModalShell: React.FC<ModalShellProps> = ({
         tabIndex={-1}
         onKeyDown={(event) => {
           trapTab(event, panelRef.current)
-          if (event.key !== 'Escape' || closeDisabled) return
+          if (event.key !== 'Escape') return
           event.stopPropagation()
-          onClose()
+          if (!closeDisabled) onClose()
         }}
         className={`dialog-panel w-full shadow-2xl outline-none ${wide ? 'h-[94dvh] lg:h-[min(90dvh,820px)] lg:max-w-6xl' : 'max-w-2xl'}`}
       >
@@ -146,7 +137,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
         >
           {children}
         </div>
-        <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface-subtle,#FBF7EF)] px-4 py-3 sm:px-6 sm:py-4">
+        <div className="flex flex-wrap items-center gap-2 border-t border-border bg-surface-subtle px-4 py-3 sm:px-6 sm:py-4">
           {footerLeft ? <div className="flex flex-wrap gap-2 text-sm">{footerLeft}</div> : null}
           <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2 text-sm">
             {renderFooterRight()}

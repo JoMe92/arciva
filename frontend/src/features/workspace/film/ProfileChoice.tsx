@@ -105,14 +105,14 @@ export function ProfileChoice({
             onClick={() => onChange(id)}
             className={`flex min-w-0 flex-col overflow-hidden rounded-xl border text-left disabled:opacity-60 ${
               id === film.profile
-                ? 'border-[var(--primary,#A56A4A)] bg-[var(--sand-100,#F3EBDD)] ring-1 ring-[var(--primary,#A56A4A)]'
-                : 'border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)]'
+                ? 'border-primary bg-surface-muted ring-1 ring-primary'
+                : 'border-border bg-surface'
             }`}
           >
-            <span className="relative block aspect-[3/2] w-full bg-[var(--surface-muted,#F3EBDD)]">
+            <span className="relative block aspect-[3/2] w-full bg-surface-muted">
               <Preview scan={scan} film={printed} />
             </span>
-            <span className="px-1.5 py-1.5 text-[11px] font-semibold leading-tight text-[var(--text,#1F1E1B)]">
+            <span className="px-1.5 py-1.5 text-[11px] font-semibold leading-tight text-text">
               <span className="line-clamp-2">{name}</span>
             </span>
           </button>
@@ -148,7 +148,7 @@ export function ProfileChoice({
         </button>
         {showStyles ? pictures(t('Print style'), styles) : null}
       </div>
-      <p className="mt-2 text-xs text-[var(--text-muted,#6B645B)]">
+      <p className="mt-2 text-xs text-text-muted">
         {chosen ? (
           <>
             <span className="font-semibold">{chosen.name}:</span> {chosen.description}.{' '}

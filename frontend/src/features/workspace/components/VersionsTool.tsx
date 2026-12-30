@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { deleteVersion, fetchVersions, saveVersion } from '../../../shared/api/editVersions'
 import {
@@ -11,6 +11,8 @@ import {
 import DeleteQuestion from '../../../components/DeleteQuestion'
 import { t } from '../../../shared/i18n'
 import LoadFailed from '../../../components/LoadFailed'
+import Loading from '../../../components/Loading'
+import { focusIfLost } from '../../../shared/focus'
 import { useNoConnection } from '../../../shared/hooks/useNoConnection'
 
 export type VersionsOf = {
@@ -31,10 +33,19 @@ export function VersionsTool({
   const [name, setName] = useState('')
   const nameRef = useRef<HTMLInputElement>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
+  const deleteButtons = useRef(new Map<string, HTMLButtonElement>())
+  const previousQuestion = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    const id = previousQuestion.current
+    if (id && !deleting) focusIfLost(deleteButtons.current.get(id) ?? nameRef.current)
+    previousQuestion.current = deleting
+  }, [deleting])
+
   const queryKey = ['edit-versions', projectId, photoId]
   const {
     data: versions = [],
     isPending,
+    isFetching,
     isError,
     refetch,
   } = useQuery({
@@ -46,10 +57,9 @@ export function VersionsTool({
   const save = useMutation({
     mutationFn: (version: { name: string; adjustments: Record<string, unknown> }) =>
       saveVersion(projectId, photoId, version),
-    onSuccess: () => {
-      setName('')
-      // The button is gray without a name and would drop the focus.
-      nameRef.current?.focus({ preventScroll: true })
+    onSuccess: (_, submitted) => {
+      // A slow reply must leave a new draft and its focus alone.
+      setName((draft) => (draft.trim() === submitted.name ? '' : draft))
       return refresh()
     },
   })
@@ -60,6 +70,8 @@ export function VersionsTool({
   })
 
   const trimmed = name.trim()
+  // Saving an existing name replaces it. Wait until we can say which action this is.
+  const canSave = !disabled && trimmed && !save.isPending && !isPending && !isFetching && !isError
   const replaces = versions.some((version) => version.name === trimmed)
   const failed = save.isError
     ? t('The version could not be saved. {message}', { message: save.error.message })
@@ -68,12 +80,13 @@ export function VersionsTool({
       : null
 
   return (
-    <div className="space-y-4 text-[var(--text,#1F1E1B)]">
+    <div className="space-y-4 text-text">
       {isPending && noConnection ? (
         <p role="status" className="field-hint">
           {t('No connection. Your versions are here again as soon as it is back.')}
         </p>
       ) : null}
+      {isPending && !noConnection ? <Loading>{t('Loading versions…')}</Loading> : null}
       {versions.length ? (
         <ul aria-label={t('Versions of this photo')} className="space-y-2">
           {versions.map((version) => {
@@ -100,14 +113,17 @@ export function VersionsTool({
                       aria-pressed={active}
                       title={version.name}
                       onClick={() => onApply(edits)}
-                      className={`btn btn--secondary btn--compact min-w-0 flex-1 justify-start ${
-                        active ? 'border-text bg-surface-muted' : ''
-                      }`}
+                      className="btn btn--secondary btn--compact min-w-0 flex-1 justify-start"
                     >
                       <span className="truncate">{version.name}</span>
                     </button>
                     <button
                       type="button"
+                      ref={(button) => {
+                        if (button) deleteButtons.current.set(version.id, button)
+                        else deleteButtons.current.delete(version.id)
+                      }}
+                      disabled={remove.isPending}
                       onClick={() => setDeleting(version.id)}
                       aria-label={t('Delete {name}', { name: version.name })}
                       className="btn btn--danger-plain btn--compact"
@@ -125,7 +141,9 @@ export function VersionsTool({
       <form
         onSubmit={(event) => {
           event.preventDefault()
-          if (!trimmed || !state) return
+          if (!canSave || !state) return
+          // The disabled submit button cannot keep the keyboard.
+          nameRef.current?.focus({ preventScroll: true })
           save.mutate({ name: trimmed, adjustments: quickFixStateToPayload(state) ?? {} })
         }}
       >
@@ -142,11 +160,7 @@ export function VersionsTool({
             className="field"
           />
         </label>
-        <button
-          type="submit"
-          disabled={disabled || !trimmed || save.isPending}
-          className="btn btn--secondary mt-2 w-full"
-        >
+        <button type="submit" disabled={!canSave} className="btn btn--secondary mt-2 w-full">
           {replaces ? t('Replace') : t('Save')}
         </button>
         <p className="field-hint">{t('With the crop, for this photo in this project.')}</p>

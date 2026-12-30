@@ -101,7 +101,7 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [x] 5.14 The interface without an account: the user "this phone", changes and imports without a login
 - [x] 5.19 An app that is newer than its server sends no edits that this server would lose, on any way, and says so. On the phone with a server of version 0.55
 - [ ] 5.10 Tests: a week without a server and then one, a server that already has half of the photos, two phones into one account. The next test of an update also has a cold start with a server, with and without a connection, because the rules for requests hold from the first page on now
-- [ ] 5.11 User guide: both ways to start, and what each can do
+- [x] 5.11 User guide: both ways to start, and what each can do
 
 ## 6. On the way
 - [x] 6.1 Measure the sizes of the pictures (of 243 free photos instead of 1,000), and the size of the lists. Correct the table in design.md
@@ -112,10 +112,11 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [x] 6.13 Mobile data allowed for a while: "for 15 minutes" or "for this project", counted for the month
 - [x] 6.12 Call and event of the app: which sizes of which photos are on the phone
 - [x] 6.11 The interface asks the app before an upload by hand, a film or a download
-- [x] 6.6 Blurred tiles with a cloud, the row above the photos, "Load" with the megabytes, filter "Only on this phone", counts in the list of projects
+- [x] 6.6 Blurred tiles with a cloud, the row above the photos, "Load" with the megabytes, filter "With a picture on this phone", counts in the list of projects
 - [x] 6.7 An opened photo starts with 1024 px in Saving. "Keep small" for projects
 - [x] 6.9 Tests: change of the network during work, limit reached, older server, second account
 - [x] 6.14 Without HTTPS, the app loads files of the server itself and checks the server before each question. Takes over open downloads of older versions, and removes foreign cookies once
+- [x] 6.16 Without a connection, the library and the projects show every photo whose file is on the phone, also after new photos were taken or sent since the list was kept, or if nothing was kept. Their numbers say so. Tests: errors of the server, another account. Checked on the Redmi A3
 - [ ] 6.15 Checked on the Redmi A3: a whole project with the app closed, interrupted and changed on the way, cancelled, logout, downloads from before the update, foreign cookies
 - [ ] 6.10 Checked on the Redmi A3 with a SIM card: a day on mobile data, megabytes compared with the counter of Android. Until then checked with a metered Wi-Fi
 

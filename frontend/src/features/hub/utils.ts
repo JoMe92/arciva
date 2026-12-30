@@ -4,14 +4,13 @@ import type {
   ImageHubAsset,
   ImageHubAssetFilters,
   ImageHubAssetsPage,
-  MapArea,
   TurnedPhoto,
 } from '../../shared/api/hub'
 import { changedPhoto, isUnknown, renamedPhoto } from './lightPhotos'
 import type { HubFilterState, HubTile, ImgType } from './types'
 import { formatCount, formatDate, formatMonthYear } from '../../shared/format'
 import { t } from '../../shared/i18n'
-import { countPhotos } from '../../shared/countPhotos'
+import { countPhotos, knownCountLabel } from '../../shared/countPhotos'
 
 export function createDefaultFilters(): HubFilterState {
   return {
@@ -25,6 +24,7 @@ export function createDefaultFilters(): HubFilterState {
 export { formatCount }
 
 export const countLabel = countPhotos
+export { knownCountLabel }
 
 export function buildFilters(
   filters: HubFilterState,
@@ -37,6 +37,7 @@ export function buildFilters(
   if (filters.rating > 0) {
     payload.ratings = [filters.rating]
   }
+  if (filters.feedback) payload.feedback = filters.feedback
   if (filters.label !== 'Any') {
     payload.labels = [filters.label]
   }
@@ -63,6 +64,7 @@ export function filtersOfAlbum(album: ImageHubAssetFilters): HubFilterState {
     ...createDefaultFilters(),
     types: new Set(album.types),
     rating: album.ratings?.length ? Math.min(...album.ratings) : 0,
+    feedback: album.feedback,
     label: album.labels?.[0] ?? 'Any',
     camera: album.cameras?.[0],
     lens: album.lenses?.[0],
@@ -78,8 +80,6 @@ export function filtersOfAlbum(album: ImageHubAssetFilters): HubFilterState {
   }
 }
 
-const AREA_SIDES = ['south', 'west', 'north', 'east'] as const
-
 export function sameFilters(a?: ImageHubAssetFilters, b?: ImageHubAssetFilters): boolean {
   const text = (filters: ImageHubAssetFilters = {}) =>
     JSON.stringify(
@@ -88,8 +88,10 @@ export function sameFilters(a?: ImageHubAssetFilters, b?: ImageHubAssetFilters):
           key,
           Array.isArray(value)
             ? [...value].sort()
-            : key === 'area'
-              ? AREA_SIDES.map((side) => (value as MapArea)[side])
+            : key === 'area' || key === 'feedback'
+              ? Object.entries(value ?? {})
+                  .filter(([, v]) => v !== false && v !== undefined)
+                  .sort()
               : value,
         ])
         .sort(([x], [y]) => (String(x) < String(y) ? -1 : 1))
@@ -184,6 +186,9 @@ export function withoutAssets(
   data: InfiniteData<ImageHubAssetsPage>,
   ids: Set<string>
 ): InfiniteData<ImageHubAssetsPage> {
+  // An optimistic deletion would change every position after the missing file.
+  // Refresh from the server with the next revision when the action finishes.
+  if (data.pages[0]?.window_revision) return data
   const pages = data.pages.map((page) => ({
     ...page,
     assets: page.assets.filter((asset) => !ids.has(asset.asset_id)),
@@ -276,6 +281,10 @@ export function withTurned(
   }
 }
 
+export function hasProjectEdits(project: NonNullable<ImageHubAsset['projects']>[number]) {
+  return Object.values(project.metadata_state?.edits ?? {}).some(Boolean)
+}
+
 /** Whether the photo has edits in the project it was added to last, or may have some. */
 export function hasLatestEdits(asset: ImageHubAsset): boolean {
   if (isUnknown(asset)) return true
@@ -284,7 +293,7 @@ export function hasLatestEdits(asset: ImageHubAsset): boolean {
       Date.parse(project.linked_at) > Date.parse(last.linked_at) ? project : last,
     asset.projects[0]
   )
-  return Object.values(latest?.metadata_state?.edits ?? {}).some(Boolean)
+  return latest ? hasProjectEdits(latest) : false
 }
 
 /** Whether the photo is in a project, or may be in one. */

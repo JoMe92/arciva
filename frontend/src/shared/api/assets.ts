@@ -1,7 +1,8 @@
 import type { PhotoSource } from './photoSource'
 import type { FilmData } from './hub'
 import { requireBase, withBase } from './base'
-import { isKept, read } from './early'
+import { isKept, read, requestEarly } from './early'
+import { storedPhotoOrder } from '../photoOrder'
 import { errorFrom, request } from './request'
 import type { PhotoChanges } from '../hooks/useChanges'
 import { send } from './send'
@@ -164,6 +165,11 @@ export const FIRST_PHOTOS = 200
 
 export const projectAssetsPath = (projectId: string, sort: PhotoOrder, limit?: number) =>
   `/v1/projects/${projectId}/assets?sort=${sort}${limit ? `&limit=${limit}` : ''}`
+
+/** While the workspace code loads. Its first read takes over this answer. */
+export function requestFirstPhotos(projectId: string) {
+  requestEarly(projectAssetsPath(projectId, storedPhotoOrder(), FIRST_PHOTOS))
+}
 
 /** All photos of a project, or only the first ones. */
 export async function listProjectAssets(

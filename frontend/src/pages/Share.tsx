@@ -1,9 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import EmptyState from '../components/EmptyState'
 import Loading from '../components/Loading'
+import LoadFailed from '../components/LoadFailed'
+import PageTitle from '../components/PageTitle'
 import { tellChange } from '../shared/mobileData'
 import ProjectPicker from '../features/hub/components/ProjectPicker'
 import { importPhotos } from '../features/hub/importPhotos'
@@ -43,11 +45,11 @@ function PhotoStrip({ photos }: { photos: SharedPhoto[] }) {
           src={url}
           alt=""
           decoding="async"
-          className="h-24 w-24 flex-shrink-0 rounded-lg bg-[var(--sand-100,#F3EBDD)] object-cover"
+          className="h-24 w-24 flex-shrink-0 rounded-lg bg-surface-muted object-cover"
         />
       ))}
       {photos.length > SHOWN_PHOTOS ? (
-        <span className="flex h-24 w-24 flex-shrink-0 items-center justify-center rounded-lg bg-[var(--sand-100,#F3EBDD)] text-sm font-semibold">
+        <span className="flex h-24 w-24 flex-shrink-0 items-center justify-center rounded-lg bg-surface-muted text-sm font-semibold">
           +{photos.length - SHOWN_PHOTOS}
         </span>
       ) : null}
@@ -90,11 +92,15 @@ function AddingPhotos() {
 
 /** Photos shared from another app: asks where they go and imports them. */
 export default function Share() {
+  const pageTitle = t('Import')
   const { compact } = useCompactLayout()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { key: visit } = useLocation()
   const [photos, setPhotos] = useState<SharedPhoto[] | null>(null)
+  const [readFailed, setReadFailed] = useState(false)
+  const [discarding, setDiscarding] = useState(false)
+  const readId = useRef(0)
   const [unreadable, setUnreadable] = useState(0)
   /** Since the page is open. */
   const [lost, setLost] = useState(0)
@@ -105,16 +111,26 @@ export default function Share() {
   const gate = useRef<DataGate | null>(null)
   const [asking, setAsking] = useState(false)
 
-  useEffect(() => {
-    loadSharedPhotos()
-      .then((shared) => {
+  const read = useCallback(() => {
+    const id = ++readId.current
+    return loadSharedPhotos().then(
+      (shared) => {
+        // Files lost for good are reported only once, even if a newer share arrives meanwhile.
+        if (shared.lost) setLost((before) => before + shared.lost)
+        if (id !== readId.current) return
         setPhotos(shared.photos)
         setUnreadable(shared.missing)
-        setLost((before) => before + shared.lost)
-      })
-      .catch(() => setPhotos([]))
-    // More may be shared while this page is open.
-  }, [visit])
+        setReadFailed(false)
+      },
+      () => {
+        if (id === readId.current) setReadFailed(true)
+      }
+    )
+  }, [])
+
+  useEffect(() => {
+    void read()
+  }, [read, visit])
 
   /** Without a server, nothing is sent, so nothing can wait for Wi-Fi either. */
   const keep = async (destination: () => Promise<string | undefined>) => {
@@ -197,16 +213,27 @@ export default function Share() {
   }
 
   const discard = async () => {
-    await forgetSharedPhotos((photos ?? []).map((photo) => photo.key))
-    navigate('/', { replace: true })
+    setDiscarding(true)
+    setError(null)
+    try {
+      await forgetSharedPhotos((photos ?? []).map((photo) => photo.key))
+      navigate('/', { replace: true })
+    } catch {
+      setError(t('Could not cancel the import. Please try again.'))
+      setDiscarding(false)
+    }
   }
 
+  const photoCount = photos?.length ? countLabel(photos.length) : ''
   return (
-    <div className="app-screen flex flex-col bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
-      <AppHeader title={t('Import')} />
+    <div className="app-screen flex flex-col bg-surface-subtle text-text">
+      <AppHeader title={pageTitle} />
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex min-h-full max-w-xl flex-col gap-4 p-4">
-          {photos === null ? (
+        <div className="page page--reading flex min-h-full flex-col gap-4">
+          <PageTitle>{pageTitle}</PageTitle>
+          {readFailed ? (
+            <LoadFailed onRetry={read}>{t('Could not load the shared photos.')}</LoadFailed>
+          ) : photos === null ? (
             <Loading>{t('Loading the photos…')}</Loading>
           ) : !photos.length ? (
             <div className="m-auto">
@@ -224,15 +251,21 @@ export default function Share() {
             </div>
           ) : (
             <>
-              <div className="flex items-center justify-between gap-3">
-                <h1 className="text-lg font-semibold">
-                  {t('Import {value}', { value: countLabel(photos.length) })}
-                </h1>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2
+                  className="text-title2"
+                  aria-label={t('Import {value}', { value: photoCount })}
+                  aria-live="polite"
+                >
+                  {photoCount}
+                </h2>
                 {progress ? null : (
                   <button
                     type="button"
+                    disabled={discarding}
+                    aria-busy={discarding}
                     onClick={() => void discard()}
-                    className="h-11 px-2 text-[13px] font-semibold"
+                    className="btn btn--plain"
                   >
                     {t('Cancel')}
                   </button>
@@ -294,12 +327,16 @@ export default function Share() {
                       )}
                     </p>
                   ) : null}
-                  <ProjectPicker
-                    onPick={(project) => void run(async () => project.id)}
-                    onCreate={(title) => void run(async () => (await createProject({ title })).id)}
-                    onNone={() => void run(async () => undefined)}
-                    noneLabel={alone ? t('No project of their own') : t('Only to the library')}
-                  />
+                  <fieldset disabled={discarding} className="min-w-0">
+                    <ProjectPicker
+                      onPick={(project) => void run(async () => project.id)}
+                      onCreate={(title) =>
+                        void run(async () => (await createProject({ title })).id)
+                      }
+                      onNone={() => void run(async () => undefined)}
+                      noneLabel={alone ? t('No project of their own') : t('Only to the library')}
+                    />
+                  </fieldset>
                 </>
               )}
             </>

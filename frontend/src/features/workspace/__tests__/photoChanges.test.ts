@@ -47,6 +47,63 @@ it('parses a burst once per sort and breaks ties by filename in both directions'
   }
 })
 
+const sequence = () =>
+  Array.from({ length: 2048 }, (_, i) => ({
+    ...photo(String(i), 1),
+    date: new Date(Date.UTC(2024, 0, 1, 0, i)).toISOString(),
+  }))
+
+it('searches a locally ordered list after a rating without parsing every date again', () => {
+  const sorted = mergeChanges(sequence(), [item('first', 3)], 'newest', toPhoto)
+  const rated = mergeChanges(sorted, [item('42', 1)], 'newest', (_, old) => ({
+    ...old!,
+    rating: 4,
+  }))
+  const parse = vi.spyOn(Date, 'parse')
+  try {
+    const inserted = mergeChanges(rated, [item('next', 2)], 'newest', toPhoto)
+    expect(parse.mock.calls.length).toBeLessThan(40)
+    expect(inserted.slice(0, 3).map((p) => p.id)).toEqual(['first', 'next', '2047'])
+    expect(inserted.find((p) => p.id === '42')?.rating).toBe(4)
+    expect(rated[1].id).toBe('2047')
+  } finally {
+    parse.mockRestore()
+  }
+})
+
+it('preserves the stable order of new, corrected and unchanged photos with equal keys', () => {
+  const sameName = (row: AssetListItem) => ({ ...toPhoto(row), name: 'burst.jpg' })
+  const before = mergeChanges(
+    sequence(),
+    [item('a', 5), item('b', 4), item('c', 3), item('d', 2)],
+    'newest',
+    sameName
+  )
+  const changed = [item('d', 4), item('x', 4), item('a', 4), item('y', 4)]
+  const after = mergeChanges(before, changed, 'newest', sameName)
+  expect(ids(after.slice(0, 6))).toBe('xyabdc')
+  expect(after.slice(6)).toEqual(before.slice(4))
+  expect(ids(before.slice(0, 4))).toBe('abcd')
+})
+
+it('sorts again when the order changes or a date makes binary search unreliable', () => {
+  const before = mergeChanges(sequence(), [item('first', 3)], 'newest', toPhoto)
+  const reversed = mergeChanges(before, [item('next', 4)], 'oldest', toPhoto)
+  expect(reversed[0].id).toBe('0')
+  expect(reversed.at(-1)?.id).toBe('next')
+  const invalid = mergeChanges(before, [item('bad', 1)], 'newest', (row) => ({
+    ...toPhoto(row),
+    date: 'invalid',
+  }))
+  const parse = vi.spyOn(Date, 'parse')
+  try {
+    mergeChanges(invalid, [item('last', 2)], 'newest', toPhoto)
+    expect(parse.mock.calls.length).toBeGreaterThan(2000)
+  } finally {
+    parse.mockRestore()
+  }
+})
+
 it('uses one merged list for the count and repeated updates of the same snapshot', () => {
   const convert = vi.fn(toPhoto)
   const { merged, applyTo } = prepareChanges(PHOTOS, [item('n', 4)], 'newest', convert)

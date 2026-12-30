@@ -112,6 +112,18 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
   const [filter, setFilter] = useState<Filter>('all')
   const [sending, setSending] = useState(false)
   const sent = !!gallery.me?.sent
+  const filterBar = useRef<HTMLDivElement>(null)
+  const sentStatus = useRef<HTMLParagraphElement>(null)
+  const returnFocus = useRef<'filters' | 'sent' | null>(null)
+  // Both actions remove their own buttons. Focus the result once it has its new state.
+  useEffect(() => {
+    if (returnFocus.current === 'filters') {
+      filterBar.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus()
+    } else if (returnFocus.current === 'sent') {
+      sentStatus.current?.focus()
+    }
+    returnFocus.current = null
+  }, [filter, sending])
   // Nothing is left to do after sending.
   const purpose = gallery.selection && sent ? null : purposeOf(gallery)
   /** A tap on a photo selects it instead of opening it. */
@@ -229,7 +241,10 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
             {series && (filters.length > 1 || maySelect) ? (
               <div className="sticky top-0 z-10 flex flex-wrap items-center justify-center gap-2 bg-surface-subtle py-1">
                 {filters.length > 1 ? (
-                  <div className="no-scrollbar max-w-full overflow-x-auto *:min-w-max">
+                  <div
+                    ref={filterBar}
+                    className="no-scrollbar max-w-full overflow-x-auto *:min-w-max"
+                  >
                     <ViewSegments
                       label={t('Which photos')}
                       options={filters.map(([value, name]) => ({
@@ -298,6 +313,7 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
                     : t('No photo has a comment yet.')
                 }
                 onReset={() => {
+                  returnFocus.current = 'filters'
                   setSelecting(false)
                   setFilter('all')
                 }}
@@ -409,7 +425,12 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
       {gallery.selection ? (
         <div className="@container safe-x safe-bottom border-t border-border bg-surface">
           <div className="flex items-center gap-x-3 gap-y-2 px-4 py-2 @max-[40rem]:flex-col @max-[40rem]:items-stretch @5xl:px-6">
-            <p role="status" className="min-w-0 flex-1 text-body @max-[40rem]:text-center">
+            <p
+              ref={sentStatus}
+              role="status"
+              tabIndex={sent ? -1 : undefined}
+              className="min-w-0 flex-1 text-body focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus @max-[40rem]:text-center"
+            >
               {sent ? (
                 <Sent chosen={chosen} at={gallery.me?.sent_at} />
               ) : (
@@ -445,7 +466,10 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
         visit={visit}
         gallery={gallery}
         chosen={chosen}
-        onClose={() => setSending(false)}
+        onClose={() => {
+          if (sent) returnFocus.current = 'sent'
+          setSending(false)
+        }}
       />
       {visit.asksName ? <NameDialog visit={visit} sender={gallery.sender} /> : null}
     </div>

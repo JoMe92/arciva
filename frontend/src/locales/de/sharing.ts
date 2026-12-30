@@ -219,6 +219,12 @@ export default {
   'Gallery details': 'Angaben zur Galerie',
   'Link access': 'Zugang über den Link',
   'Visitor permissions': 'Rechte für Besucher',
+  'Checking space…': 'Speicher wird geprüft…',
+  'Space unknown': 'Speicherbedarf unbekannt',
+  'Low space · daily limit': 'Speicher knapp · Tageslimit',
+  'Not enough space': 'Zu wenig Speicher',
+  'Daily download limit': 'Tageslimit für Downloads',
+  'Space needed: {size}': 'Speicherbedarf: {size}',
   'Storage and traffic': 'Speicher und Datenverkehr',
   'Without a download button, visitors can still save the previews they see.':
     'Auch ohne Download können Besucher die angezeigten Vorschaubilder speichern.',

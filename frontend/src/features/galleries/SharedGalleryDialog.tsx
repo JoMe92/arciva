@@ -158,6 +158,7 @@ function PublishGallery({
       onClose={onClose}
       closeDisabled={publish.isPending}
       formId={formId}
+      submitError={publish.error?.message}
       primaryLabel={publish.isPending ? t('Putting on the internet…') : t('Put on the internet')}
       primaryDisabled={publish.isPending}
     >
@@ -224,11 +225,6 @@ function PublishGallery({
               />
             )}
           </Field>
-        ) : null}
-        {publish.error ? (
-          <p role="alert" className="message message--danger">
-            {publish.error.message}
-          </p>
         ) : null}
       </form>
     </ModalShell>,

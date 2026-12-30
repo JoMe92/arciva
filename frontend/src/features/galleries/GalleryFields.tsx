@@ -4,7 +4,6 @@ import Field from '../../components/Field'
 import SegmentedChoice from '../../components/SegmentedChoice'
 import { t } from '../../shared/i18n'
 import { formatDate } from '../../shared/format'
-import { GalleryNeed } from './GalleryNeed'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const PERIODS = [7, 30, 90, 365]
@@ -23,7 +22,6 @@ export function GalleryFields({
   options,
   keptEnd,
   audience,
-  photoIds,
   passwordChange,
   onHost = false,
   onChange,
@@ -38,8 +36,6 @@ export function GalleryFields({
   }
   /** Space is short there. */
   onHost?: boolean
-  /** Of a new gallery, to say what it needs on the gallery host. */
-  photoIds?: string[]
   /** The end that the gallery has already. Undefined for a new one. */
   keptEnd?: string | null
   onChange: (options: GalleryOptions) => void
@@ -294,15 +290,6 @@ export function GalleryFields({
           </label>
         </div>
       </Section>
-      {onHost && photoIds?.length ? (
-        <Section title={t('Storage and traffic')}>
-          <GalleryNeed
-            photoIds={photoIds}
-            fullSize={options.downloads && !!options.full_size}
-            downloads={options.downloads}
-          />
-        </Section>
-      ) : null}
     </div>
   )
 }

@@ -31,6 +31,11 @@ Adding photos SHALL use only the selected gallery ID. A missing gallery SHALL NO
 - **WHEN** the user submits a second time before the server answers
 - **THEN** only the original request is sent, and a failure leaves the dialog open to try again
 
+#### Scenario: An action fails in a long form
+- **WHEN** creating, adding to, editing or publishing a gallery fails while the user is partway through the form
+- **THEN** the dialog keeps the entries, shows the error next to the action outside the scrolling form and focuses the message if focus is still in the dialog
+- **AND** the user can correct the entries or retry, with password removal and publishing still named explicitly
+
 ### Requirement: Purpose first
 Before a gallery is made, the user SHALL be asked what it is for: a client selects photos, finished photos are delivered, or photos are only shown. The answer SHALL set what visitors may do, and every option SHALL stay changeable. Without an answer, the photos are only shown.
 
@@ -57,6 +62,8 @@ Before a gallery is made, the user SHALL be asked what it is for: a client selec
 #### Scenario: Review the form while waiting
 - **WHEN** the list of galleries or a storage estimate arrives
 - **THEN** the destination has room from the start, the permission rows stay in place and the estimate refers to the current download size
+- **AND** both storage and daily download warnings stay visible beside the action, with details available without losing the draft
+- **AND** returning to a smaller estimate at the bottom of the form keeps the permissions under the pointer
 - **AND** separate headings identify gallery details, link access and visitor permissions
 
 #### Scenario: Close an unfinished gallery
@@ -169,6 +176,7 @@ After any password check, a gallery with photos SHALL show a photo that visitors
 #### Scenario: Empty filter
 - **WHEN** a visitor filters the grid and no photos match
 - **THEN** the empty result offers a way to show all photos again and the visitor cannot start selecting an empty set
+- **AND** clearing the filters returns focus to the active All filter above the photos
 
 #### Scenario: Preview unavailable
 - **WHEN** the opening photo fails to load
@@ -309,6 +317,7 @@ If the owner asks for it, visitors SHALL be able to choose photos of a gallery, 
 #### Scenario: Sending
 - **WHEN** a visitor wants to send the selection
 - **THEN** the page names the owner if the name is known, says how many photos are sent and that the selection cannot be changed afterwards, and then shows for good that and when it was sent
+- **AND** closing the receipt moves focus to that visible status because the send button is gone
 
 #### Scenario: Message with the selection
 - **WHEN** a visitor writes a message and closes the dialog before sending

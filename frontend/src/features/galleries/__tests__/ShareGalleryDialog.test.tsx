@@ -8,6 +8,7 @@ import * as api from '../../../shared/api/galleries'
 import {
   connectGalleryHost,
   fetchGalleryHost,
+  fetchGalleryNeed,
   type GalleryHost,
 } from '../../../shared/api/galleryHost'
 
@@ -21,6 +22,8 @@ vi.mock('../../../shared/api/galleries', async (original) => ({
 vi.mock('../../../shared/api/galleryHost', async (original) => ({
   ...(await original<object>()),
   fetchGalleryHost: vi.fn(),
+  fetchGalleryNeed: vi.fn(),
+  fetchGallerySpace: vi.fn(async () => ({ free_bytes: 1e9, day_bytes: 2e9 })),
   connectGalleryHost: vi.fn(),
 }))
 const auth = vi.hoisted(() => ({ is_owner: true }))
@@ -105,6 +108,7 @@ describe('ShareGalleryDialog', () => {
     auth.is_owner = true
     server.origin = ''
     host(false)
+    vi.mocked(fetchGalleryNeed).mockResolvedValue({ stored_bytes: 500, download_bytes: 500 })
     vi.mocked(api.createGallery).mockResolvedValue(CREATED)
     vi.mocked(api.fetchGalleries).mockResolvedValue([{ ...CREATED, finished: 1 }])
   })
@@ -124,6 +128,57 @@ describe('ShareGalleryDialog', () => {
     })
     const days = (new Date(sent().expires_at!).getTime() - Date.now()) / 86_400_000
     expect(days).toBeCloseTo(30, 1)
+  })
+
+  it('keeps a failed delivery visible beside the retry and sends the same choices once', async () => {
+    vi.mocked(api.createGallery).mockRejectedValueOnce(
+      Object.assign(new Error('Server busy'), { status: 503 })
+    )
+    open(1)
+    fireEvent.click(screen.getByRole('radio', { name: /^Deliver finished photos/ }))
+    await here()
+    await submit()
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveFocus()
+    const retry = screen.getByRole('button', { name: 'Try again' })
+    expect(retry).toHaveAccessibleDescription(/Server busy/)
+    expect(retry.closest('[role="dialog"]')).toContainElement(alert)
+    expect(screen.getByLabelText('Title').closest('form')).not.toContainElement(alert)
+    expect(screen.getByRole('radio', { name: /^Only on this computer/ })).toBeChecked()
+    expect(screen.getByRole('radio', { name: /^Deliver finished photos/ })).toBeChecked()
+    fireEvent.click(retry)
+    await screen.findByRole('button', { name: 'Done' })
+    expect(api.createGallery).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(api.createGallery).mock.calls[1][0]).toEqual(sent())
+  })
+
+  it('keeps both host warnings by Create link and returns from their details to the same draft', async () => {
+    host(true)
+    vi.mocked(fetchGalleryNeed).mockImplementation(async ({ full_size }) =>
+      full_size
+        ? { stored_bytes: 5e9, download_bytes: 3e9 }
+        : { stored_bytes: 500, download_bytes: 500 }
+    )
+    open(1)
+    fireEvent.click(screen.getByRole('radio', { name: /^Deliver finished photos/ }))
+    const summary = await screen.findByRole('button', { name: /Low space · daily limit/ })
+    const form = screen.getByLabelText('Title').closest('form')!
+    expect(form).not.toContainElement(summary)
+    const scroll = form.parentElement!.parentElement!
+    scroll.scrollTop = 618
+    expect(create()).toBeEnabled()
+    fireEvent.click(summary)
+    expect(scroll.scrollTop).toBe(0)
+    expect(await screen.findByText(/probably do not fit/)).toBeVisible()
+    expect(screen.getByText(/downloads pause/)).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Create link' })).toBeNull()
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    const back = await screen.findByRole('button', { name: /Low space · daily limit/ })
+    expect(back).toHaveFocus()
+    expect(scroll.scrollTop).toBe(618)
+    fireEvent.click(screen.getByRole('radio', { name: 'For screens' }))
+    await waitFor(() => expect(back).toHaveTextContent('Space needed: 500 B'))
+    expect(api.createGallery).not.toHaveBeenCalled()
   })
 
   it('protects the photos with a password', async () => {

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useLayoutEffect, useId, useRef, useState } from 'react'
 import Field from '../../components/Field'
 import LoadFailed from '../../components/LoadFailed'
 import Loading from '../../components/Loading'
@@ -17,6 +17,7 @@ import type { RequestError } from '../../shared/api/request'
 import { activeOptions, useGalleryClose } from './galleryDraft'
 import { GalleryFields, inDays, USUAL_DAYS } from './GalleryFields'
 import GalleryHostSettings from './GalleryHostSettings'
+import { GalleryNeed, GalleryNeedButton } from './GalleryNeed'
 import { onlyHere, serverHost, serverReach, useInternet } from './reach'
 import { SharedGalleryDialog } from './SharedGalleryDialog'
 import { LeftOutNote } from '../phone/PhoneNotes'
@@ -109,14 +110,29 @@ export function ShareGalleryDialog({
   const defaultPlace = connected || (isOwner && reach === 'computer') ? 'host' : 'here'
   const place = chosenPlace ?? defaultPlace
   const { close, question } = useGalleryClose(options, place !== defaultPlace, onClose)
-  const [asked, setAsked] = useState(false)
-  const settingUp = asked && !connected
-  const wasSettingUp = useRef(false)
-  useEffect(() => {
-    // The button that had the focus is gone.
-    if (settingUp !== wasSettingUp.current) bodyRef.current?.focus()
-    wasSettingUp.current = settingUp
-  }, [settingUp])
+  const [page, setPage] = useState<'setup' | 'estimate' | null>(null)
+  const settingUp = page === 'setup' && !connected
+  const details = page === 'estimate' && connected
+  const away = settingUp || details
+  const estimateButton = useRef<HTMLButtonElement>(null)
+  const previous = useRef<{ top: number; estimate: boolean } | null>(null)
+  const show = (next: 'setup' | 'estimate') => {
+    // Hiding the long form resets the scrolling body of ModalShell.
+    previous.current = {
+      top: bodyRef.current?.parentElement?.scrollTop ?? 0,
+      estimate: next === 'estimate',
+    }
+    setPage(next)
+  }
+  useLayoutEffect(() => {
+    if (!previous.current) return
+    const scroll = bodyRef.current?.parentElement
+    if (scroll) scroll.scrollTop = away ? 0 : previous.current.top
+    const button = !away && previous.current.estimate ? estimateButton.current : null
+    const target = button ?? bodyRef.current
+    target?.focus({ preventScroll: true })
+    if (!away) previous.current = null
+  }, [away])
   const [choice, setChoice] = useState<Destination>('new')
   const list = useQuery({ queryKey: ['galleries'], queryFn: fetchGalleries, enabled: !delivers })
   const submitting = useRef(false)
@@ -166,9 +182,14 @@ export function ShareGalleryDialog({
   const loading =
     !delivers && !share.isPending && (list.isPending || (existing && list.fetchStatus !== 'idle'))
   const listError = !delivers && list.error
+  const estimate =
+    !existing && !tooMany && connected && place === 'host' && photoIds.length
+      ? { photoIds, fullSize: !!active.full_size, downloads: active.downloads }
+      : null
+  const submitError = away || missing || listError ? undefined : share.error?.message
   const missingHost = !existing && place === 'host' && !connected
   const disabled =
-    settingUp ||
+    away ||
     share.isPending ||
     tooMany ||
     !photoIds.length ||
@@ -181,26 +202,45 @@ export function ShareGalleryDialog({
     network: t('In your own network'),
     address: t('At the address of this server'),
   }[reach]
-  const back = () => setAsked(false)
+  const back = () => setPage(null)
   return createPortal(
     <ModalShell
-      title={settingUp ? t('Set up galleries on the internet') : t('Share {count}', { count })}
+      title={
+        settingUp
+          ? t('Set up galleries on the internet')
+          : details
+            ? t('Storage and traffic')
+            : t('Share {count}', { count })
+      }
       // What was entered is still there, one step back.
-      onClose={settingUp ? back : close}
+      onClose={away ? back : close}
       closeDisabled={share.isPending}
       formId={formId}
+      submitError={submitError}
       primaryLabel={
-        existing
-          ? share.isPending
-            ? t('Adding…')
-            : t('Add to the gallery')
-          : share.isPending
-            ? t('Creating…')
-            : t('Create link')
+        submitError
+          ? t('Try again')
+          : existing
+            ? share.isPending
+              ? t('Adding…')
+              : t('Add to the gallery')
+            : share.isPending
+              ? t('Creating…')
+              : t('Create link')
       }
       primaryDisabled={disabled}
+      footerLeft={
+        !away && estimate ? (
+          <GalleryNeedButton
+            {...estimate}
+            buttonRef={estimateButton}
+            disabled={share.isPending}
+            onReview={() => show('estimate')}
+          />
+        ) : null
+      }
       footerRight={
-        settingUp ? (
+        away ? (
           <button type="button" onClick={back} className="btn btn--secondary">
             {t('Back to the gallery')}
           </button>
@@ -209,10 +249,11 @@ export function ShareGalleryDialog({
     >
       <div ref={bodyRef} tabIndex={-1} className="outline-none">
         {settingUp ? <GalleryHostSettings /> : null}
+        {details && estimate ? <GalleryNeed {...estimate} /> : null}
         {/* Only hidden, so that every field keeps what was entered. */}
         <form
           id={formId}
-          hidden={settingUp}
+          hidden={away}
           aria-busy={share.isPending}
           onSubmit={(event) => {
             event.preventDefault()
@@ -344,7 +385,7 @@ export function ShareGalleryDialog({
                                 type="button"
                                 onClick={() => {
                                   setPlace('host')
-                                  setAsked(true)
+                                  show('setup')
                                 }}
                                 className="btn btn--secondary"
                                 disabled={host.isPending}
@@ -383,18 +424,12 @@ export function ShareGalleryDialog({
                 }
                 options={options}
                 onHost={place === 'host'}
-                photoIds={existing || tooMany || !connected ? undefined : photoIds}
                 onChange={setOptions}
               />
             </fieldset>
             {tooMany ? (
               <p role="alert" className="message message--danger">
                 {t('A gallery can have up to {MAX_PHOTOS} photos. Select fewer.', { MAX_PHOTOS })}
-              </p>
-            ) : null}
-            {share.error && !missing ? (
-              <p role="alert" className="message message--danger">
-                {share.error.message}
               </p>
             ) : null}
           </fieldset>

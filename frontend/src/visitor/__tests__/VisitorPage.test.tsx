@@ -615,9 +615,9 @@ it('retries a failed opening photo without duplicating the first thumbnail (PHOT
 })
 
 it.each(['Selected 0', 'With comments 0'])(
-  'returns from %s without trying to select hidden photos (FB-12)',
+  'returns focus to All after clearing %s without selecting hidden photos (FB-12, KEY-13)',
   async (filter) => {
-    answers['GET '] = () => json(named({ comments: [] }))
+    answers['GET '] = () => json(named({ photos: [photo(1), photo(2)], comments: [] }))
     render(<VisitorPage token="secret" />)
     fireEvent.click(await screen.findByText(filter))
     const message =
@@ -625,8 +625,11 @@ it.each(['Selected 0', 'With comments 0'])(
     expect(screen.getByRole('heading', { name: message }).closest('[role="status"]')).not.toBeNull()
     expect(screen.queryByRole('button', { name: 'Select' })).toBeNull()
     expect(screen.queryByRole('button', { name: /Open photo/ })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
-    expect(screen.getAllByRole('button', { name: /Open photo/ })).toHaveLength(4)
+    const reset = screen.getByRole('button', { name: 'Clear filters' })
+    reset.focus()
+    fireEvent.click(reset)
+    expect(screen.getByRole('button', { name: 'All 2', pressed: true })).toHaveFocus()
+    expect(screen.getAllByRole('button', { name: /Open photo/ })).toHaveLength(2)
   }
 )
 
@@ -909,7 +912,9 @@ it('has other words where nothing can be selected', async () => {
 it('says what sending means, and that it has worked', async () => {
   answers['GET '] = () => json(named({ photos: [{ ...photo(1), chosen: true }, photo(2)] }))
   render(<VisitorPage token="secret" />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Send selection' }))
+  const send = await screen.findByRole('button', { name: 'Send selection' })
+  send.focus()
+  fireEvent.click(send)
   const dialog = within(screen.getByRole('dialog'))
   expect(dialog.getByText(/^Studio then sees your 1 photo and your comments/)).toBeInTheDocument()
   expect(dialog.getByText(/cannot change the selection any more/)).toBeInTheDocument()
@@ -917,8 +922,10 @@ it('says what sending means, and that it has worked', async () => {
   fireEvent.click(dialog.getByRole('button', { name: 'Send 1 photo' }))
   await screen.findByRole('dialog', { name: 'Selection sent' })
   expect(calls.at(-1)).toEqual(['POST', '/send', { message: 'Thanks' }])
-  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
-  expect(screen.getByText(/^Selection sent on/)).toBeInTheDocument()
+  const done = screen.getByRole('button', { name: 'Done' })
+  done.focus()
+  fireEvent.click(done)
+  expect(screen.getByText(/^Selection sent on/).closest('[role="status"]')).toHaveFocus()
   expect(screen.queryByRole('button', { name: /Send selection/ })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Select' })).toBeNull()
   expect(screen.queryByRole('region', { name: 'How to select' })).toBeNull()

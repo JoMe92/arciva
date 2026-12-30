@@ -58,7 +58,8 @@ export function ChangeGalleryDialog({
       onClose={close}
       closeDisabled={change.isPending}
       formId={formId}
-      primaryLabel={change.isPending ? t('Saving…') : t('Save')}
+      submitError={change.error?.message}
+      primaryLabel={change.isPending ? t('Saving…') : change.error ? t('Try again') : t('Save')}
       primaryDisabled={!canSave}
       footerRight={
         remove ? (
@@ -74,6 +75,7 @@ export function ChangeGalleryDialog({
             <button
               type="submit"
               form={formId}
+              aria-describedby={change.error ? `${formId}-error` : undefined}
               className="btn btn--danger-plain"
               disabled={!canSave}
             >
@@ -108,11 +110,6 @@ export function ChangeGalleryDialog({
             onChange={setOptions}
           />
         </fieldset>
-        {change.error ? (
-          <p role="alert" className="message message--danger">
-            {change.error.message}
-          </p>
-        ) : null}
       </form>
       {question}
     </ModalShell>,

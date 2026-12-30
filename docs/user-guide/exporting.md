@@ -84,10 +84,10 @@ Show photos to others by passing on a link. They need no account and no app, onl
    Under **Visitor permissions**, change downloads, selection, stars and comments separately. If no preset matches, the form says **Custom permissions**. Turning selection on by hand leaves comments as you set them. Turn downloads or selection off and back on to recover your size or requested number before saving.
 
 4. Choose who should be able to open it, see [Who can open it](#who-can-open-it).
-5. Check the title. You can add your name and a message for visitors. Choose how long the link works (30 days by default) and whether it needs a password.
+5. Check the title. You can add your name and a message for visitors. Choose how long the link works (30 days by default) and whether it needs a password. For an internet gallery, choose the space estimate beside **Create link** to see how much storage is free and when downloads may pause. **Back to the gallery** returns to the form.
 6. Choose **Create link**. Then **Copy link**, or **Copy message** for a text with the link and its end. The message only says that there is a password: send it separately. On a phone or tablet, **Send to…** passes the link to another app.
 
-If you close the form with unsaved changes, choose **Cancel** to return to your work or **Discard changes** to leave. This also applies when editing a gallery.
+If you close the form with unsaved changes, choose **Cancel** to return to your work or **Discard changes** to leave. This also applies when editing a gallery. If creating or saving the gallery fails, your entries stay in the form. Check the message above the buttons, correct any mistakes and choose **Try again**.
 
 If your device cannot send the link, choose **Try again** or **Copy link** and paste it into a message.
 

@@ -1,4 +1,5 @@
-import React, { useRef } from 'react'
+import React, { useEffect, useRef } from 'react'
+import WarningIcon from '../../shared/icons/WarningIcon'
 import DialogHeader from '../DialogHeader'
 import { useAgentShown } from '../../features/agent/agentStore'
 import { useDialogFocus } from '../../shared/hooks/useDialogFocus'
@@ -15,6 +16,8 @@ export interface ModalShellProps {
   onPrimary?: () => void
   /** The primary button submits this form instead of calling `onPrimary`. */
   formId?: string
+  /** Visible next to the action even when the form has scrolled out of view. */
+  submitError?: string
   primaryLabel?: string
   primaryDisabled?: boolean
   /**
@@ -53,6 +56,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
   closeDisabled,
   onPrimary,
   formId,
+  submitError,
   primaryLabel,
   primaryDisabled,
   danger = false,
@@ -72,6 +76,15 @@ const ModalShell: React.FC<ModalShellProps> = ({
   const chatBeside = useAgentShown() && !covers
   useReportDialog(title, covers, panelRef)
   useDialogFocus(panelRef, covers)
+
+  const alertRef = useRef<HTMLDivElement>(null)
+  const errorId = submitError && formId ? `${formId}-error` : undefined
+  useEffect(() => {
+    // A reply must not take focus from the assistant or a question above this dialog.
+    if (submitError && panelRef.current?.contains(document.activeElement)) {
+      alertRef.current?.focus({ preventScroll: true })
+    }
+  }, [submitError])
 
   const closeButton = (label: string) => (
     <button type="button" onClick={onClose} disabled={closeDisabled} className="btn btn--secondary">
@@ -96,6 +109,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
         <button
           type={formId ? 'submit' : 'button'}
           form={formId}
+          aria-describedby={errorId}
           onClick={onPrimary}
           disabled={primaryDisabled}
           className={`btn ${danger ? 'btn--danger' : 'btn--primary'}`}
@@ -107,7 +121,10 @@ const ModalShell: React.FC<ModalShellProps> = ({
   }
 
   return (
-    <div className="dialog-backdrop z-(--layer-dialog)" data-assistant={covers ? 'covered' : 'beside'}>
+    <div
+      className="dialog-backdrop z-(--layer-dialog)"
+      data-assistant={covers ? 'covered' : 'beside'}
+    >
       <div
         ref={panelRef}
         role="dialog"
@@ -137,6 +154,18 @@ const ModalShell: React.FC<ModalShellProps> = ({
         >
           {children}
         </div>
+        {submitError ? (
+          <div
+            role="alert"
+            ref={alertRef}
+            id={errorId}
+            tabIndex={-1}
+            className="message message--danger mx-4 mb-2 flex max-h-[25dvh] shrink-0 gap-2 overflow-y-auto wrap-anywhere sm:mx-6"
+          >
+            <WarningIcon className="size-5 shrink-0" />
+            <span>{submitError}</span>
+          </div>
+        ) : null}
         <div className="flex flex-wrap items-center gap-2 border-t border-border bg-surface-subtle px-4 py-3 sm:px-6 sm:py-4">
           {footerLeft ? <div className="flex flex-wrap gap-2 text-sm">{footerLeft}</div> : null}
           <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2 text-sm">

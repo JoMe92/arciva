@@ -135,3 +135,13 @@ it.each([
   await waitFor(() => expect(shown()).toHaveLength(1))
   expect(shown()[0]).toHaveAccessibleName('Open two.jpg')
 })
+
+it('restores project order after a ranked search that matched every photo', async () => {
+  await ask(1280)
+  answers[0](Response.json({ photos: ['three', 'one', 'two'], searched: 3 }))
+  await waitFor(() => expect(shown()[0]).toHaveAccessibleName('Open three.jpg'))
+  fireEvent.click(screen.getByRole('button', { name: /Remove filter: .*Women on a cliff/ }))
+  await waitFor(() => expect(shown()[0]).toHaveAccessibleName('Open one.jpg'))
+  expect(shown()[1]).toHaveAccessibleName('Open two.jpg')
+  expect(shown()[2]).toHaveAccessibleName('Open three.jpg')
+})

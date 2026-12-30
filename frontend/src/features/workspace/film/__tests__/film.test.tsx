@@ -160,7 +160,7 @@ const toolProps = (changes: Partial<FilmToolProps> = {}): FilmToolProps => ({
   onLive: vi.fn(),
   local: { tool: null, working: false, selectTool: vi.fn() } as unknown as LocalEdits,
   cropping: false,
-  others: 0,
+  countOthers: () => 0,
   onUseForOthers: vi.fn(),
   asked: 0,
   ...changes,
@@ -297,7 +297,7 @@ describe('FilmTool', () => {
   })
 
   it('says whether a roll or the chosen photos get the development', () => {
-    const props = toolProps({ state: developed(), others: 5, forSelection: false })
+    const props = toolProps({ state: developed(), countOthers: () => 5, forSelection: false })
     const { rerender } = render(tool(props))
     fireEvent.click(button('Use for the whole roll (5 others)'))
     expect(props.onUseForOthers).toHaveBeenCalled()

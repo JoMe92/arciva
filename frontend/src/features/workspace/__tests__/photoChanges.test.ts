@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { AssetListItem } from '../../../shared/api/assets'
-import { mergeChanges, stackPairs, waitingLast } from '../photoChanges'
+import { filterPhotos, mergeChanges, stackPairs, waitingLast } from '../photoChanges'
 import type { Photo } from '../types'
 
 const photo = (id: string, day: number) =>
@@ -54,4 +54,18 @@ it('reuses unchanged photos and pairs when another shot is rated', () => {
   const [updated] = stackPairs([jpeg, { ...raw, rating: 5 }])
   expect(updated).toMatchObject({ id: 'r', rating: 5, isStacked: true })
   expect(before[3].rating).not.toBe(5)
+})
+
+it('shares an unchanged list and counts hidden rejects even after another filter excludes a photo', () => {
+  const all = () => true
+  expect(filterPhotos(PHOTOS, true, all).filtered).toBe(PHOTOS)
+  const list = [PHOTOS[0], { ...PHOTOS[1], rejected: true }, PHOTOS[2]]
+  expect(filterPhotos(list, false, all).filtered).toBe(list)
+  expect(filterPhotos(list, true, all)).toEqual({ filtered: [PHOTOS[0], PHOTOS[2]], rejected: 1 })
+  expect(filterPhotos(list, true, (p) => p.id === 'c')).toEqual({
+    filtered: [PHOTOS[2]],
+    rejected: 1,
+  })
+  expect(filterPhotos(list, true, () => false)).toEqual({ filtered: [], rejected: 1 })
+  expect(ids(list)).toBe('abc')
 })

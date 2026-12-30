@@ -76,7 +76,7 @@ export type FilmToolProps = {
   local: LocalEdits
   cropping: boolean
   /** How many other photos of the roll there are to give these values to. */
-  others: number
+  countOthers: () => number
   onUseForOthers: () => void
   /** Counts how often the user asked for the tool with its key. */
   asked: number
@@ -191,6 +191,7 @@ function Development(props: FilmToolProps) {
   const film = useLiveFilm(props)
   const value = film.value
   if (!state || !value) return null
+  const others = props.countOthers()
 
   return (
     <div className="space-y-4">
@@ -257,7 +258,7 @@ function Development(props: FilmToolProps) {
         >
           {t('Back to the scan')}
         </button>
-        {props.others ? (
+        {others ? (
           <button
             type="button"
             disabled={cropping || busy}
@@ -269,12 +270,12 @@ function Development(props: FilmToolProps) {
           >
             {props.forSelection && props.selectionCount > 1
               ? count(
-                  props.others,
+                  others,
                   'Use this development for {n} other',
                   'Use this development for {n} others'
                 )
               : count(
-                  props.others,
+                  others,
                   'Use for the whole roll ({n} other)',
                   'Use for the whole roll ({n} others)'
                 )}

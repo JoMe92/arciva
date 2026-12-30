@@ -132,7 +132,7 @@ import ModalShell from '../../components/modals/ModalShell'
 import { isExpected, startImport, useImporting, useImportingInto } from '../hub/importPhotos'
 import { useChanges } from '../../shared/hooks/useChanges'
 import { useListRequests } from './useListRequests'
-import { mergeChanges, stackPairs, waitingLast } from './photoChanges'
+import { filterPhotos, mergeChanges, stackPairs, waitingLast } from './photoChanges'
 import ErrorBoundary from '../../components/ErrorBoundary'
 import { menuPlace, type MenuPlace } from '../../components/menuPlace'
 import { usePageMenu } from '../../components/pageMenu'
@@ -166,6 +166,7 @@ import { FilmToolContext, openFilmTool, type FilmToolProps } from './film/FilmTo
 import { FilmEditsContext } from './film/filmThumb'
 import { useFilmDeveloper, type FilmPart } from './film/useFilmDeveloper'
 import type { FilmKind } from './film/types'
+import { filmRoll } from './film/filmRoll'
 import { useAutoAdjust } from './useAutoAdjust'
 import { useLayerKeys } from './layers/useLayerKeys'
 import { isDrawn } from './layers/layerState'
@@ -1404,8 +1405,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     pushStep,
   })
   const { matches, ranks } = finder
-  const filtered: Photo[] = useMemo(() => {
-    const shown = displayPhotos.filter((p) => {
+  const { filtered, rejected } = useMemo(() => {
+    const result = filterPhotos(displayPhotos, hideRejected, (p) => {
       if (clientFilter && !matchesClient(p, clientFilter)) return false
       if (
         matches &&
@@ -1426,18 +1427,19 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       if (!showsSource(source, p)) return false
       const ratingOk = minStars === 0 || shownStars(p, suggestions) >= minStars
       const pickOk = !onlyPicked || p.picked
-      const rejectOk = !hideRejected || !p.rejected
       const colorOk = filterColor === 'Any' || p.tag === filterColor
       const hereOk = !onlyHere || !photosHere || p.onPhone || photosHere.ids.has(p.id)
-      return dateMatch && typeOk && ratingOk && pickOk && rejectOk && colorOk && hereOk
+      return dateMatch && typeOk && ratingOk && pickOk && colorOk && hereOk
     })
-    if (!ranks) return shown
+    if (!ranks) return result
     const rank = (p: Photo) =>
       Math.min(
         ranks.get(p.id) ?? Infinity,
         (p.isStacked && p.pairedAssetId && ranks.get(p.pairedAssetId)) || Infinity
       )
-    return shown.sort((a, b) => rank(a) - rank(b))
+    // A search may match every photo. Never reorder the shared project list.
+    const shown = result.filtered === displayPhotos ? displayPhotos.slice() : result.filtered
+    return { filtered: shown.sort((a, b) => rank(a) - rank(b)), rejected: result.rejected }
   }, [
     displayPhotos,
     clientFilter,
@@ -1749,11 +1751,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }, [current, desktopView, goTo, id, photosComplete, positions, visible])
 
   // Not a filter for the user, but still the reason why the numbers differ.
-  const hiddenRejects = useMemo(
-    () =>
-      !filtersActive && hideRejected ? displayPhotos.filter((photo) => photo.rejected).length : 0,
-    [displayPhotos, filtersActive, hideRejected]
-  )
+  const hiddenRejects = filtersActive ? 0 : rejected
   const showRejects = () => setHideRejected(false)
 
   const applyChanges = useCallback(async () => {
@@ -3838,14 +3836,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           : null
   const rollOfSelection = applyToSelection && selectedPhotos.length > 1
   const roll = rollOfSelection ? selectedPhotos : visible
-  const rollIds = useMemo(() => {
-    if (!currentFilm) return []
-    return roll.flatMap(({ id: photoId }) =>
-      photoId !== currentAssetId && projectEdits.filmKind(photoId) === currentFilm.kind
-        ? photoId
-        : []
-    )
-  }, [currentAssetId, currentFilm, projectEdits, roll])
+  const filmTargets = useMemo(() => filmRoll(roll, projectEdits), [roll, projectEdits])
   const filmTool: FilmToolProps | null =
     filmOffered && !openOnPhone
       ? {
@@ -3861,13 +3852,17 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           onLive: handleLiveQuickFixChange,
           local,
           cropping,
-          others: currentFilm ? rollIds.length : 0,
+          countOthers: () => {
+            if (!currentFilm || !currentAssetId) return 0
+            const included = !rollOfSelection || selectedPhotoIds.has(currentAssetId)
+            return filmTargets.count(currentFilm.kind) - (included ? 1 : 0)
+          },
           onUseForOthers: () => {
-            if (!rollOfSelection && !allLoaded()) return
+            if (!currentFilm || !currentAssetId || (!rollOfSelection && !allLoaded())) return
             const { changed, without, step } = transferEdits(
-              rollIds,
+              filmTargets.others(currentFilm.kind, currentAssetId),
               t('Use development'),
-              (own) => ({ ...own, film: currentFilm! })
+              (own) => ({ ...own, film: currentFilm })
             )
             if (without) return
             setNotice({

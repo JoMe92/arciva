@@ -5,6 +5,26 @@ import { indexPhotos, isWaiting, replacePhotos } from './projectIndex'
 
 export { isWaiting } from './projectIndex'
 
+/** Count hidden rejects before stacking. Keep the list itself until a photo drops out. */
+export function filterPhotos(
+  photos: Photo[],
+  hideRejected: boolean,
+  matches: (photo: Photo) => boolean
+) {
+  let filtered: Photo[] | undefined
+  let rejected = 0
+  for (let i = 0; i < photos.length; i++) {
+    const photo = photos[i]
+    if (hideRejected && photo.rejected) rejected++
+    else if (matches(photo)) {
+      filtered?.push(photo)
+      continue
+    }
+    filtered ??= photos.slice(0, i)
+  }
+  return { filtered: filtered ?? photos, rejected }
+}
+
 /** Photos that can be looked at come first, in a large import the others are hundreds. */
 export function waitingLast(photos: Photo[]): Photo[] {
   const waiting = photos.filter(isWaiting)

@@ -290,3 +290,21 @@ it('checks the film of other photos only when the development tool needs them', 
     await screen.findByRole('button', { name: 'Develop all 2 photos shown' })
   ).toBeInTheDocument()
 })
+
+it('counts film kinds only when the roll is shown and reuses them between scans', async () => {
+  const film = vi.spyOn(ProjectEdits.prototype, 'filmKind')
+  const scans = ['bw', 'color', 'bw', 'color', 'color'].map((kind, i) =>
+    file('scan-' + i, { film: { kind, black: [0, 0, 0], white: [1, 1, 1] } })
+  )
+  await openSmallProject([...scans, file('digital')])
+  await key('d')
+  film.mockClear()
+  await key('ArrowRight')
+  expect(film).not.toHaveBeenCalled()
+  await key('n')
+  expect(await screen.findByText('Use for the whole roll (2 others)')).toBeInTheDocument()
+  film.mockClear()
+  await key('ArrowRight')
+  expect(await screen.findByText('Use for the whole roll (1 other)')).toBeInTheDocument()
+  expect(film.mock.calls.length).toBeLessThan(scans.length)
+})

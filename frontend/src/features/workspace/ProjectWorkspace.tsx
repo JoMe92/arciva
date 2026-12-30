@@ -279,6 +279,7 @@ import { createVisibleIndex } from './visibleIndex'
 import { indexPhotos, matchingPositions, orderPhotos, replacePhotos } from './projectIndex'
 import { describeSelection } from './projectSelection'
 import {
+  calendarScale,
   inDate,
   makeMonthKey,
   makeDayKey,
@@ -1546,10 +1547,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   // It names what the photos do not share: the time, if all are of one day.
   // A chosen year or month still has several days.
   const dayChosen = Boolean(selectedDateKey && normalizedDay)
+  // The calendar covers the whole display list. A filter or collapsed stack
+  // can narrow the range, so only reuse its scale for that exact list.
+  const listScale = visible === displayPhotos ? calendarScale(dateTree) : 'auto'
   const indexVisible = useMemo(() => createVisibleIndex(), [])
   const { positions, smallPictures, missingCount, picked, hasServerPhotos, dateScale } = useMemo(
-    () => indexVisible(visible, !sortedByDate ? null : dayChosen ? 'time' : 'auto'),
-    [indexVisible, visible, sortedByDate, dayChosen]
+    () => indexVisible(visible, !sortedByDate ? null : dayChosen ? 'time' : listScale),
+    [indexVisible, visible, sortedByDate, dayChosen, listScale]
   )
 
   const selectedPhotos = useMemo(

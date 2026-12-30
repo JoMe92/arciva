@@ -48,3 +48,27 @@ it('learns with one question how far the import and the assistant are', async ()
   expect(fetchProcessingState).toHaveBeenCalledTimes(1)
   expect(getAi).toHaveBeenCalledTimes(1)
 })
+
+it('keeps the selected chat program when an older library reply arrives', async () => {
+  const client = new QueryClient()
+  const selected = { ...ai, program_id: 'codex' as const, company: 'OpenAI' }
+  client.setQueryData(AI_KEY, selected)
+  vi.mocked(getAi).mockResolvedValue(selected)
+  vi.mocked(fetchLibraryChanges).mockResolvedValue({
+    until: 'b',
+    complete: true,
+    ids: [],
+    processing: 2,
+    developing: 0,
+    import_state: importing,
+    ai: { ...ai, program_id: 'claude', company: 'Anthropic' },
+  } as LibraryChanges)
+  render(
+    <QueryClientProvider client={client}>
+      <LibraryUpdates />
+    </QueryClientProvider>
+  )
+  await act(() => vi.advanceTimersByTimeAsync(5000))
+  expect(fetchLibraryChanges).toHaveBeenCalled()
+  expect(client.getQueryData(AI_KEY)).toMatchObject(selected)
+})

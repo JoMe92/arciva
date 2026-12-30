@@ -1,3 +1,4 @@
+import type { AiState } from '../../shared/api/ai'
 import { useCallback, useRef } from 'react'
 import {
   useQuery,
@@ -248,7 +249,16 @@ export function LibraryUpdates() {
     async (answer: LibraryChanges, { finished }: AboutChanges) => {
       const { complete, ids } = answer
       queryClient.setQueryData(PROCESSING_KEY, answer.import_state)
-      if (answer.ai) queryClient.setQueryData(AI_KEY, answer.ai)
+      if (answer.ai) {
+        const current = queryClient.getQueryData<AiState>(AI_KEY)
+        // A poll can outlive a program change. Confirm conflicts with the account,
+        // since another device may also have changed the selection.
+        if (current && current.program_id !== answer.ai.program_id) {
+          void queryClient.invalidateQueries({ queryKey: AI_KEY, exact: true })
+        } else {
+          queryClient.setQueryData(AI_KEY, answer.ai)
+        }
+      }
       if (!complete) {
         await refreshLibrary(queryClient)
         return true

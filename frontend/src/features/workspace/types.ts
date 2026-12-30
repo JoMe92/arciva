@@ -171,6 +171,8 @@ export type ProjectOverviewData = {
   client: string
   tags: string[]
   assetCount: number
+  /** Without a connection: only so many are on this phone, and nobody knows the rest. */
+  serverMissing?: boolean
   createdAt: string | null
 }
 

@@ -207,6 +207,31 @@ The app SHALL say that there is no connection while the phone has no network or 
 - **WHEN** Android finds no internet in the Wi-Fi, and the server answers
 - **THEN** the app shows no message
 
+### Requirement: Lists without a connection
+Without a connection, the library and the projects SHALL show what the app has kept of the server together with every photo whose file is on the phone, whether it was sent or not. A photo MUST NOT disappear from a list because it was taken, or sent, after the list was kept. If the app has kept nothing of a list, the phone SHALL show what it has itself, say that photos and projects of the server are missing, and mark the numbers in it as those of the phone. The rest SHALL appear by itself once the server answers.
+
+This SHALL only happen while there is no connection. If the server answers, also with an error or with the end of a login, its answer counts. Another account SHALL see nothing of it. A filter that only the server can answer SHALL say that there is no connection.
+
+#### Scenario: New photos on the way
+- **WHEN** a user has opened the library at home, takes photos without a connection, and starts the app again
+- **THEN** the library shows the new photos and all that it showed before
+
+#### Scenario: Sent in the meantime
+- **WHEN** photos were sent while the app was closed, and the user then opens it without a connection
+- **THEN** these photos are in the library and open
+
+#### Scenario: Nothing was kept
+- **WHEN** a user opens the library or a project for the first time without a connection
+- **THEN** it shows the photos of it that are on the phone, "{n} photos on this phone" as their number, and that the rest is missing until the server can be reached
+
+#### Scenario: The connection is back
+- **WHEN** the server answers again while such a list is open
+- **THEN** the photos of the server appear in it without anything the user does, and the number is that of the whole list
+
+#### Scenario: Login has ended
+- **WHEN** the server answers with 401
+- **THEN** no list shows photos of the phone in place of the answer
+
 ### Requirement: Log of the phone
 The app SHALL NOT write contents into the log of the phone, with or without a server: no names of files, albums or projects, no addresses, no accounts, and nothing of what its page asks or answers. It MAY write what kind of error happened where.
 
@@ -256,9 +281,9 @@ A photo that is on the server and has no picture on the phone SHALL stay at its 
 - **WHEN** a user taps a blurred tile and chooses to load it
 - **THEN** this photo is loaded and opened, and the amount counts for the month
 
-#### Scenario: Only on this phone
-- **WHEN** a user chooses to see only what is on this phone
-- **THEN** only photos that have a picture on this phone are shown, and the filter is named above them
+#### Scenario: Only those with a picture
+- **WHEN** a user chooses "With a picture on this phone"
+- **THEN** only photos that have a picture on this phone are shown, and the filter is named like that above them. It does not say that a photo is nowhere else, nor that it opens in full size without the server, which the sign on each photo says
 
 #### Scenario: Not sent yet, and no connection
 - **WHEN** a user of a server opens a photo that is only on this phone, while there is no connection

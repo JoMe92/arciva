@@ -15,6 +15,7 @@ import {
   type ImageHubAssetsPage,
   type LibraryChanges,
 } from '../../shared/api/hub'
+import { NO_CONNECTION } from '../../shared/api/send'
 import { useChanges, type AboutChanges } from '../../shared/hooks/useChanges'
 import { PROCESSING_KEY, type ProcessingState } from '../../shared/api/processing'
 import { AI_KEY, useAi } from '../ai/useAi'
@@ -129,7 +130,11 @@ async function load(ids: string[], source: Source, filters?: ImageHubAssetFilter
       fetchImageHubAssets({ ...source, limit: part.length, filters: { ...filters, ids: part } })
     )
   )
-  return pages.flatMap((page) => page.assets)
+  const found = pages.flatMap((page) => page.assets)
+  // Those that nobody can ask for now are not gone.
+  if (found.length < ids.length && pages.some((page) => page.server_missing))
+    throw new Error(NO_CONNECTION)
+  return found
 }
 
 const hasLightPhotos = (data: Pages) =>

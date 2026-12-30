@@ -8,9 +8,10 @@ import { storedPhotoOrder } from '../../shared/photoOrder'
 
 /**
  * Without a connection: `phone` if all photos of a project open, `server` if it does not open at
- * all. Of projects in between, each photo says it for itself.
+ * all. Of projects in between, each photo says it for itself. `opens` says that the list comes from
+ * the library of the phone, whatever the app has kept.
  */
-export function useProjectPlace(projectId: string): PhotoPlace | undefined {
+export function useProjectPlace(projectId: string, opens = false): PhotoPlace | undefined {
   const connected = useSyncExternalStore(subscribeConnection, isConnected)
   const { data } = useQuery({
     queryKey: OFFLINE_KEY,
@@ -18,7 +19,8 @@ export function useProjectPlace(projectId: string): PhotoPlace | undefined {
     enabled: isNative() && !connected,
   })
   // The first thing that is asked for when the project is opened.
-  const list = usePhotoPlace(projectAssetsPath(projectId, storedPhotoOrder(), FIRST_PHOTOS))
+  const first = projectAssetsPath(projectId, storedPhotoOrder(), FIRST_PHOTOS)
+  const list = usePhotoPlace(opens ? undefined : first)
   if (list !== 'phone') return list
   const kept = data?.projects.find(({ id }) => id === projectId)
   return kept && kept.here >= kept.pictures ? 'phone' : undefined

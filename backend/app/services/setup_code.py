@@ -34,13 +34,17 @@ async def has_accounts(db: AsyncSession) -> bool:
     return (await db.execute(select(models.User.id).limit(1))).first() is not None
 
 
-async def current(db: AsyncSession) -> str:
-    """The code of this server, which it creates once. All its processes share it."""
+async def _existing(db: AsyncSession) -> str | None:
     if chosen := get_settings().setup_code.get_secret_value().strip():
         return chosen
     stored = await get_app_setting(db, _KEY)
-    if stored:
-        return stored["code"]
+    return stored["code"] if stored else None
+
+
+async def current(db: AsyncSession) -> str:
+    """The code of this server, which it creates once. All its processes share it."""
+    if existing := await _existing(db):
+        return existing
     letters = "".join(secrets.choice(_ALPHABET) for _ in range(12))
     code = "-".join(letters[i : i + 4] for i in range(0, 12, 4))
     db.add(models.AppSetting(key=_KEY, value={"code": code}))
@@ -95,10 +99,12 @@ def is_own_window(request: Request) -> bool:
 async def check(db: AsyncSession, request: Request, code: str | None) -> None:
     if is_own_window(request):
         return
-    expected = await current(db)
+    # Never a new one: somebody else may just have created the first account, which
+    # deleted it. The start of the server creates it.
+    expected = await _existing(db)
     await db.close()
     attempts.setup_codes.count("all")
-    if not secrets.compare_digest(
+    if expected is None or not secrets.compare_digest(
         _clean(code or "").encode("utf-8"), _clean(expected).encode("utf-8")
     ):
         raise HTTPException(

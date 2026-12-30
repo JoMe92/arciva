@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
+import components from '../components.css?raw'
 import ModalShell from '../../components/modals/ModalShell'
 import { OverlayDialog } from '../../features/workspace/components/Common'
 
@@ -45,6 +46,39 @@ describe('"Try again" (BTN-2, FB-7)', () => {
       'components/SaveStatus.tsx',
     ])
   })
+})
+
+it('marks a pressed button without moving its label or using the focus ring (BTN-9)', () => {
+  // jsdom reads the rules, but skips them inside a cascade layer.
+  const style = document.createElement('style')
+  const [, layer] = components.split('@layer components {')
+  style.textContent = layer.slice(0, layer.search(/^}/m))
+  const button = document.createElement('button')
+  document.head.append(style)
+  document.body.append(button)
+  try {
+    button.focus()
+    for (const name of [
+      'btn btn--secondary',
+      'btn btn--plain',
+      'icon-button',
+      'icon-button icon-button--plain',
+    ]) {
+      button.className = name
+      button.setAttribute('aria-pressed', 'false')
+      const idle = getComputedStyle(button)
+      button.setAttribute('aria-pressed', 'true')
+      const chosen = getComputedStyle(button)
+      expect(chosen.boxShadow, name).toContain('inset')
+      expect(chosen.boxShadow, name).not.toBe(idle.boxShadow)
+      expect(chosen.borderWidth, name).toBe(idle.borderWidth)
+      expect(chosen.outline, name).toContain('var(--focus)')
+      expect(chosen.outline, name).toBe(idle.outline)
+    }
+  } finally {
+    button.remove()
+    style.remove()
+  }
 })
 
 describe('the focus of a dialog (DLG-7)', () => {

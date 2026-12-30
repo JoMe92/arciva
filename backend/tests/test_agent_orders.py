@@ -429,6 +429,8 @@ async def test_a_repeated_call_does_nothing_twice(chat, library, halfway):
 @pytest.mark.asyncio
 async def test_only_a_standstill_ends_an_answer(chat, library, monkeypatch):
     monkeypatch.setattr(agent, "STALL_SECONDS", 2)
+    # The batch below never ends.
+    monkeypatch.setattr(agent, "END_SECONDS", 1)
     monkeypatch.setitem(agent_orders.BATCH, "values", 10)
     work_on_batch = agent_orders._work_on_batch
     pause = 0.7

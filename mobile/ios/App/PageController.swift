@@ -132,7 +132,7 @@ final class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate
                 let file = try files.keep(place, name: answer.suggestedFilename ?? "file")
                 files.showShareSheet([file])
             } catch {
-                show("The file could not be downloaded.")
+                show(String(localized: "The file could not be downloaded."))
             }
         }
     }
@@ -156,7 +156,7 @@ final class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate
     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async -> Bool {
         await withCheckedContinuation { done in
             let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in done.resume(returning: false) })
+            alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { _ in done.resume(returning: false) })
             alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in done.resume(returning: true) })
             present(alert, animated: true)
         }

@@ -2,6 +2,8 @@
 
 On Android you can start with the photos of this phone alone. To see the same library in a browser and on several devices, connect to [a server or a computer with Arciva](../installation.md#use-it-from-a-phone-or-another-computer).
 
+The lock and system notifications use the language set for the app on your phone. The language inside Arciva can be changed separately in Settings. If the lock screen is too short for the text, scroll to **Unlock**.
+
 | | App for Android | From the browser |
 | --- | --- | --- |
 | Phones | Android 8 or later | Android, iPhone and iPad |

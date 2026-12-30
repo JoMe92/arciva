@@ -55,6 +55,8 @@ All 37 findings left open by earlier reviews have moved to [Repaired](#repaired)
 | D359 | Medium | The accessible names of New, Assistant and Auto include the displayed words in German and English. | [KEY-10](review-2026-12-30.md#library-and-navigation) | `texts.test.ts`, `TopBar.test.tsx` |
 | D360 | Medium | Project tiles and photo controls expose counts, client information and ratings as descriptions. | [KEY-14, KEY-10](review-2026-12-30.md#library-and-navigation) | `ProjectTile.test.tsx`, `clientFeedback.test.tsx` |
 | D361 | Medium | A delayed chart read no longer implies the source photo is gone. The user can retry in the affected slot. | [FB-16, KEY-10](review-2026-12-30.md#library-and-navigation) | `ColorProfiles.test.tsx` |
+| D362 | Medium | Phone notification, lock, permission and download texts have native German resources. | [WORD-2](review-2026-12-30.md#library-and-navigation) | `test_translations.py`, Eye |
+| D363 | Medium | The locked screen allows scrolling to Unlock in short windows and at large text sizes. | [LAY-14, LAY-10](review-2026-12-30.md#library-and-navigation) | Eye |
 
 ### Platform and trust review on 30 December 2026
 

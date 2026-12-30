@@ -5,11 +5,13 @@ Both unittest in a frontend checkout and pytest in the full backend suite run th
 
 import ast
 import json
+import plistlib
 import re
 import runpy
 import tomllib
 import unittest
 from pathlib import Path
+from xml.etree import ElementTree
 
 _MAIN = Path(__file__).resolve().parents[2]
 _TRANSLATIONS = sorted(_MAIN.glob("frontend/src/locales/*/server.ts"))
@@ -142,6 +144,47 @@ class TestControls(unittest.TestCase):
 class TestTranslations(unittest.TestCase):
     def setUp(self) -> None:
         self.assertIn(_MAIN / "frontend/src/locales/de/server.ts", _TRANSLATIONS)
+
+    def test_android_messages_have_german_text_and_the_same_arguments(self) -> None:
+        res = _MAIN / "mobile/android/app/src/main/res"
+
+        def messages(folder: str) -> dict[str, str]:
+            root = ElementTree.parse(res / folder / "strings.xml").getroot()
+            return {
+                item.attrib["name"]: "".join(item.itertext()).strip()
+                for item in root.findall("string")
+                if item.get("translatable") != "false"
+            }
+
+        english, german = messages("values"), messages("values-de")
+        self.assertEqual(english.keys(), german.keys())
+        for key, text in english.items():
+            with self.subTest(key=key):
+                self.assertTrue(german[key])
+                argument = r"%\d+\$[a-zA-Z]"
+                self.assertCountEqual(
+                    re.findall(argument, text), re.findall(argument, german[key])
+                )
+
+    def test_ios_dialogs_and_permission_reasons_have_translations(self) -> None:
+        app = _MAIN / "mobile/ios/App"
+        info = plistlib.loads((app / "Info.plist").read_bytes())
+        reasons = {k: v for k, v in info.items() if k.endswith("UsageDescription")}
+        code = "\n".join(p.read_text("utf-8") for p in app.rglob("*.swift"))
+        labels = set(re.findall(r'String\(localized: "([^"]+)"\)', code))
+        self.assertTrue({"Unlock", "Arciva is locked", "Cancel"} <= labels)
+        for language in ("en", "de"):
+            for name, keys in (("InfoPlist", reasons.keys()), ("Localizable", labels)):
+                with self.subTest(language=language, table=name):
+                    path = app / f"{language}.lproj/{name}.strings"
+                    entries = dict(
+                        re.findall(
+                            r'^"([^"]+)" = "(.+)";$', path.read_text("utf-8"), re.M
+                        )
+                    )
+                    self.assertEqual(entries.keys(), keys)
+                    if language == "en" and name == "InfoPlist":
+                        self.assertEqual(entries, reasons)
 
     def test_translated_sentences_are_still_used(self) -> None:
         known = _sentences_of_the_server() | _sentences_of_the_app()

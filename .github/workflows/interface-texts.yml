@@ -8,12 +8,16 @@ on:
     paths:
       - 'frontend/src/**'
       - 'mobile/android/app/src/main/kotlin/**'
+      - 'mobile/android/app/src/main/res/values*/strings.xml'
+      - 'mobile/ios/App/**'
       - '.github/workflows/interface-texts.yml'
   push:
     branches: [ develop ]
     paths:
       - 'frontend/src/**'
       - 'mobile/android/app/src/main/kotlin/**'
+      - 'mobile/android/app/src/main/res/values*/strings.xml'
+      - 'mobile/ios/App/**'
       - '.github/workflows/interface-texts.yml'
 
 permissions:

@@ -136,7 +136,14 @@ def plan(paths: set[str], modified: set[str], selected: set[str]) -> list[list[s
     if any("/__tests__/" not in p for p in scripts):
         texts.append(CONTROLS)
     if any(
-        p.startswith(("frontend/src/locales/", "mobile/android/app/src/main/kotlin/"))
+        p.startswith(
+            (
+                "frontend/src/locales/",
+                "mobile/android/app/src/main/kotlin/",
+                "mobile/android/app/src/main/res/values",
+                "mobile/ios/App/",
+            )
+        )
         or p in {"native/src/profiles.json", "backend/app/knowledge/film_profiles.json"}
         for p in paths
     ):

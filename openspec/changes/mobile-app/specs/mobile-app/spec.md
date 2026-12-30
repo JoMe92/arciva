@@ -282,6 +282,10 @@ The app SHALL offer a lock that opens with the fingerprint, the face or the code
 - **WHEN** the lock is on, and the overview of open apps is shown
 - **THEN** it does not contain the last photo
 
+#### Scenario: Unlock with large text
+- **WHEN** the lock screen has less room than its contents in landscape or with larger text
+- **THEN** the user can scroll to Unlock while the photos and the controls below stay hidden and unavailable
+
 #### Scenario: Phone without a code
 - **WHEN** the phone has no code
 - **THEN** the lock cannot be turned on, and the settings say why

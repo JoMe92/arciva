@@ -158,6 +158,25 @@ class CheckTests(unittest.TestCase):
             [[sys.executable, "-m", "unittest", translations]],
         )
 
+    def test_native_translations_use_the_source_checks(self) -> None:
+        for path in [
+            "mobile/android/app/src/main/res/values-de/strings.xml",
+            "mobile/ios/App/de.lproj/InfoPlist.strings",
+            "mobile/ios/App/PageController.swift",
+        ]:
+            with self.subTest(path=path):
+                self.assertEqual(
+                    check.plan({path}, set(), set()),
+                    [
+                        [
+                            sys.executable,
+                            "-m",
+                            "unittest",
+                            "backend.tests.test_translations.TestTranslations",
+                        ]
+                    ],
+                )
+
     def test_mixed_checks_share_one_pytest_and_do_not_repeat_text_tests(self) -> None:
         paths = {"frontend/src/locales/de/server.ts"}
         tests = {

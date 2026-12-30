@@ -48,6 +48,10 @@ Every text of the interface SHALL have a translation, also names for screen read
 - **WHEN** the interface is in German
 - **THEN** the language of the page is announced as German, so that it is read with the right voice
 
+#### Scenario: System prompts on a phone
+- **WHEN** the operating system uses German for Arciva
+- **THEN** native lock prompts, permission explanations and download messages are available in German, including before the web interface opens
+
 ### Requirement: One and many
 Numbers in sentences SHALL be written like the language does it, with the right form for one and for many.
 

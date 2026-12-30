@@ -49,6 +49,8 @@ Follow [Inclusion](https://developer.apple.com/design/human-interface-guidelines
 
 Arciva supports [English and German](../../openspec/specs/interface-language/spec.md). Use [whole translated phrases and locale formatters](../frontend/languages.md) for visible and spoken text. Switch languages with a selection. Check the document language, count at zero, one and several, decimal separator, dates, labels and errors. Keep people's names and filenames intact.
 
+Check the operating system’s language separately from the language chosen in the web interface (WORD-2). Supply complete Android string resources and iOS translations for lock prompts, download errors and permission reasons. Keep arguments such as progress counts intact. Test both languages before signing in. The lock must cover the entire page, including while its content scrolls. At large text sizes in landscape, reach Unlock without touching a control underneath (LAY-14).
+
 Plan for [right-to-left text](https://developer.apple.com/design/human-interface-guidelines/right-to-left) even in an English interface. Isolate an unknown name with [`<bdi dir="auto">`](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/bdi) and check an Arabic name next to a count and parentheses. Use logical spacing. In a future mirrored layout, reverse navigation cues while preserving the actual photograph, clockwise rotation and digit order. Test a fully mirrored layout separately before claiming support.
 
 ## Evidence by platform

@@ -8,6 +8,7 @@ A request can finish after a person changes a selection, starts a new draft or l
 - Distinguish missing data, archived work and a failed request. Retry only the failed part.
 - Preserve submitted values and the next draft. Restrict Undo to known changes and protect a visitor’s identity, download permission and sharing decisions.
 - Provide directional controls in magnified views, return focus when a pane or question closes and label the work area.
+- Localise native phone messages and keep the lock action reachable at large text sizes.
 
 ## Impact
 

@@ -1,3 +1,4 @@
+import type { AssetListItem } from '../../../shared/api/assets'
 import { developmentOfEdits } from '../../../shared/api/profiles'
 import { areQuickFixStatesEqual, hasQuickFixAdjustments } from './compare'
 import { DEFAULT_STATE } from './defaults'
@@ -61,6 +62,30 @@ class EditCache {
     }
     return state
   }
+}
+
+/** A complete list replaces the snapshot, so absent recipes already mean
+ * unedited. A partial reply must explicitly clear any previous recipe. */
+export function collectRecipes(
+  items: AssetListItem[],
+  current: (item: AssetListItem) => boolean,
+  waitingFor: (id: string) => SavedValues | null,
+  complete: boolean
+) {
+  const recipes = new Map<string, unknown>()
+  const newer: string[] = []
+  for (const item of items) {
+    // The outbox can hold the only copy of a pending edit, including a reset.
+    const waiting = waitingFor(item.id)
+    if (!waiting && !current(item)) {
+      newer.push(item.id)
+      continue
+    }
+    const recipe = waiting ?? item.metadata_state?.edits?.quick_fix ?? null
+    if (!complete || recipe !== null) recipes.set(item.id, recipe)
+    else if (recipes.size) recipes.delete(item.id) // Last row wins for repeated IDs.
+  }
+  return { recipes, newer }
 }
 
 /**
@@ -136,11 +161,18 @@ export class ProjectEdits implements EditSource {
     return next
   }
 
-  follow(from: string, to: string, waiting: SavedValues | null = null) {
-    if (!this.changes.has(from) && !this.recipes.has(from)) return this
+  follow(
+    from: string,
+    to: string,
+    waiting: SavedValues | null = null,
+    hasPhoto?: (id: string) => boolean
+  ) {
+    // The photo list also knows about unedited files missing from the recipe map.
+    if (!this.changes.has(from) && !this.recipes.has(from) && !(waiting && hasPhoto?.(from)))
+      return this
     const next = this.combined()
     // The phone's outbox has already combined waiting changes under the new ID.
-    if (waiting || !next.has(to)) next.set(to, waiting ?? next.get(from))
+    if (waiting || (!next.has(to) && !hasPhoto?.(to))) next.set(to, waiting ?? next.get(from))
     next.delete(from)
     return new ProjectEdits(next, this.cache)
   }

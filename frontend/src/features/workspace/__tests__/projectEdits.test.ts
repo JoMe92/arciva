@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest'
-import { EditBatch, MAX_CACHED_EDITS, ProjectEdits } from '../edits/projectEdits'
+import type { AssetListItem } from '../../../shared/api/assets'
+import { collectRecipes, EditBatch, MAX_CACHED_EDITS, ProjectEdits } from '../edits/projectEdits'
 import * as payload from '../edits/payload'
 
 const brighter = { exposure: { exposure: 1 } }
@@ -9,6 +10,66 @@ const layered = {
   layers: [{ id: 'sky', name: 'Sky', opacity: 0.5, adjustments: brighter, mask: [] }],
   retouch: [{ id: 'patch' }],
 }
+
+const row = (id: string, quick_fix?: unknown) =>
+  ({ id, metadata_state: quick_fix ? { edits: { quick_fix } } : null }) as AssetListItem
+
+it('omits empty recipes only when replacing the whole list', () => {
+  const files = Array.from({ length: 15_000 }, (_, i) => row(String(i)))
+  files.push(row('edited', layered))
+  const { recipes, newer } = collectRecipes(
+    files,
+    () => true,
+    () => null,
+    true
+  )
+  expect([...recipes]).toEqual([['edited', layered]])
+  const initial = new ProjectEdits(new Map([['1', brighter]]))
+  const loaded = initial.withList(recipes, newer)
+  expect(loaded.hasEdits('1')).toBe(false)
+  expect(loaded.get('edited').crop).toMatchObject(crop)
+
+  const partial = collectRecipes(
+    [row('edited')],
+    () => true,
+    () => null,
+    false
+  )
+  expect(loaded.withChanges(partial.recipes).hasEdits('edited')).toBe(false)
+  expect(loaded.hasEdits('edited')).toBe(true)
+})
+
+it('preserves pending resets and newer edits when a complete answer arrives late', () => {
+  const items = [row('reset', brighter), row('saved'), row('twice', brighter), row('twice')]
+  const { recipes, newer } = collectRecipes(
+    items,
+    (item) => item.id === 'twice',
+    (id) => (id === 'reset' ? {} : null),
+    true
+  )
+  expect([...recipes]).toEqual([['reset', {}]])
+  expect(newer).toEqual(['saved'])
+  const initial = new ProjectEdits(
+    new Map([
+      ['saved', brighter],
+      ['reset', brighter],
+    ])
+  )
+  const loaded = initial.withList(recipes, newer)
+  expect(loaded.hasEdits('reset')).toBe(false)
+  expect(loaded.get('saved')).toMatchObject(brighter)
+})
+
+it('distinguishes an unedited photo from a new ID when following a phone upload', () => {
+  const files = new Set(['phone', 'known'])
+  const hasPhoto = (id: string) => files.has(id)
+  const edits = new ProjectEdits(new Map([['phone', layered]]))
+  expect(edits.follow('phone', 'known', null, hasPhoto).hasEdits('known')).toBe(false)
+  expect(edits.follow('phone', 'new', null, hasPhoto).get('new')).toEqual(edits.get('phone'))
+  const empty = new ProjectEdits()
+  expect(empty.follow('phone', 'known', brighter, hasPhoto).get('known')).toMatchObject(brighter)
+  expect(empty.follow('unrelated', 'known', brighter, hasPhoto)).toBe(empty)
+})
 
 it('retains the open photo, drops old slider values and reconstructs all edits on return', () => {
   const count = MAX_CACHED_EDITS + 10

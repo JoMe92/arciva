@@ -73,7 +73,7 @@ import {
 import { NoResults } from './components/Common'
 import { LoadingNotice, PhotoGridSkeleton } from './components/LoadingPhotos'
 import { ProjectGone } from './components/ProjectGone'
-import { EditBatch, ProjectEdits } from './edits/projectEdits'
+import { collectRecipes, EditBatch, ProjectEdits } from './edits/projectEdits'
 import { keepProjectList, leftProjectList, releasePartialList } from './leftProjects'
 import { computeCols } from './utils'
 import { waitFor } from './passing'
@@ -849,15 +849,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       const current = (item: AssetListItem) =>
         (quickFixSavedAtRef.current.get(item.id) ?? 0) <= requestedAt
       noteServerPhotos(id ?? '', items, current, complete)
-      const recipes = new Map<string, unknown>()
-      const newer: string[] = []
-      for (const item of items) {
-        // After a reload, the outbox may be the only one with the user's latest edit.
-        const waiting = waitingEdits(id ?? '', item.id)
-        if (waiting || current(item))
-          recipes.set(item.id, waiting ?? item.metadata_state?.edits?.quick_fix ?? null)
-        else newer.push(item.id)
-      }
+      const { recipes, newer } = collectRecipes(
+        items,
+        current,
+        (assetId) => waitingEdits(id ?? '', assetId),
+        complete
+      )
       setProjectEdits((prev) =>
         complete ? prev.withList(recipes, newer) : prev.withChanges(recipes)
       )
@@ -2182,7 +2179,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const followPhotoId = useCallback(
     ({ from, to }: { from: string; to: string }) => {
       const follow = (list: Photo[]) => followList(list, from, to)
-      prevPhotosRef.current = follow(prevPhotosRef.current)
+      const before = prevPhotosRef.current
+      const hasPhoto = (id: string) => before.some((photo) => photo.id === id)
+      prevPhotosRef.current = follow(before)
       photosRef.current = follow(photosRef.current)
       setPhotos(follow)
       const followRef = (ref: { current: string | null }) => {
@@ -2195,7 +2194,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       const savedAt = quickFixSavedAtRef.current.get(from)
       if (savedAt !== undefined) quickFixSavedAtRef.current.set(to, savedAt)
       const waiting = waitingEdits(id ?? '', to)
-      const move = (edits: ProjectEdits) => edits.follow(from, to, waiting)
+      const move = (edits: ProjectEdits) => edits.follow(from, to, waiting, hasPhoto)
       latestQuickFixRef.current = move(latestQuickFixRef.current)
       setProjectEdits(move)
       const live = liveQuickFix.get()

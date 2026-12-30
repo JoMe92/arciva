@@ -15,7 +15,9 @@ def source_stamp(folder: Path) -> str:
     for path in sorted(files, key=lambda path: path.name):
         checksum = zlib.crc32(path.name.encode(), checksum)
         # Git writes other line ends on Windows, see `native/build.rs`.
-        source = path.read_bytes().replace(b"\r", b"")
+        source = path.read_bytes()
+        if path.suffix != ".bin":
+            source = source.replace(b"\r", b"")
         checksum = zlib.crc32(source, checksum)
     return f"{checksum:08x}"
 

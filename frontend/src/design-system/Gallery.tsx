@@ -72,10 +72,11 @@ import {
 import { nameDate } from '../shared/dateScale'
 import LibraryIcon from '../shared/icons/LibraryIcon'
 import PhotosIcon from '../shared/icons/PhotosIcon'
-import SettingsIcon from '../shared/icons/SettingsIcon'
 import TrashIcon from '../shared/icons/TrashIcon'
 import { useTheme, type ThemePreference } from '../shared/theme'
 import { COLOR_PAIRS, contrast } from './colors'
+import ControlExample from './ControlExample'
+import RuleFinder, { ExampleRules } from './RuleFinder'
 
 const TEXT_STYLES = [
   ['text-title', 'Title', 'Page on a desktop'],
@@ -128,10 +129,13 @@ const colorOf = (name: string) =>
 /** A part of the gallery, with the numbers of its rules in docs/design-system/rules.md. */
 function Part({ title, rules, children }: { title: string; rules: string; children: ReactNode }) {
   return (
-    <section className="space-y-4 rounded-card border border-border bg-surface p-4 lg:p-6">
+    <section
+      id={title.toLowerCase().replaceAll(' ', '-')}
+      className="space-y-4 border-t border-border pt-6"
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         <h2 className="text-title2">{title}</h2>
-        <p className="text-caption text-text-muted">Rules {rules}</p>
+        <ExampleRules references={rules} />
       </div>
       {children}
     </section>
@@ -156,7 +160,7 @@ function Colors() {
   // Drawn again with every theme, so the measured values belong to it.
   const { mode } = useTheme()
   return (
-    <ul key={mode} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+    <ul key={mode} className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
       {COLOR_PAIRS.map(({ on, below, min, use }) => (
         <li
           key={on + below}
@@ -179,68 +183,62 @@ function Colors() {
 function Buttons() {
   return (
     <>
-      <Row>
-        <button type="button" className="btn btn--primary">
-          Create project
-        </button>
-        <button type="button" className="btn btn--secondary">
-          <ImportIcon className="h-4 w-4" aria-hidden="true" />
-          Import photos
-        </button>
-        <button type="button" className="btn btn--plain">
-          Select all
-        </button>
+      <Case when="On a page, fill the main action. Keep the others outlined or plain.">
+        <Row>
+          <button type="button" className="btn btn--primary">
+            Create project…
+          </button>
+          <button type="button" className="btn btn--secondary">
+            <ImportIcon className="h-4 w-4" aria-hidden="true" />
+            Import photos…
+          </button>
+          <button type="button" className="btn btn--plain">
+            Select all
+          </button>
+        </Row>
+      </Case>
+      <Case when="While the same action is in progress">
         <button type="button" className="btn btn--primary" disabled>
           Creating…
         </button>
-      </Row>
-      <Row>
-        <button type="button" className="btn btn--danger">
-          Delete for good
-        </button>
-        <button type="button" className="btn btn--danger-plain">
-          Move to trash
-        </button>
-        <button type="button" className="btn btn--ai">
-          <AiMark className="h-3.5 w-3.5" />
-          Use AI ratings
-        </button>
-      </Row>
-      <Row>
-        <button type="button" className="btn btn--secondary btn--compact">
-          <FilterIcon className="h-4 w-4" aria-hidden="true" />
-          Filters
-          <span className="badge">2</span>
-        </button>
-        <button type="button" className="btn btn--secondary btn--compact">
-          <ExportIcon className="h-4 w-4" aria-hidden="true" />
-          Export
-        </button>
-        <button type="button" className="icon-button" aria-label="Info" title="Info">
-          <InfoIcon className="h-5 w-5" aria-hidden="true" />
-        </button>
-        <OverflowMenu
-          items={[
-            {
-              key: 'export',
-              label: 'Export',
-              icon: <ExportIcon />,
-              shortcut: 'E',
-              onSelect: nothing,
-            },
-            { key: 'stack', label: 'Stack RAW and JPEG pairs', checked: true, onSelect: nothing },
-            {
-              key: 'settings',
-              label: 'Settings',
-              icon: <SettingsIcon />,
-              separated: true,
-              onSelect: nothing,
-            },
-          ]}
-        />
-      </Row>
+      </Case>
+      <Case when="In a dialog footer, reserve the filled red button for the final confirmation.">
+        <Row>
+          <button type="button" className="btn btn--secondary">
+            Cancel
+          </button>
+          <button type="button" className="btn btn--danger">
+            Delete for good
+          </button>
+        </Row>
+      </Case>
+      <Case when="In a bar, keep the same height for actions and the menu.">
+        <div className="wide-bar flex flex-wrap items-center gap-2">
+          <button type="button" className="btn btn--secondary btn--compact">
+            <FilterIcon className="h-4 w-4" aria-hidden="true" />
+            Filters
+            <span className="badge">2</span>
+          </button>
+          <button type="button" className="btn btn--ai btn--compact">
+            <AiMark className="h-3.5 w-3.5" />
+            Use AI ratings
+          </button>
+          <OverflowMenu
+            items={[
+              { key: 'info', label: 'Info', icon: <InfoIcon />, shortcut: 'I', onSelect: nothing },
+              {
+                key: 'trash',
+                label: 'Move to trash',
+                icon: <TrashIcon />,
+                danger: true,
+                onSelect: nothing,
+              },
+            ]}
+          />
+        </div>
+      </Case>
       <Case when="On a photo or the dark ground around it: back at the top left, and what plays ends with “Close”">
-        <div className="flex w-fit items-center gap-3 rounded-card bg-photo-backdrop p-3">
+        <div className="flex w-fit max-w-full flex-wrap items-center gap-3 rounded-card bg-photo-backdrop p-3">
           <button
             type="button"
             className="icon-button icon-button--photo"
@@ -287,7 +285,7 @@ function Buttons() {
 
 function Fields() {
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <Field label="Project name">
         {(field) => <input {...field} placeholder="For example, Summer 2026" />}
       </Field>
@@ -342,6 +340,8 @@ function Fields() {
 
 function Choices() {
   const [size, setSize] = useState('medium')
+  const panels = { light: 'Exposure', color: 'White balance', crop: 'Aspect ratio' }
+  const [part, setPart] = useState<keyof typeof panels>('color')
   const [tags, setTags] = useState(['Family'])
   const [on, setOn] = useState(true)
   return (
@@ -349,6 +349,7 @@ function Choices() {
       <SegmentedChoice
         label="Thumbnails"
         name="gallery-size"
+        wraps
         options={[
           { value: 'small', label: 'Small' },
           { value: 'medium', label: 'Medium' },
@@ -361,13 +362,16 @@ function Choices() {
         label="Parts"
         panelId="gallery-tabs"
         tabs={[
-          { value: 'small', label: 'Light' },
-          { value: 'medium', label: 'Color', changed: true },
-          { value: 'large', label: 'Crop' },
+          { value: 'light', label: 'Light' },
+          { value: 'color', label: 'Color', changed: true },
+          { value: 'crop', label: 'Crop' },
         ]}
-        value={size}
-        onChange={setSize}
+        value={part}
+        onChange={setPart}
       />
+      <p role="tabpanel" id="gallery-tabs" aria-labelledby={`tab-${part}`} className="text-body">
+        {panels[part]}
+      </p>
       <div role="group" aria-label="Tags" className="flex flex-wrap gap-2">
         {['Family', 'Travel', 'Black and white'].map((tag) => (
           <button
@@ -384,6 +388,7 @@ function Choices() {
         ))}
       </div>
       <ActiveFilters
+        className="flex-wrap [&>div]:min-w-20"
         filters={tags.map((tag) => ({
           label: tag,
           onRemove: () => setTags(tags.filter((one) => one !== tag)),
@@ -408,7 +413,7 @@ function Choices() {
 function WaysToGoOn() {
   const [over, setOver] = useState(false)
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <ActionList
         tiles
         label="What to edit"
@@ -478,7 +483,7 @@ function OneOfSeveral() {
   const [seconds, setSeconds] = useState('5 s')
   const [format, setFormat] = useState('4:5')
   return (
-    <div className="grid gap-6 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <Case when="Another view of the same, in a bar">
         <ViewSegments
           label="View"
@@ -489,17 +494,13 @@ function OneOfSeveral() {
           value={view}
           onChange={setView}
         />
-        <div className="flex gap-6">
-          <span aria-hidden="true" className="switch" />
-          <span aria-hidden="true" className="switch switch--on" />
-        </div>
-        <p className="text-meta">Off and on in a menu, where the whole entry is pressed.</p>
       </Case>
       <Case when="2 to 4 with short names: segments">
         <SegmentedChoice
           label="With a label above, and one that is not possible now"
           labelled
           name="gallery-several"
+          wraps
           options={[
             { value: 'series', label: 'One image each' },
             { value: 'collage', label: 'Collage', disabled: true },
@@ -554,14 +555,17 @@ function OneOfSeveral() {
         />
       </Case>
       <Case when="One of many: the list of the browser">
-        <label className="field-label">
-          Camera
-          <select className="field">
-            <option>All cameras</option>
-            <option>X-E3</option>
-            <option>X-T5</option>
-          </select>
-        </label>
+        <Field label="Camera">
+          {(field) => (
+            <select {...field}>
+              <option>All cameras</option>
+              <option>X-E3</option>
+              <option>X-T5</option>
+              <option>X100V</option>
+              <option>X-Pro3</option>
+            </select>
+          )}
+        </Field>
       </Case>
     </div>
   )
@@ -571,7 +575,7 @@ function OneOfSeveral() {
 function Sections() {
   const [updates, setUpdates] = useState(true)
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <div>
         <SectionNav
           label="Parts of the example"
@@ -676,7 +680,7 @@ function Messages({ onNotice }: { onNotice: () => void }) {
   const [since] = useState(() => Date.now() - 4000)
   return (
     <>
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         <p className="message">Only this computer can open Arciva.</p>
         <p className="message message--success">All photos are in your library.</p>
         <p className="message message--warning">The disk is almost full.</p>
@@ -690,7 +694,7 @@ function Messages({ onNotice }: { onNotice: () => void }) {
           Could not load the photos. The server does not answer.
         </LoadFailed>
       </Case>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Case when="Known length: a bar, with the numbers in words">
           <p className="text-body font-semibold">Importing the photos…</p>
           <progress aria-label="Imported photos" max={10} value={6} />
@@ -733,11 +737,7 @@ function Messages({ onNotice }: { onNotice: () => void }) {
               waiting={1}
               onCancel={nothing}
             />
-            <WorkFailed
-              message="Removing did not work."
-              onRetry={nothing}
-              onClose={nothing}
-            />
+            <WorkFailed message="Removing did not work." onRetry={nothing} onClose={nothing} />
           </div>
         </Case>
         <Case when="A page or list loads: one sentence where the content will be">
@@ -834,9 +834,11 @@ function Photos() {
     tag: 'Green' as ColorTag,
   })
   const [exposure, setExposure] = useState(0.8)
+  const [tool, setTool] = useState<keyof typeof MASK_PATHS>('brush')
+  const [info, setInfo] = useState(true)
   const [open, setOpen] = useState(true)
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <div className="grid grid-cols-2 gap-3 self-start">
         <ProjectTile
           project={{ id: '1', title: 'Summer 2026', client: 'Family', assetCount: 128 } as Project}
@@ -856,7 +858,7 @@ function Photos() {
           />
         </div>
         <DatedList />
-        <div className="col-span-2 flex justify-end gap-2 rounded-tile bg-[var(--accent)] p-3">
+        <div className="col-span-2 flex flex-wrap justify-end gap-2 rounded-tile bg-[var(--accent)] p-3">
           <button type="button" className="btn btn--photo">
             Add to project
           </button>
@@ -870,7 +872,7 @@ function Photos() {
           </button>
         </div>
       </div>
-      <div className="self-start overflow-hidden rounded-card border border-border">
+      <div className="@container self-start overflow-hidden rounded-card border border-border">
         <PanelSection
           id="gallery-exposure"
           icon={<FilterIcon className="h-4 w-4" />}
@@ -895,12 +897,13 @@ function Photos() {
             disabled={false}
             onChange={setExposure}
           />
-          <div className="grid grid-cols-4 gap-0.5">
+          <div className="grid grid-cols-2 gap-0.5 @min-[16rem]:grid-cols-4">
             {(['brush', 'linear', 'radial', 'color'] as const).map((type) => (
               <button
                 key={type}
                 type="button"
-                aria-pressed={type === 'brush'}
+                aria-pressed={type === tool}
+                onClick={() => setTool(type)}
                 className="tool-button"
               >
                 <LineIcon path={MASK_PATHS[type]} />
@@ -913,8 +916,8 @@ function Photos() {
           id="gallery-info"
           icon={<InfoIcon className="h-4 w-4" />}
           label="Info"
-          open
-          onToggle={nothing}
+          open={info}
+          onToggle={() => setInfo(!info)}
         >
           <KeyDataGrid
             rows={[
@@ -952,10 +955,11 @@ export default function Gallery() {
       <header className="border-b border-border bg-surface">
         <div className="mx-auto flex min-h-bar max-w-6xl flex-wrap items-center justify-between gap-3 px-3 py-2 lg:px-6">
           <StoneTrailLogo />
-          <div className="w-64">
+          <div className="w-64 max-w-full">
             <SegmentedChoice
               label="Appearance"
               name="gallery-theme"
+              wraps
               options={THEMES}
               value={preference}
               onChange={setPreference}
@@ -963,12 +967,33 @@ export default function Gallery() {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl space-y-4 p-3 lg:space-y-6 lg:p-6">
-        <h1 className="text-title">Design system</h1>
-        <p className="max-w-3xl text-body text-text-muted">
-          Every element, drawn by the code of the application. The numbers lead to the rules in
-          docs/design-system/rules.md: name them in a review.
-        </p>
+      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 wrap-anywhere lg:space-y-8 lg:p-6">
+        <div className="space-y-3">
+          <h1 className="text-title">Design system</h1>
+          <RuleFinder />
+          <nav aria-label="Examples" className="flex flex-wrap gap-x-4">
+            {[
+              'Choose a control',
+              'Buttons',
+              'Fields',
+              'One of several',
+              'Sections and lists',
+              'Dialogs and bars',
+              'Colors',
+            ].map((title) => (
+              <a
+                key={title}
+                className="inline-flex min-h-control items-center text-body font-semibold underline underline-offset-4 focus-visible:outline-focus"
+                href={`#${title.toLowerCase().replaceAll(' ', '-')}`}
+              >
+                {title}
+              </a>
+            ))}
+          </nav>
+        </div>
+        <Part title="Choose a control" rules="BTN-9, MENU-5, MENU-12, LIST-3, FORM-20">
+          <ControlExample />
+        </Part>
         <Part title="Text" rules="TEXT-1 to TEXT-4">
           <ul className="space-y-2">
             {TEXT_STYLES.map(([style, name, use]) => (
@@ -982,16 +1007,16 @@ export default function Gallery() {
           </ul>
         </Part>
         <Part title="Dates and numbers" rules="WORD-6, WORD-9, WORD-11">
-          <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
+          <dl className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
             {FORMATS.map(([name, value]) => (
-              <div key={name} className="flex items-baseline justify-between gap-3">
+              <div key={name} className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <dt className="text-caption text-text-muted">{name}</dt>
                 <dd className="text-body tabular-nums">{value}</dd>
               </div>
             ))}
           </dl>
         </Part>
-        <Part title="Buttons" rules="BTN-1 to BTN-13, MENU-1 to MENU-11">
+        <Part title="Buttons" rules="BTN-1 to BTN-13, MENU-1 to MENU-12">
           <Buttons />
         </Part>
         <Part title="Fields" rules="FORM-1 to FORM-4, FORM-15, FORM-16">
@@ -1101,10 +1126,7 @@ export default function Gallery() {
       </main>
       {dialog === 'modal' ? (
         <ModalShell title="New project" onClose={close} onPrimary={close} primaryLabel="Create">
-          <label className="field-label">
-            Project name
-            <input className="field" autoFocus />
-          </label>
+          <Field label="Project name">{(field) => <input {...field} autoFocus />}</Field>
         </ModalShell>
       ) : null}
       {dialog === 'done' ? (

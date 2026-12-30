@@ -17,6 +17,8 @@ export default function OpenAgentButton({
   const news = useAgentNews()
   const said = news === 'working' ? t('Assistant, working') : t('Assistant, finished')
   const label = !open && news ? said : t('Assistant')
+  const normal = compact ? 'icon-button' : 'btn btn--secondary btn--compact px-3'
+  const photo = compact ? 'icon-button icon-button--photo' : 'btn btn--photo'
   return (
     <button
       type="button"
@@ -24,22 +26,14 @@ export default function OpenAgentButton({
       aria-expanded={open}
       aria-label={label}
       title={`${label} (A)`}
-      className={
-        onPhoto
-          ? `btn btn--photo relative ${compact ? 'w-control px-0' : ''}`
-          : compact
-            ? 'icon-button relative text-[var(--ai,#2C5B58)]'
-            : `relative inline-flex h-9 flex-shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium text-[var(--ai,#2C5B58)] hover:border-[var(--ai,#2C5B58)] ${
-                open ? 'border-[var(--ai,#2C5B58)]' : 'border-[var(--border,#E1D3B9)]'
-              }`
-      }
+      className={`relative ${onPhoto ? photo : `${normal} text-ai hover:border-ai aria-expanded:border-ai`}`}
     >
       <AiMark className={compact ? 'h-5 w-5' : 'h-4 w-4'} />
       {compact ? null : t('Assistant')}
       {!open && news ? (
         <span
           aria-hidden="true"
-          className={`absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-[var(--ai,#2C5B58)] ring-2 ring-[var(--surface,#FFFFFF)] lg:-right-0.5 lg:-top-0.5 ${
+          className={`absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-ai ring-2 ring-surface lg:-right-0.5 lg:-top-0.5 ${
             news === 'working' ? 'agent-thinking' : ''
           }`}
         />

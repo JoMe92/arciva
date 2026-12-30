@@ -247,9 +247,7 @@ export default function Similar() {
                           type="button"
                           aria-pressed={bestOnly}
                           onClick={() => keepBest(group)}
-                          className={`btn btn--secondary btn--compact max-w-full ${
-                            bestOnly ? 'border-text bg-surface-muted' : ''
-                          }`}
+                          className="btn btn--secondary btn--compact max-w-full"
                         >
                           {t('Mark the others')}
                         </button>

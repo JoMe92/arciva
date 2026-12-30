@@ -177,10 +177,39 @@ describe('Disclosure', () => {
     )
     const box = screen.getByText('Recent activity').closest('details')!
     expect(box).toHaveClass('rounded-card', 'border-border')
+    // The full width of the row is tappable, out to the frame.
+    expect(box).not.toHaveClass('px-3')
     expect(box.open).toBe(false)
-    expect(screen.getByText('Recent activity')).toHaveClass('min-h-control')
+    expect(screen.getByText('Recent activity')).toHaveClass('min-h-control', 'px-3')
     box.open = true
     fireEvent(box, new Event('toggle'))
     expect(onToggle).toHaveBeenCalledWith(true)
+  })
+
+  it('uses the frame of its card and keeps one summary with a native open state', () => {
+    render(
+      <Disclosure bare title="Which photos">
+        <List bare label="Photos">
+          <ListRow title="one.jpg" />
+          <ListRow title="two.jpg" />
+        </List>
+      </Disclosure>
+    )
+    const summary = screen.getByText('Which photos')
+    const details = summary.closest('details')!
+    expect(details).not.toHaveClass('border')
+    expect(summary.tagName).toBe('SUMMARY')
+    expect(summary).toHaveClass('min-h-control', 'list-none', 'focus-visible:outline-focus')
+    expect(summary.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(1)
+    expect(screen.getByText('one.jpg')).not.toBeVisible()
+    fireEvent.click(summary)
+    expect(details.open).toBe(true)
+    const list = screen.getByRole('list', { name: 'Photos' })
+    expect(list).toHaveClass('divide-y')
+    expect(list).not.toHaveClass('border')
+    expect(list).toBeVisible()
+    fireEvent.click(summary)
+    expect(details.open).toBe(false)
+    expect(list).not.toBeVisible()
   })
 })

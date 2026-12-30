@@ -57,6 +57,7 @@ import {
   filtersOfAlbum,
   sameFilters,
   countLabel,
+  knownCountLabel,
   createDefaultFilters,
   countOnPhone,
   groupLibraryPages,
@@ -533,7 +534,7 @@ export default function ImageHubBrowser({
         context.signal
       )
       const assets = await unpackPhotos(list, currentProjectId, context.signal)
-      return { assets, total: list.total }
+      return { assets, total: list.total, server_missing: list.server_missing }
     },
     getNextPageParam: ({ next_cursor, total }) =>
       next_cursor && total - Number(next_cursor) > NEXT_PAGE_SIZE
@@ -557,6 +558,7 @@ export default function ImageHubBrowser({
     const here = allTiles.filter(
       (tile) =>
         tile.primary.on_phone ||
+        tile.primary.from_file ||
         (tile.isPaired
           ? tile.assetIds.some((id) => photosHere.ids.has(id))
           : photosHere.ids.has(tile.id))
@@ -605,7 +607,7 @@ export default function ImageHubBrowser({
     ? // Nobody knows yet how many there are.
       assetQuery.isPending && !onlyHere
       ? ''
-      : countLabel(total)
+      : knownCountLabel(total, !onlyHere && assetQuery.data?.pages[0]?.server_missing)
     : meaning.pending
       ? t('Searching…')
       : t('No answer')
@@ -1480,7 +1482,10 @@ export default function ImageHubBrowser({
       onRemove: () => change({ area: undefined }),
     })
   if (onlyHere)
-    currentFilters.push({ label: t('Only on this phone'), onRemove: () => setOnlyHere(false) })
+    currentFilters.push({
+      label: t('With a picture on this phone'),
+      onRemove: () => setOnlyHere(false),
+    })
   const filterCount = currentFilters.length
   const typed = search.trim()
   // The button counts only what its panel holds.
@@ -2053,6 +2058,7 @@ export default function ImageHubBrowser({
               {tab === 'project' ? (
                 <ProjectList
                   projects={projects}
+                  serverMissing={projectQuery.data?.pages[0]?.server_missing}
                   isLoading={projectQuery.isPending}
                   error={projectQuery.error}
                   onRetry={() => void projectQuery.refetch()}

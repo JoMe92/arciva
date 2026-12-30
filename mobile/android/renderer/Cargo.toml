@@ -9,7 +9,7 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-image = { version = "0.24.9", default-features = false, features = ["jpeg"] }
+image = { version = "0.25.10", default-features = false, features = ["jpeg"] }
 jpeg-encoder = "0.7.1"
 quickfix-renderer = { git = "https://github.com/JoMe92/arciva-chroma-lab", tag = "v0.9.0" }
 rayon = "1"

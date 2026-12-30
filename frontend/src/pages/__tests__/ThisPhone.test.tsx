@@ -111,9 +111,14 @@ it('says why each rule waits, what failed and what nobody covers', async () => {
   const second = within(screen.getByRole('region', { name: 'Alps' }))
   expect(second.getByText(/^Waits: 3 photos/)).toBeInTheDocument()
   expect(second.getByText(/project of this rule was deleted/)).toBeInTheDocument()
-  expect(second.getByText('film.mp4: Not a film.')).toBeInTheDocument()
+  const failed = second.getByText('film.mp4: Not a film.')
+  expect(failed.closest('details')).not.toHaveClass('border')
+  fireEvent.click(second.getByText(/could not be backed up/))
+  expect(failed).toBeVisible()
   expect(screen.getByText(/^5 photos on this phone belong to no rule/)).toBeInTheDocument()
-  expect(screen.getByText(/larger than the server accepts/)).toBeInTheDocument()
+  const tooLarge = screen.getByText(/larger than the server accepts/).closest('details')!
+  expect(tooLarge).toHaveClass('border')
+  expect(tooLarge.open).toBe(false)
 })
 
 it.each([

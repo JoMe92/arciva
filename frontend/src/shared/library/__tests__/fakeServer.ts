@@ -11,10 +11,18 @@ type Photo = { sha: string; taken: number; state: 'present' | 'trashed' | 'delet
 
 const NOTHING: Marks = { rating: 0, color_label: 'None', flag: 'none', edits: null }
 
+/** What the app keeps, as far as these tests ask for it. */
+const LISTS =
+  /^\/(auth\/me|v1\/(projects(\/[^/]+(\/assets(\/order)?)?)?|assets\/[^/]+(\/projects)?|image-hub\/(assets(\/compact)?|projects)))$/
+
 export class FakeServer {
   offline = false
   /** The app answers instead, as it does while the server cannot be reached. */
   away = false
+  /** There is no connection. The app says what it has kept, or that it has not, as `OfflineServer.kt`. */
+  cut = false
+  /** Whose answers they are, and the addresses with everything behind them. */
+  readonly kept = new Map<string, string>()
   /** Who is logged in. */
   account = 'account'
   /** What an app that is newer asks for. */
@@ -40,7 +48,19 @@ export class FakeServer {
       if (this.offline) throw new TypeError('Failed to fetch')
       if (this.away)
         return new Response('{"detail":"The server does not answer."}', { status: 504 })
-      const { pathname, searchParams } = new URL(url, 'http://localhost')
+      const { pathname, searchParams, search } = new URL(url, 'http://localhost')
+      const isQuestion = (init?.method ?? 'GET') === 'GET'
+      const address = `${this.account} ${pathname}${search}`
+      if (this.cut) {
+        const kept = this.kept.get(address)
+        if (!isQuestion || !LISTS.test(pathname)) return new Response('{}', { status: 504 })
+        return kept
+          ? new Response(kept, { headers: { 'X-Arciva-Kept': '1' } })
+          : new Response('{"detail":"There is no connection."}', {
+              status: 503,
+              headers: { 'X-Arciva-Not-Kept': '1' },
+            })
+      }
       const body = JSON.parse((init?.body as string) ?? '{}')
       const method = init?.method ?? 'GET'
       this.calls.push({ method, path: pathname, body })
@@ -48,6 +68,7 @@ export class FakeServer {
         return new Response('{"detail":"Invalid"}', { status: 422 })
       const answer = this.answer(method, pathname, searchParams, body)
       const [status, content] = answer ?? [404, { detail: 'Not found' }]
+      if (isQuestion && status === 200) this.kept.set(address, JSON.stringify(content))
       return new Response(status === 204 ? null : JSON.stringify(content), { status })
     })
   }
@@ -277,7 +298,9 @@ export class FakeServer {
         type: 'JPEG',
         taken_at: new Date(taken - new Date(taken).getTimezoneOffset() * 60_000).toISOString(),
         rating: best(id),
-        projects: [],
+        projects: [...this.projects].flatMap(([project_id, { title, photos }]) =>
+          photos.has(id) ? [{ project_id, title, linked_at: '' }] : []
+        ),
       })),
       total: all.length,
       next_cursor: end < all.length ? String(end) : null,

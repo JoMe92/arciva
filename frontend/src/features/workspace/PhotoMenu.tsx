@@ -238,6 +238,7 @@ export function buildPhotoMenu(actions: PhotoActions, photos = 1): MenuItem[] {
     [
       {
         key: 'remove',
+        danger: true,
         label: t('Remove from project'),
         icon: <FolderMinusIcon className={ICON} />,
         shortcut: 'Delete',
@@ -245,6 +246,7 @@ export function buildPhotoMenu(actions: PhotoActions, photos = 1): MenuItem[] {
       },
       {
         key: 'trash',
+        danger: true,
         label: t('Move to trash'),
         icon: <TrashIcon className={ICON} />,
         onSelect: onRemove && (() => onRemove('trash')),

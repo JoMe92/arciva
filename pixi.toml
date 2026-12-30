@@ -5,11 +5,15 @@ description = "FastAPI backend + Vite frontend dev environment"
 channels = ["conda-forge"]
 platforms = ["linux-64", "osx-64"]
 
+# onnxruntime-ep-webgpu has no older version for macOS.
+[system-requirements]
+macos = "14.0"
+
 [dependencies]
 python = "3.12.*"
 pip = "*"
-nodejs = "20.*"
-pnpm = "9.*"
+nodejs = "24.*"
+pnpm = "12.*"
 exiftool = "*"
 act = ">=0.2.82,<0.3"
 ruff = ">=0.14.6,<0.15"
@@ -25,6 +29,7 @@ httpx = ">=0.29.0"
 mcp = ">=2.4,<3"
 pytest = ">=8.3"
 pytest-asyncio = ">=0.25"
+pytest-xdist = ">=3.6"
 arq = ">=0.26"
 pillow = ">=13.0.0"
 numpy = ">=2.0"
@@ -49,7 +54,7 @@ black = "==24.3.0"
 flake8 = ">=6.0"
 
 [tasks.frontend-install]
-cmd = "pnpm --dir frontend install"
+cmd = "pnpm install --frozen-lockfile --filter ./frontend"
 
 [tasks.dev-frontend]
 depends-on = ["frontend-install"]

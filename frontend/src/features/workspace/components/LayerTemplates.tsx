@@ -3,13 +3,14 @@ import { useMemo, useState } from 'react'
 import ActionList, { type ListedAction } from '../../../components/ActionList'
 import DeleteQuestion from '../../../components/DeleteQuestion'
 import LoadFailed from '../../../components/LoadFailed'
-import { MoreIcon, OverflowMenu } from '../../../components/OverflowMenu'
+import { OverflowMenu } from '../../../components/OverflowMenu'
 import {
   deleteLayerPreset,
   fetchLayerPresets,
   updateLayerPreset,
 } from '../../../shared/api/layerPresets'
 import { t } from '../../../shared/i18n'
+import TrashIcon from '../../../shared/icons/TrashIcon'
 import { MAX_LAYERS } from '../layers/layerState'
 import { LAYER_TEMPLATES, templateFrom, type LayerTemplate } from '../layers/templates'
 import { createDefaultQuickFixState, type QuickFixState } from '../quickFixState'
@@ -152,10 +153,7 @@ export function LayerTemplates({
                 <OverflowMenu
                   label={t('Actions for {name}', { name: template.name })}
                   disabled={change.isPending || rename.isPending || remove.isPending}
-                  trigger={{
-                    content: <MoreIcon className="h-4 w-4" aria-hidden="true" />,
-                    className: 'icon-button border-transparent bg-transparent',
-                  }}
+                  trigger="plain"
                   items={[
                     {
                       key: 'rename',
@@ -182,7 +180,9 @@ export function LayerTemplates({
                       : []),
                     {
                       key: 'delete',
+                      danger: true,
                       label: t('Delete'),
+                      icon: <TrashIcon className="h-5 w-5" />,
                       separated: true,
                       onSelect: () => setDeleting(template.key),
                     },

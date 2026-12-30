@@ -9,6 +9,7 @@ import { merged } from './lists'
 import {
   countLinked,
   FROM_LINKS,
+  IN_OLD_PROJECT,
   IN_PROJECT,
   linkedPhotos,
   linkedById,
@@ -18,9 +19,10 @@ import {
   type LinkedRow,
   type PhotoSort,
 } from './photos'
-import { isOld, refusal, reply } from './reply'
+import { isMissing, isOld, isWithoutServer, refusal, reply } from './reply'
 import { NEW_ID, type Step } from './rows'
 import { sessionOf } from '../api/session'
+import { noteGap } from '../serverGaps'
 import { dataOf as contentOf, waitingMarks, type Waiting } from './waiting'
 
 /** Projects of the phone, and photos of the phone in projects of the server. */
@@ -94,10 +96,10 @@ const COVER_ORDER = `AND coalesce(link.flag, '') <> 'rejected'
   ORDER BY coalesce(link.flag, '') = 'picked' DESC, link.addedAt DESC, photos.id`
 
 /** The newest photo that nobody has rejected. A pick comes first, as on the server. */
-async function coversOf(lib: Library, project: string, limit: number) {
+async function coversOf(lib: Library, project: string, limit: number, old = false) {
   const rows = await lib.rows<Pick<LinkedRow, 'id' | 'width' | 'height'>>(
     `SELECT photos.id, photos.width, photos.height ${FROM_LINKS}
-     WHERE ${IN_PROJECT} ${COVER_ORDER} LIMIT ?`,
+     WHERE ${old ? IN_OLD_PROJECT : IN_PROJECT} ${COVER_ORDER} LIMIT ?`,
     lib.scope,
     project,
     limit
@@ -124,16 +126,21 @@ const MAX_COVERS = 36
 /** What the phone shows of a project. */
 type Shown = { count: number; covers: ReturnType<typeof coverOf>[] }
 
-const shownOf = async (lib: Library, project: string, covers: number): Promise<Shown> => ({
-  count: await countLinked(lib, project),
-  covers: await coversOf(lib, project, covers),
+const shownOf = async (
+  lib: Library,
+  project: string,
+  covers: number,
+  old = false
+): Promise<Shown> => ({
+  count: await countLinked(lib, project, old),
+  covers: await coversOf(lib, project, covers, old),
 })
 
 const NOTHING: Shown = { count: 0, covers: [] }
 
 /** The same of all projects, with one cover each. Every question to the app takes its time. */
-async function allShown(lib: Library): Promise<Map<string, Shown>> {
-  const here = `${FROM_LINKS} WHERE ${IN_PROJECT.replace('link.project = ?', 'link.project = projects.id')}`
+async function allShown(lib: Library, old: boolean): Promise<Map<string, Shown>> {
+  const here = `${FROM_LINKS} WHERE ${(old ? IN_OLD_PROJECT : IN_PROJECT).replace('link.project = ?', 'link.project = projects.id')}`
   const rows = await lib.allRows<{
     project: string
     count: number
@@ -158,11 +165,12 @@ async function allShown(lib: Library): Promise<Map<string, Shown>> {
   )
 }
 
-async function projectAlone(lib: Library, row: ProjectRow, covers: number) {
-  return aloneAs(row, await shownOf(lib, row.id, covers), await pairsStacked(lib))
+/** With `missing`, the server cannot say what else it has. */
+async function projectAlone(lib: Library, row: ProjectRow, covers: number, missing = false) {
+  return aloneAs(row, await shownOf(lib, row.id, covers, missing), await pairsStacked(lib), missing)
 }
 
-function aloneAs(row: ProjectRow, { count, covers }: Shown, stacked: boolean) {
+function aloneAs(row: ProjectRow, { count, covers }: Shown, stacked: boolean, missing = false) {
   const { client = null, note = null, tags = [], archived = false } = dataOf(row)
   return {
     id: row.id,
@@ -176,6 +184,8 @@ function aloneAs(row: ProjectRow, { count, covers }: Shown, stacked: boolean) {
     stack_pairs_enabled: stacked,
     tags,
     archived,
+    // One that was made here is not on the server yet, so nothing of it is missing.
+    ...(missing && row.confirmed && { server_missing: true }),
   } satisfies ProjectApiResponse
 }
 
@@ -230,11 +240,13 @@ export async function listProjects(lib: Library, ask: Fetch): Promise<Response> 
     lib.scope
   )
   const answer = lib.alone ? undefined : await ask()
-  if (answer && (!answer.ok || !rows.length)) return answer
-  const server = answer ? ((await answer.json()) as ProjectApiResponse[]) : []
+  const isGap = Boolean(answer && isMissing(answer))
+  noteGap('projects', isGap)
+  if (answer && ((!answer.ok && !isGap) || !rows.length)) return answer
+  const server = answer?.ok ? ((await answer.json()) as ProjectApiResponse[]) : []
   const known = new Map(rows.map((row) => [row.id, row]))
   const waiting = await waitingFields(lib)
-  if (answer && !isOld(answer) && (await isMine(lib))) {
+  if (answer?.ok && !isOld(answer) && (await isMine(lib))) {
     // Whoever has deleted a project of the server has not deleted the changes of its photos.
     const there = new Set(server.map(({ id }) => id))
     const steps = server.flatMap((project) => {
@@ -249,7 +261,7 @@ export async function listProjects(lib: Library, ask: Fetch): Promise<Response> 
       }
     await lib.write(steps)
   }
-  const shown = await allShown(lib)
+  const shown = await allShown(lib, isGap)
   const here = server.map((project) => {
     const row = known.get(project.id)
     return row
@@ -257,9 +269,9 @@ export async function listProjects(lib: Library, ask: Fetch): Promise<Response> 
       : project
   })
   const listed = new Set(server.map(({ id }) => id))
-  const others = rows.filter((row) => !row.gone && !row.confirmed && !listed.has(row.id))
+  const others = rows.filter((row) => !row.gone && (!row.confirmed || isGap) && !listed.has(row.id))
   const stacked = await pairsStacked(lib)
-  const alone = others.map((row) => aloneAs(row, shown.get(row.id) ?? NOTHING, stacked))
+  const alone = others.map((row) => aloneAs(row, shown.get(row.id) ?? NOTHING, stacked, isGap))
   const all = [...here, ...alone]
   all.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
   return reply(all, 200, answer)
@@ -276,12 +288,13 @@ export const isMine = async (lib: Library) =>
 
 /**
  * Null if the server cannot be reached. Once it has said who is logged in, a change goes out
- * without another question, and the app answers it by itself with a 504.
+ * without another question, and the app answers it by itself with a 504. For a question, it says
+ * that it has kept nothing.
  */
 async function answerOf(ask: Fetch): Promise<Response | null> {
   try {
     const answer = await ask()
-    return answer.status === 504 ? null : answer
+    return answer.status === 504 || isMissing(answer) ? null : answer
   } catch (error) {
     if (error instanceof Error && error.message === NO_CONNECTION) return null
     throw error
@@ -313,6 +326,8 @@ export async function getProject(lib: Library, id: string, ask: Fetch): Promise<
     const row = await projectOf(lib, id)
     if (answer.status === 404 && row?.confirmed && !row.gone && (await isMine(lib)))
       await lib.write([goneStep(lib, id)])
+    if (isMissing(answer) && row && !row.gone)
+      return reply(await projectAlone(lib, row, MAX_COVERS, true), 200, answer)
     if (!answer.ok || !row) return answer
     const project = (await answer.json()) as ProjectApiResponse
     if (!isOld(answer) && (!row.confirmed || row.gone)) await lib.write([confirm(lib, project)])
@@ -461,6 +476,8 @@ export async function hubProjects(
   query: URLSearchParams,
   ask: Fetch
 ): Promise<Response> {
+  const answer = lib.alone ? undefined : await ask()
+  const isGap = Boolean(answer && isMissing(answer))
   const rows = await lib.allRows<{
     id: string
     title: string
@@ -471,19 +488,18 @@ export async function hubProjects(
     `SELECT projects.id, projects.title, (projects.confirmed = 1 OR NOT ${MADE_HERE}) AS confirmed,
        count(*) AS n, max(link.addedAt) AS last
      ${FROM_LINKS} JOIN projects ON projects.id = link.project
-     WHERE projects.scope = ? AND projects.gone = 0 AND ${IN_PROJECT.replace('link.project = ?', '1')}
+     WHERE projects.scope = ? AND projects.gone = 0 AND ${(isGap ? IN_OLD_PROJECT : IN_PROJECT).replace('link.project = ?', '1')}
      GROUP BY projects.id ORDER BY last DESC, projects.id`,
     lib.scope,
     lib.scope
   )
-  const answer = lib.alone ? undefined : await ask()
-  if (answer && (!answer.ok || !rows.length)) return answer
-  const page = answer
+  if (answer && ((!answer.ok && !isGap) || !rows.length)) return answer
+  const page = answer?.ok
     ? ((await answer.json()) as ImageHubProjectListResponse)
     : { projects: [], next_cursor: null }
   const here = new Map(rows.map((row) => [row.id, row]))
   const waiting = await waitingFields(lib)
-  const cover = async (id: string) => (await coversOf(lib, id, 1))[0]?.thumb_url ?? null
+  const cover = async (id: string) => (await coversOf(lib, id, 1, isGap))[0]?.thumb_url ?? null
   const projects: ImageHubProject[] = await Promise.all(
     page.projects.map(async (project) => {
       const row = here.get(project.project_id)
@@ -520,7 +536,7 @@ export async function hubProjects(
       })
     }
   projects.sort((a, b) => Date.parse(b.updated_at ?? '') - Date.parse(a.updated_at ?? ''))
-  return reply({ ...page, projects }, 200, answer)
+  return reply({ ...page, projects, ...(isGap && { server_missing: true }) }, 200, answer)
 }
 
 // The photos of a project.
@@ -566,21 +582,25 @@ async function photosOf(
   ask: Fetch
 ): Promise<{ answer: Response } | { items: AssetListItem[]; answer?: Response }> {
   const answer = await askForProject(lib, project, ask)
-  if (answer && !answer.ok) return { answer }
-  if (!answer) {
+  const isGap = Boolean(answer && isMissing(answer))
+  noteGap(`project ${project}`, isGap)
+  if (answer && !answer.ok && !isGap) return { answer }
+  if (!answer || isGap) {
     const row = await projectOf(lib, project)
-    if (!row || row.gone) return { answer: missing() }
+    if (!row || row.gone) return { answer: answer ?? missing() }
   }
   const rows = await linkedPhotos(lib, project, sort, {
     limit,
-    old: Boolean(answer && isOld(answer)),
+    old: Boolean(answer && isWithoutServer(answer)),
   })
-  const server = answer
+  const server = answer?.ok
     ? await withWaitingEdits(lib, project, (await answer.json()) as AssetListItem[])
     : []
   // An upload may have ended a moment ago, and then the server has it too.
   const there = new Set(server.map(({ id }) => id))
   const phone = rows.filter(({ id }) => !there.has(id)).map(listItem)
+  // Nobody knows whether the project is empty.
+  if (isGap && !phone.length) return { answer: answer! }
   const { items } = merged(server, phone, (a, b) => comesFirst(sort, a, b), limit)
   return { items, answer: answer ?? undefined }
 }
@@ -607,7 +627,10 @@ export async function photoOrder(
   askForPhotos: Fetch
 ): Promise<Response> {
   const row = await projectOf(lib, project)
-  if (!lib.alone && !(await countLinked(lib, project)) && (!row || row.confirmed)) return ask()
+  if (!lib.alone && !(await countLinked(lib, project)) && (!row || row.confirmed)) {
+    const answer = await ask()
+    if (!isWithoutServer(answer)) return answer
+  }
   const sort = (query.get('sort') ?? 'added') as PhotoSort
   const found = await photosOf(lib, project, sort, undefined, askForPhotos)
   return 'items' in found

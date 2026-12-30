@@ -20,6 +20,21 @@ afterEach(() => {
   page.mockClear()
 })
 
+it('reveals just the selected tab without scrolling the page on resize', () => {
+  render(<Example />)
+  const bar = screen.getByRole('tablist')
+  const tab = screen.getByRole('tab', { selected: true })
+  bar.getBoundingClientRect = () => new DOMRect(10, 800, 200, 44)
+  tab.getBoundingClientRect = () => new DOMRect(150, 800, 100, 44)
+  tab.scrollIntoView = vi.fn()
+  fireEvent.resize(window)
+  expect(tab.scrollIntoView).not.toHaveBeenCalled()
+  expect(bar.scrollLeft).toBe(40)
+  tab.getBoundingClientRect = () => new DOMRect(-5, 800, 100, 44)
+  fireEvent.resize(window)
+  expect(bar.scrollLeft).toBe(25)
+})
+
 it('keeps the keys that go from tab to tab for itself', () => {
   window.addEventListener('keydown', page)
   render(<Example />)

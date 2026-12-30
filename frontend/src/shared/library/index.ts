@@ -6,6 +6,7 @@ import type { OddPhoto, OddState } from './gallery'
 import type { EditsState, ReadEdits, ToSave } from './editsFile'
 import { t } from '../i18n'
 import type { BeforeLogout, Goodbye } from './leave'
+import { forgetGaps } from '../serverGaps'
 import type { Library } from './library'
 import type { ReplacedPhoto } from './replaced'
 import type { SyncEvent, WaitingChange } from './sync'
@@ -101,6 +102,7 @@ export function startLibrary() {
 export async function openLibrary(account: string, email?: string): Promise<void> {
   const found = await parts
   if (!found) return
+  forgetGaps()
   // What waits of another account must not go out with the login of this one.
   await leaveOutbox(account)
   try {

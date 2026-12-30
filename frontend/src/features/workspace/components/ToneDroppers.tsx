@@ -39,7 +39,7 @@ export function ToneDroppers({
             onClick={() =>
               local.selectTool(option === chosen ? null : { type: 'tone', target: option.target })
             }
-            className="btn btn--secondary btn--compact aria-pressed:border-text aria-pressed:bg-surface-muted"
+            className="btn btn--secondary btn--compact"
           >
             <DropperIcon className="h-4 w-4" />
             {option.label}

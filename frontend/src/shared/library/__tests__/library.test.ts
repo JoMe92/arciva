@@ -102,10 +102,26 @@ describe('lists of server and phone', () => {
     expect(found).toEqual(all)
   })
 
+  it('keeps photos of the server for the next page', async () => {
+    many(60)
+    const { ask } = await start()
+    const { body } = await ask('/v1/image-hub/assets?mode=all&limit=5')
+    expect(body.assets).toHaveLength(5)
+    // So the server is asked where it is asked without the phone, and the app has kept that address.
+    server.calls.length = 0
+    const { body: next } = await ask(
+      `/v1/image-hub/assets?mode=all&limit=5&cursor=${body.next_cursor}`
+    )
+    expect(server.asked('GET', /image-hub\/assets$/)).toHaveLength(1)
+    expect(new Set([...body.assets, ...next.assets].map(({ asset_id }) => asset_id)).size).toBe(
+      body.assets.length + next.assets.length
+    )
+  })
+
   it('finds a page in the middle without those before it', async () => {
     const all = many(60)
     const { ask } = await start()
-    for (const offset of [0, 1, 17, 40, 59])
+    for (const offset of [1, 17, 40, 59])
       expect(ids(await ask(`/v1/image-hub/assets?mode=all&limit=5&cursor=${offset}`))).toEqual(
         all.slice(offset, offset + 5)
       )

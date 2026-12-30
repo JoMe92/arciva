@@ -410,10 +410,10 @@ A photo is in one of these places, and its tile says which:
 
 **A row above the photos** says what is missing and what it costs:
 
-> 1,240 photos are on the server only. Pictures are not loaded with mobile data. **Load these 60 · about 3 MB** · **Only on this phone**
+> 1,240 photos are on the server only. Pictures are not loaded with mobile data. **Load these 60 · about 3 MB** · **With a picture on this phone**
 
 - "Load" takes the photos on the screen or the whole project, and names the megabytes before. They are an estimate from the usual sizes, and are shown with "about".
-- "Only on this phone" is a filter: the photos that have a picture on this phone. The interface applies it with the answer of the app, not the server.
+- "With a picture on this phone" is a filter: the photos that have a picture on this phone. The interface applies it with the answer of the app, not the server.
 - The list of projects says "320 photos · 40 on this phone".
 - For a while, mobile data can be allowed: "for 15 minutes" or "for this project". It still counts against the month.
 - **Large files need a permission in the app, too.** The interface asks, and the app refuses what nobody has allowed. So a place that forgets to ask fails closed, not open. A test lists all addresses with files.
@@ -637,7 +637,7 @@ New, as a choice of its own in the same dialog: **"Also what I deleted in Arciva
 | App | In the same file, for each photo: its state (here, gone, removed by the user, "In the trash of Arciva", "Deleted in Arciva", or the old row of a file that was changed), and the kind that its album gives without a server | "Photos that are gone", photos that were deleted in Arciva, screenshots without a server |
 | App | File of "Save as a file": the projects, marks, edits, versions and looks of the local library, with the checksum of each photo | The only protection of edits without a server |
 | App | Addresses below `/_phone/` for the pictures of a photo of the gallery | Pictures of the local library |
-| App | Call that answers which sizes of which photos are on the phone, and an event when that changes | Blurred tiles, "Only on this phone" |
+| App | Call that answers which sizes of which photos are on the phone, and an event when that changes | Blurred tiles, "With a picture on this phone" |
 | App | Choice for mobile data, counter of the month, and mobile data that is allowed for a while: until a time or for a project | Saving |
 | App | Per kept project: 2048 px or "Keep small" | Projects that are just looked at |
 | App | Runs `backup` and `backup-mobile`, and per rule and server that its project was created | Network, projects that were deleted |

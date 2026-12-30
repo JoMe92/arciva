@@ -1,11 +1,14 @@
+// @vitest-environment node
+import { sourceFiles } from '../../shared/__tests__/sourceFiles'
 import { describe, expect, it } from 'vitest'
 
 /* Keeps D121 to D127 of docs/design-system/findings.md from coming back: one form for a
    state, for waiting, for what is empty and for what is selected. */
 
-const SOURCES = import.meta.glob<string>(
-  ['/src/**/*.tsx', '!/src/**/__tests__/**', '!/src/design-system/**'],
-  { query: '?raw', import: 'default', eager: true }
+const SOURCES = sourceFiles(
+  import.meta.glob(['/src/**/*.tsx', '!/src/**/__tests__/**', '!/src/design-system/**'], {
+    query: '?raw',
+  })
 )
 const source = (path: string) => {
   const text = SOURCES[`/src/${path}`]

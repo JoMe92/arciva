@@ -66,3 +66,26 @@ export async function findDust(assetId: string, signal?: AbortSignal): Promise<F
   })
   return found.spots
 }
+
+export type PortraitPart = {
+  kind: 'face' | 'eyes' | 'brows' | 'lips' | 'hair' | 'clothing'
+  /** A base64 grayscale PNG in the upright photo's coordinates. */
+  png: string
+}
+export type PortraitPerson = {
+  /** Face bounds in fractions of the photo, for the close-up. */
+  box: [number, number, number, number]
+  parts: PortraitPart[]
+}
+
+/** Suggestions only. The photographer decides which ones to keep as edit images. */
+export async function findPortraits(
+  assetId: string,
+  signal?: AbortSignal
+): Promise<PortraitPerson[]> {
+  const found = await request<{ people: PortraitPerson[] }>(
+    `/v1/assets/${assetId}/portrait-masks`,
+    { method: 'POST', signal }
+  )
+  return found.people
+}

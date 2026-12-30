@@ -333,6 +333,7 @@ const texts: Texts = {
   'Not on this phone': 'Nicht auf diesem Handy',
 
   // components/ProjectTile.tsx
+  'on this phone': 'auf diesem Handy',
   '{n} on this phone': '{n} auf diesem Handy',
 
   // features/phone/MissingPicture.tsx
@@ -404,8 +405,10 @@ const texts: Texts = {
   'This phone has too little space left to keep more pictures.':
     'Auf diesem Handy ist zu wenig Platz, um weitere Bilder zu behalten.',
   'Pictures that are not on this phone': 'Bilder, die nicht auf diesem Handy sind',
-  '{n} photo here is only on the server.': '{n} Foto hier ist nur auf dem Server.',
-  '{n} photos here are only on the server.': '{n} Fotos hier sind nur auf dem Server.',
+  '{n} photo here has no picture on this phone.': '{n} Foto hier hat kein Bild auf diesem Handy.',
+  '{n} photos here have no picture on this phone.':
+    '{n} Fotos hier haben kein Bild auf diesem Handy.',
+  'With a picture on this phone': 'Mit Bild auf diesem Handy',
   '{n} picture could not be loaded.': '{n} Bild konnte nicht geladen werden.',
   '{n} pictures could not be loaded.': '{n} Bilder konnten nicht geladen werden.',
   'Load these {n} · about {size}': 'Diese {n} laden · etwa {size}',

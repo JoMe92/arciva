@@ -87,7 +87,7 @@ CI uses `black` 24.3.0. It runs the backend tests in several processes, and thos
 | `docker-release.yml` | Publishes the image, and the one of the gallery host as a package of its own. Then checks that everybody can load the latter (`tools/image/is_public.sh`) |
 | `ios.yml` | Builds and tests the app for iPhone. Runs only when it is started by hand |
 | `desktop.yml` | Builds and tests the desktop application for Windows and Linux, and attaches it to a release. If a pull request changes only `frontend/`, it uses only `linux-x64`, and of the backend tests only those that read the interface |
-| `ci-cache.yml` | Builds the native module for `desktop.yml` and downloads its packages, so that pull requests do not have to. Releases do not use this |
+| `ci-cache.yml` | Builds the native module for `desktop.yml` and the photo renderer for `android.yml`, and downloads the packages of the desktop, so that pull requests do not have to. Releases do not use this |
 | `website.yml` | Checks the website of the user guide, and publishes it from `main` |
 
 A new commit ends the checks of the one before it, in a pull request and on `develop`. On `main`, every commit is checked to the end.

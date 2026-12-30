@@ -34,23 +34,27 @@ const review: ClientReview = {
   version: 1,
   current_version: 2,
 }
-const server = vi.hoisted(() => ({ available: true, fetch: vi.fn(), list: vi.fn() }))
+const server = vi.hoisted(() => ({
+  available: true,
+  fetch: vi.fn(),
+  list: vi.fn(),
+  projects: vi.fn(),
+}))
 vi.mock('../../../shared/api/galleries', () => ({
   fetchFeedbackGalleries: server.list,
   fetchAssetFeedback: (id: string) => server.fetch(id),
 }))
-vi.mock('../../../shared/api/projects', () => ({
-  listProjects: async () => [
-    { id: 'p', title: 'Portfolio' },
-    { id: 'd', title: 'Delivery' },
-  ],
-}))
+vi.mock('../../../shared/api/projects', () => ({ listProjects: server.projects }))
 vi.mock('../../../shared/library', () => ({ canDo: () => server.available }))
 
 beforeEach(() => {
   server.available = true
   server.fetch.mockReset()
   server.list.mockReset().mockResolvedValue([gallery])
+  server.projects.mockReset().mockResolvedValue([
+    { id: 'p', title: 'Portfolio' },
+    { id: 'd', title: 'Delivery' },
+  ])
 })
 
 function Panel({ initial }: { initial?: HubFilterState['feedback'] }) {
@@ -122,6 +126,28 @@ it('requires a named project for exact personal stars and keeps them separate fr
   expect(current()).toEqual({ ratings: [2], feedback: { stars: 1 } })
   fireEvent.click(screen.getByRole('button', { name: /Client rating/ }))
   expect(current()).toEqual({ ratings: [2] })
+})
+
+it('keeps the saved stars while waiting to learn whether the project still exists', async () => {
+  let finish!: () => void
+  server.projects.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = () => resolve([])
+    })
+  )
+  const saved = { mine: 5, project: 'p', stars: 1 }
+  show(saved)
+  expect(screen.getByText('Loading the projects…')).toHaveAttribute('role', 'status')
+  expect(screen.getByRole('button', { name: 'My rating · 5 ★' })).toBeVisible()
+  expect(screen.queryByText('Unavailable project')).toBeNull()
+  expect(current()).toEqual({ feedback: saved })
+
+  finish()
+  expect(await screen.findByRole('option', { name: 'Unavailable project' })).toBeDisabled()
+  expect(screen.queryByText('Loading the projects…')).toBeNull()
+  expect(current()).toEqual({ feedback: saved })
+  fireEvent.click(screen.getByRole('button', { name: /My rating in Unavailable project/ }))
+  expect(current()).toEqual({ feedback: { stars: 1 } })
 })
 
 it('preserves the album on restore, including zero for any rating and a missing visitor', async () => {

@@ -234,9 +234,12 @@ describe('buttons', () => {
   it('empty the filters quietly, and do not call it "Reset filters" (D100, D68)', () => {
     const old = Object.entries(SOURCES).filter(([, text]) => text.includes("'Reset filters'"))
     expect(old.map(([path]) => path)).toEqual([])
-    // The specifications `photo-library` and `project-photo-list` name "Clear all".
-    expect(source('components/ActiveFilters.tsx')).toMatch(
-      /className="btn btn--plain btn--compact whitespace-nowrap"\s*>\s*\{t\('Clear all'\)/
+    // Narrow rows show only the ×. The action keeps its name at every width.
+    const active = source('components/ActiveFilters.tsx')
+    const clear = buttons(active).find((tag) => tag.includes('btn--plain')) ?? ''
+    expect(clear).toContain("aria-label={t('Clear all')}")
+    expect(classes(clear, active).split(/\s+/)).toEqual(
+      expect.arrayContaining(['btn', 'btn--plain', 'btn--compact', 'whitespace-nowrap'])
     )
     expect(source('components/NoResults.tsx')).toMatch(
       /className="btn btn--plain">\s*\{t\('Clear filters'\)/

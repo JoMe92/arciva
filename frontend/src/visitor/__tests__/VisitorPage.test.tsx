@@ -121,7 +121,7 @@ it('writes in tap order and waits before letting the visitor send', async () => 
   await waitFor(() => expect(pressed()[0]).toBe(true))
   fireEvent.click(screen.getByRole('button', { name: 'Select photo 2' }))
   await waitFor(() => expect(pressed()[1]).toBe(true))
-  const send = screen.getByRole('button', { name: 'Send selection to Studio' })
+  const send = screen.getByRole('button', { name: 'Send selection' })
   expect(send).toBeDisabled()
   expect(calls.map(([, path]) => path)).toEqual(['', '/marks/1'])
   finish(done())

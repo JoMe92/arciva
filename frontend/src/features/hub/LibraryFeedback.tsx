@@ -61,10 +61,12 @@ export function useLibraryFeedback(
   const chips: ActiveFilter[] = []
   if (value?.mine)
     chips.push({
-      label: t('My rating in {project} · {stars} ★', {
-        project: title ?? (projects.isPending ? t('Loading…') : t('Unavailable project')),
-        stars: value.mine,
-      }),
+      label: projects.data
+        ? t('My rating in {project} · {stars} ★', {
+            project: title ?? t('Unavailable project'),
+            stars: value.mine,
+          })
+        : t('My rating · {value}', { value: `${value.mine} ★` }),
       onRemove: () => update(withoutMine),
     })
   if (value)
@@ -103,7 +105,9 @@ export function useLibraryFeedback(
                 {t('Could not load the projects. {message}', { message: projects.error.message })}
               </LoadFailed>
             ) : null}
-            {projects.data?.length || value?.project ? (
+            {projects.isPending ? (
+              <Loading>{t('Loading the projects…')}</Loading>
+            ) : projects.data && (projects.data.length || value?.project) ? (
               <label className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
                 <span className="font-medium">{t('Project for my rating')}</span>
                 <select
@@ -118,10 +122,10 @@ export function useLibraryFeedback(
                   <option value="">{t('Choose a project…')}</option>
                   {project && !title ? (
                     <option value={project} disabled>
-                      {projects.isPending ? t('Loading…') : t('Unavailable project')}
+                      {t('Unavailable project')}
                     </option>
                   ) : null}
-                  {projects.data?.map(({ id, title }) => (
+                  {projects.data.map(({ id, title }) => (
                     <option key={id} value={id}>
                       {title}
                     </option>

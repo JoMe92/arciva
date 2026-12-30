@@ -1545,7 +1545,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       [{ ...file, isStacked: Boolean(stackPairsEnabled && file.pairedAssetId) }],
       feedback.data
     )[0]
-  }, [inspecting, comparingClients, inspected, results, photoById, stackPairsEnabled, feedback.data])
+  }, [
+    inspecting,
+    comparingClients,
+    inspected,
+    results,
+    photoById,
+    stackPairsEnabled,
+    feedback.data,
+  ])
   const visible = useMemo(() => {
     if (!held || !inspected) return results
     const list = [...results]
@@ -1848,7 +1856,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const filterSummary = pendingFeedback
     ? feedbackError
       ? t('Client feedback unavailable')
-      : t('Loading client feedback…')
+      : undefined
     : !finder.meaning.unanswered
       ? t('{value} of {value2}', {
           value: results.length,

@@ -27,6 +27,8 @@ describe('ActiveFilters', () => {
     expect(onRemove).toHaveBeenCalledOnce()
     expect(onClear).not.toHaveBeenCalled()
     const clear = screen.getByRole('button', { name: 'Clear all' })
+    expect(clear).toHaveTextContent('Clear all')
+    expect(clear).toHaveAttribute('title', 'Clear all')
     expect(clear).toHaveFocus()
     fireEvent.click(clear)
     expect(onClear).toHaveBeenCalledOnce()

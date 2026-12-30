@@ -152,14 +152,41 @@ export const onOutboxEvent = (listener: (event: OutboxEvent) => void) => {
 }
 export const outboxState = () => state
 
-const flagOf = ({ picked, rejected }: Marks): ServerMarks['flag'] =>
+const flagOf = ({ picked, rejected }: Marks): NonNullable<ServerMarks['flag']> =>
   rejected ? 'rejected' : picked ? 'picked' : 'none'
-const unchanged: Basis = {
-  adjustments: null,
-  turn: 0,
-  rating: 0,
-  color_label: 'None',
-  flag: 'none',
+
+// A whole import can have the same few marks. Share only immutable values without
+// a recipe, photo ID or account data. Queued changes get their own copies below.
+function simpleBases(onPhone: boolean) {
+  const ratings = (flag: ServerMarks['flag']) =>
+    Array.from({ length: 6 }, (_, rating) =>
+      Object.freeze<Basis>({
+        adjustments: null,
+        turn: 0,
+        rating,
+        color_label: 'None',
+        flag,
+        onPhone,
+      })
+    )
+  return { none: ratings('none'), picked: ratings('picked'), rejected: ratings('rejected') }
+}
+const serverBases = simpleBases(false)
+const phoneBases = simpleBases(true)
+
+function basisOf(item: AssetListItem): Basis {
+  const adjustments = (item.metadata_state?.edits?.quick_fix as Adjustments | undefined) ?? null
+  const flag = flagOf(item)
+  const color_label = item.color_label ?? 'None'
+  const rating = item.rating ?? 0
+  const turn = item.turn ?? 0
+  if (adjustments === null && turn === 0 && color_label === 'None' && Number.isInteger(rating)) {
+    const bases = item.on_phone ? phoneBases : serverBases
+    const ratings = flag === 'none' ? bases.none : bases[flag]
+    const shared = ratings[rating]
+    if (shared) return shared
+  }
+  return { rating, color_label, flag, adjustments, turn, onPhone: !!item.on_phone }
 }
 
 /** A change in flight stays in entries until the server answers. */
@@ -188,27 +215,7 @@ export function noteServerPhotos(
       if (complete && newer) photos.set(item.id, newer)
       continue
     }
-    const edits = item.metadata_state?.edits?.quick_fix as Adjustments | null | undefined
-    const flag = flagOf(item)
-    const color_label = item.color_label ?? 'None'
-    photos.set(
-      item.id,
-      !edits &&
-        !item.turn &&
-        !item.rating &&
-        color_label === 'None' &&
-        flag === 'none' &&
-        !item.on_phone
-        ? unchanged
-        : {
-            adjustments: edits ?? null,
-            turn: item.turn ?? 0,
-            rating: item.rating ?? 0,
-            color_label,
-            flag,
-            onPhone: item.on_phone,
-          }
-    )
+    photos.set(item.id, basisOf(item))
   }
 }
 const knownPhoto = (projectId: string, assetId: string) => known.get(projectId)?.get(assetId)

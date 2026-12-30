@@ -234,7 +234,7 @@ describe('CompareDialog', () => {
     rerender(
       <CompareDialog
         photos={items.filter((item) => item.id !== remove)}
-        adjustments={{}}
+        adjustments={new Map()}
         onChange={onChange}
         onRemove={onRemove}
         onClose={onClose}

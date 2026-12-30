@@ -84,6 +84,7 @@ import {
 } from '../../ai/suggestions'
 import { openDiscard, PhotoDiscard } from '../../ai/discard'
 import { t, count as countOf } from '../../../shared/i18n'
+import { scrollBehavior } from '../../../shared/showOpened'
 import { colorName } from '../../../shared/colorName'
 
 /** Above the photo, which would hide a ring of the tile itself. */
@@ -796,7 +797,7 @@ const FilmStrip = memo(function FilmStrip({
   })
 
   const ensureThumbVisible = useCallback(
-    (behavior: ScrollBehavior = 'smooth') => {
+    (behavior: ScrollBehavior = scrollBehavior()) => {
       const container = stripNodeRef.current
       const total = itemsLengthRef.current
       if (!container || !total) return
@@ -820,7 +821,7 @@ const FilmStrip = memo(function FilmStrip({
     [THUMB, stripPadding, stripStride]
   )
   useEffect(() => {
-    ensureThumbVisible('smooth')
+    ensureThumbVisible()
   }, [index, ensureThumbVisible])
 
   const prevItemsLengthRef = useRef(itemsLength)

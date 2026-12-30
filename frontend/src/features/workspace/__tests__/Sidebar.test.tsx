@@ -114,3 +114,28 @@ it('cannot be reached with the Tab key while it is closed', () => {
   // Whoever closed it with the keyboard goes on where it can be opened again.
   expect(button('Expand Project Overview panel')).toHaveFocus()
 })
+
+it('keeps focus on the section and follows motion changes while the project stays open', () => {
+  const { rerender } = render(sidebar({ collapsed: true }))
+  try {
+    for (const reduce of [false, true]) {
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: reduce && query === '(prefers-reduced-motion: reduce)',
+      }))
+      rerender(sidebar({ collapsed: true }))
+      const rail = within(screen.getByRole('toolbar', { name: 'Sidebar rail' }))
+      const date = rail.getByRole('button', { name: 'Date' })
+      const target = document.getElementById(date.getAttribute('aria-controls')!)!
+      target.scrollIntoView = vi.fn()
+      fireEvent.click(date)
+      rerender(sidebar({}))
+      expect(target).toHaveFocus()
+      expect(target.scrollIntoView).toHaveBeenCalledExactlyOnceWith({
+        block: 'start',
+        behavior: reduce ? 'auto' : 'smooth',
+      })
+    }
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})

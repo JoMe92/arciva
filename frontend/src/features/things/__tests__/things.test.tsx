@@ -307,6 +307,17 @@ describe('People and things', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('mentions connected helpers before the user turns on recognition', async () => {
+    vi.mocked(api.getRecognition).mockResolvedValue({ ...STATE, people: false, things: false })
+    show(null, '/people')
+    expect(await screen.findByRole('heading', { name: 'Find people and things' })).toBeVisible()
+    expect(
+      screen.getByText(/on your server or on computers its owner has connected as helpers/)
+    ).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Open the settings' })).toBeVisible()
+    expect(api.switchRecognition).not.toHaveBeenCalled()
+  })
+
   it('links to the library when there are no entries yet (FB-19)', async () => {
     show(null, '/people')
     const link = await screen.findByRole('link', { name: 'To the library' })

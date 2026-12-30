@@ -63,6 +63,7 @@ import type { Look } from '../lookSteps'
 import { useServerIsOld } from '../../../shared/hooks/useServerIsOld'
 import { keyLabel } from '../../../shared/keyboard'
 import { t } from '../../../shared/i18n'
+import { scrollBehavior } from '../../../shared/showOpened'
 
 const TOOLS_ID = 'workspace-edit-tools'
 
@@ -292,7 +293,7 @@ function QuickFixPanelComponent({
     if (title === tool) showToolRow()
     rememberTool(tab, title)
     setTools(lastTools())
-    button.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: 'smooth' })
+    button.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: scrollBehavior() })
   }
 
   const controlsDisabled = !hasSelection || !quickFixState

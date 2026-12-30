@@ -53,6 +53,8 @@ For photos you already have, select them and choose **Turn upright**. Only those
 
 Arciva can find out what is in your photos, and in which others the same person, animal or thing is: not just any bicycle, but this one.
 
+Recognition runs on your Arciva server or on computers its owner has connected as [helpers](../helpers.md). It works independently of sending photos to an AI provider for descriptions.
+
 1. Open **Settings → AI**, go to **People and things**, and turn on **Find animals and things**, **Recognise people**, or both.
 2. The server looks at new photos after each import. For those you already have, choose **Look at … photos from before**. On a small computer, this takes hours or, for a large library, days, unless [a faster one helps](../helpers.md). You can go on working, and new photos come first. The button comes back when a new version finds people better. Names you gave and answers you confirmed stay.
 

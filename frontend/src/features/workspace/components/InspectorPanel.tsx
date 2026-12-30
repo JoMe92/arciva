@@ -30,6 +30,7 @@ import type { VersionsOf } from './VersionsTool'
 import type { LocalEdits } from '../layers/useLocalEdits'
 import { useHeldHeight } from '../../../shared/hooks/useHeldHeight'
 import { t } from '../../../shared/i18n'
+import { scrollBehavior } from '../../../shared/showOpened'
 import { useRailFocus } from '../../../shared/hooks/useRailFocus'
 
 const RIGHT_PANEL_ID = 'workspace-image-details-panel'
@@ -251,7 +252,7 @@ export function InspectorPanel({
     }
     const ref = refMap[target]?.current
     if (ref) {
-      ref.scrollIntoView({ block: 'start', behavior: 'smooth' })
+      ref.scrollIntoView({ block: 'start', behavior: scrollBehavior() })
       if (typeof ref.focus === 'function') {
         ref.focus({ preventScroll: true })
       }

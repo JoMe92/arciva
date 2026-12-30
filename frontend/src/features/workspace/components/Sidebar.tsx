@@ -7,6 +7,7 @@ import Field from '../../../components/Field'
 import Loading from '../../../components/Loading'
 import { formatDate, formatNumber } from '../../../shared/format'
 import { t as say } from '../../../shared/i18n'
+import { scrollBehavior } from '../../../shared/showOpened'
 import { useRailFocus } from '../../../shared/hooks/useRailFocus'
 import CollageIcon from '../../../shared/icons/CollageIcon'
 import LoadFailed from '../../../components/LoadFailed'
@@ -101,7 +102,7 @@ export function Sidebar({
     }
     const ref = refMap[target]?.current
     if (ref) {
-      ref.scrollIntoView({ block: 'start', behavior: 'smooth' })
+      ref.scrollIntoView({ block: 'start', behavior: scrollBehavior() })
       if (typeof ref.focus === 'function') {
         ref.focus({ preventScroll: true })
       }

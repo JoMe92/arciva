@@ -106,7 +106,7 @@ export default function People() {
               >
                 {off
                   ? t(
-                      'Arciva can find out what is in your photos, and in which others it is. This happens on your server only.'
+                      'Arciva can find other photos of the same people and things. This happens on your server or on computers its owner has connected as helpers.'
                     )
                   : t(
                       'Open a photo, choose Info, and give somebody or something a name. People who are in several photos appear here by themselves.'

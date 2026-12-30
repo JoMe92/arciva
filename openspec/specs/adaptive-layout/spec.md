@@ -38,6 +38,14 @@ The application SHALL use the compact layout when the viewport is narrower than 
 - **WHEN** a phone is rotated while a photo is open
 - **THEN** the same photo and panel stay open in the new orientation
 
+### Requirement: Revealing work with reduced motion
+When bringing a control, opened group or selected thumbnail into view, Arciva SHALL respect the current reduced motion preference. With reduced motion enabled the reveal SHALL scroll without animation, preserving the intended focus and selection.
+
+#### Scenario: Preference changes in an open project
+- **WHEN** a user enables reduced motion without reloading and opens a group or selects a photo outside the visible film strip
+- **THEN** the newly opened group or selected thumbnail comes into view without smooth scrolling
+- **AND** the same control remains focused or the same photo selected as with motion enabled
+
 ### Requirement: Page frame and title
 On the projects page, in the archive, in “Where else?” and when importing photos shared from another app, only the content SHALL scroll. Each page SHALL have one level-one heading, in the header on compact screens and at the start of the content on wide screens, including while loading and when empty.
 

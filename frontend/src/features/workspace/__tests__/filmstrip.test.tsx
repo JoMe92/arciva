@@ -62,3 +62,26 @@ it('shows the photos of the filmstrip with their saved edits', () => {
   const tile = screen.getByRole('button', { name: /View bright/ })
   expect(within(tile).getByRole('img')).toHaveAttribute('src', '/v1/assets/bright/thumb')
 })
+
+it('reveals the next photo in the same place with or without motion', () => {
+  const items = [photo('first'), photo('second'), photo('third')]
+  const view = (index: number) => <DetailView items={items} index={index} setIndex={vi.fn()} />
+  const { container, rerender } = render(view(0))
+  const strip = container.querySelector<HTMLElement>('.thumb-strip')!
+  Object.defineProperty(strip, 'clientWidth', { value: 200 })
+  const scroll = vi.fn()
+  strip.scrollTo = scroll
+  try {
+    rerender(view(2))
+    expect(scroll).toHaveBeenCalledWith({ left: expect.any(Number), behavior: 'smooth' })
+    const { left } = scroll.mock.lastCall![0]
+    rerender(view(0))
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+    }))
+    rerender(view(2))
+    expect(scroll).toHaveBeenLastCalledWith({ left, behavior: 'auto' })
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})

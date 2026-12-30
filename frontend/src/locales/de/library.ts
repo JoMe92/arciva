@@ -610,8 +610,8 @@ const texts: Texts = {
   'You can show them here until you leave this page.':
     'Du kannst sie anzeigen, bis du diese Seite verlässt.',
   'Open the settings': 'Einstellungen öffnen',
-  'Arciva can find out what is in your photos, and in which others it is. This happens on your server only.':
-    'Arciva kann herausfinden, was auf deinen Fotos ist und auf welchen anderen es noch vorkommt. Das geschieht nur auf deinem Server.',
+  'Arciva can find other photos of the same people and things. This happens on your server or on computers its owner has connected as helpers.':
+    'Arciva kann weitere Fotos derselben Personen und Dinge finden. Das geschieht auf deinem Server oder auf Computern, die der Inhaber als Helfer verbunden hat.',
   'Open a photo, choose Info, and give somebody or something a name. People who are in several photos appear here by themselves.':
     'Öffne ein Foto, wähle Info und gib jemandem oder etwas einen Namen. Personen, die auf mehreren Fotos sind, erscheinen hier von selbst.',
   'Show hidden': 'Ausgeblendete anzeigen',

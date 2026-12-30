@@ -32,6 +32,7 @@ import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { isTouchDevice } from '../shared/photoFiles'
 import { formatDate, formatNumber } from '../shared/format'
 import { rich, count, t } from '../shared/i18n'
+import { scrollBehavior } from '../shared/showOpened'
 
 /** More would bury the projects of the user. */
 const MANY_FOLDERS = 50
@@ -138,7 +139,7 @@ export default function Switch() {
   const choosing = !planShown && !started
   useEffect(() => {
     // It is below the catalog, where nobody would look for it.
-    if (planShown) planRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'end' })
+    if (planShown) planRef.current?.scrollIntoView?.({ behavior: scrollBehavior(), block: 'end' })
   }, [planShown])
 
   const chooseApp = (next: OtherApp | null) => {

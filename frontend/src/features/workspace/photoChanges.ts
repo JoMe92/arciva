@@ -27,8 +27,18 @@ export function filterPhotos(
 
 /** Photos that can be looked at come first, in a large import the others are hundreds. */
 export function waitingLast(photos: Photo[]): Photo[] {
-  const waiting = photos.filter(isWaiting)
-  return waiting.length ? [...photos.filter((photo) => !isWaiting(photo)), ...waiting] : photos
+  const first = photos.findIndex(isWaiting)
+  if (first < 0) return photos
+  const ordered = photos.slice()
+  const waiting = [photos[first]]
+  let write = first
+  for (let i = first + 1; i < photos.length; i++) {
+    const photo = photos[i]
+    if (isWaiting(photo)) waiting.push(photo)
+    else ordered[write++] = photo
+  }
+  for (const photo of waiting) ordered[write++] = photo
+  return ordered
 }
 
 // A rating replaces only the affected photos. Keep the others' display objects

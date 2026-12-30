@@ -6,6 +6,15 @@ import type { Photo } from './types'
 export const isWaiting = (photo: Photo) =>
   !photo.thumbSrc && ['UPLOADING', 'QUEUED', 'PROCESSING'].includes(photo.status ?? '')
 
+/** All displayed files before the filters. RAWs and JPEGs may count as one. */
+function projectCalendar() {
+  let last: { paired: boolean; tree: ReturnType<typeof buildDateTree> } | undefined
+  return (displayed: Photo[], paired: boolean) => {
+    if (!last || last.paired !== paired) last = { paired, tree: buildDateTree(displayed) }
+    return last.tree
+  }
+}
+
 /** Count files before pairing and filtering. A rating changes none of these totals. */
 function layoutOf(photos: Photo[]) {
   const positions = new Map<string, number>()
@@ -13,8 +22,8 @@ function layoutOf(photos: Photo[]) {
   let readyCount = 0
   let phoneCount = 0
   let uploaded = 0
-  let hasWaiting = false
-  let photosWait = false
+  let waiting = 0
+  let processing = 0
   photos.forEach((photo, i) => {
     const missing = isNotUploaded(photo)
     if (!missing) uploaded++
@@ -22,26 +31,21 @@ function layoutOf(photos: Photo[]) {
     if (photo.source === 'phone') phoneCount++
     if (isWaiting(photo)) {
       // Missing uploads still go last, but no processing is in progress for them.
-      hasWaiting = true
-      if (!missing) photosWait = true
+      waiting++
+      if (!missing) processing++
     }
     positions.set(photo.id, i)
     if (photo.pairedAssetId) pairs.set(photo.id, photo.pairedAssetId)
   })
-  let last: { paired: boolean; tree: ReturnType<typeof buildDateTree> } | undefined
   return {
     positions,
     pairs,
     readyCount,
     phoneCount,
     uploaded,
-    hasWaiting,
-    photosWait,
-    /** All displayed files before the filters. RAWs and JPEGs may count as one. */
-    dates(displayed: Photo[], paired: boolean) {
-      if (!last || last.paired !== paired) last = { paired, tree: buildDateTree(displayed) }
-      return last.tree
-    },
+    waiting,
+    processing,
+    dates: projectCalendar(),
   }
 }
 
@@ -57,10 +61,17 @@ function layoutFor(photos: Photo[]) {
 }
 
 export function indexPhotos(photos: Photo[]) {
-  const layout = layoutFor(photos)
-  const { positions } = layout
+  const { positions, pairs, readyCount, phoneCount, uploaded, waiting, processing, dates } =
+    layoutFor(photos)
   return {
-    ...layout,
+    positions,
+    pairs,
+    readyCount,
+    phoneCount,
+    uploaded,
+    dates,
+    hasWaiting: waiting > 0,
+    photosWait: processing > 0,
     get(id: string) {
       const i = positions.get(id)
       return i === undefined ? undefined : photos[i]
@@ -131,21 +142,6 @@ export function matchingPositions(
   return ranks ? hits : hits.sort((a, b) => a - b)
 }
 
-// The same inputs as stackPairs, waitingLast and buildDateTree.
-function samePlace(before: Photo, after: Photo) {
-  return (
-    before.id === after.id &&
-    before.type === after.type &&
-    before.pairId === after.pairId &&
-    before.pairedAssetId === after.pairedAssetId &&
-    before.capturedAt === after.capturedAt &&
-    before.uploadedAt === after.uploadedAt &&
-    before.date === after.date &&
-    isWaiting(before) === isWaiting(after) &&
-    isNotUploaded(before) === isNotUploaded(after)
-  )
-}
-
 /** A sparse change touches only data for the IDs it names. Never mutate a published list. */
 export function replacePhotos<T>(
   photos: Photo[],
@@ -155,9 +151,10 @@ export function replacePhotos<T>(
   if (!changes.size) return photos
   const layout = layoutFor(photos)
   const { positions } = layout
-  let { readyCount, phoneCount } = layout
+  let { readyCount, phoneCount, uploaded, waiting, processing } = layout
   let result = photos
   let reuse = true
+  let keepDates = true
   for (const [id, change] of changes) {
     const index = positions.get(id)
     if (index === undefined) continue
@@ -166,7 +163,27 @@ export function replacePhotos<T>(
     if (before === after) continue
     if (result === photos) result = photos.slice()
     result[index] = after
-    reuse &&= samePlace(before, after)
+    // New IDs or pair links need new maps. Other changes keep the file positions.
+    reuse &&= before.id === after.id && before.pairedAssetId === after.pairedAssetId
+    if (!reuse) continue
+    const wasWaiting = isWaiting(before)
+    const nowWaiting = isWaiting(after)
+    const wasUploaded = !isNotUploaded(before)
+    const nowUploaded = !isNotUploaded(after)
+    waiting += Number(nowWaiting) - Number(wasWaiting)
+    processing += Number(nowWaiting && nowUploaded) - Number(wasWaiting && wasUploaded)
+    uploaded += Number(nowUploaded) - Number(wasUploaded)
+
+    // Waiting files move to the end of the grid. Only pairing can change which
+    // file represents a shot in the calendar when its thumbnail arrives.
+    keepDates &&=
+      before.type === after.type &&
+      before.pairId === after.pairId &&
+      before.capturedAt === after.capturedAt &&
+      before.uploadedAt === after.uploadedAt &&
+      before.date === after.date &&
+      wasUploaded === nowUploaded &&
+      (wasWaiting === nowWaiting || (!layout.pairs.size && positions.size === photos.length))
     // Processing can finish after the thumbnail arrives, without moving the photo.
     if (before.status !== after.status)
       readyCount += Number(after.status === 'READY') - Number(before.status === 'READY')
@@ -174,8 +191,27 @@ export function replacePhotos<T>(
       phoneCount += Number(after.source === 'phone') - Number(before.source === 'phone')
   }
   if (reuse && result !== photos) {
-    const unchanged = readyCount === layout.readyCount && phoneCount === layout.phoneCount
-    layouts.set(result, unchanged ? layout : { ...layout, readyCount, phoneCount })
+    const unchanged =
+      keepDates &&
+      readyCount === layout.readyCount &&
+      phoneCount === layout.phoneCount &&
+      uploaded === layout.uploaded &&
+      waiting === layout.waiting &&
+      processing === layout.processing
+    layouts.set(
+      result,
+      unchanged
+        ? layout
+        : {
+            ...layout,
+            readyCount,
+            phoneCount,
+            uploaded,
+            waiting,
+            processing,
+            dates: keepDates ? layout.dates : projectCalendar(),
+          }
+    )
   }
   return result
 }

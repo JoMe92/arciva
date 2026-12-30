@@ -72,6 +72,10 @@ it('keeps edits and ordering changes made while an import update is pending', ()
 it('puts photos without a picture last', () => {
   const waiting = { ...photo('w', 9), status: 'QUEUED' } as Photo
   expect(ids(waitingLast([waiting, ...PHOTOS]))).toBe('abcw')
+  const next = { ...waiting, id: 'n' }
+  const mixed = [PHOTOS[0], waiting, PHOTOS[1], next, PHOTOS[2]]
+  expect(ids(waitingLast(mixed))).toBe('abcwn')
+  expect(ids(mixed)).toBe('awbnc')
   expect(waitingLast(PHOTOS)).toBe(PHOTOS)
 })
 

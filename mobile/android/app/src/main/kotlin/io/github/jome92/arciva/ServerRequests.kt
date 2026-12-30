@@ -29,12 +29,14 @@ class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
 
     /** Where this window shows the interface. */
     private val page = ServerAddress.origin(bridge.localUrl)
+    private val parked = Server.isParked(context)
     private val pictures = PhonePictures(context)
     private val shared = SharedPhotos(context)
     private val library = LibraryPictures(context)
 
     /** Runs on a thread of its own, so waiting for the network is fine. */
     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+        if (parked != Server.isParked(context)) return answer(504, "Gateway Timeout", NO_SERVER)
         val path = request.url.path.orEmpty()
         // Capacitor would answer these with files of the phone, which the interface never asks for.
         if (path.startsWith("/_capacitor_")) return answer(404, "Not Found", "There is nothing at this address.")

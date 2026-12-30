@@ -9,6 +9,7 @@ import { openHelp } from '../shared/help'
 import { usePageTitle } from '../shared/hooks/usePageTitle'
 import { useScrollEdges } from '../shared/hooks/useScrollEdges'
 import { hasPlugin } from '../shared/native'
+import LibrarySwitch from '../features/phone/LibrarySwitch'
 import { PhoneIcon } from '../shared/icons/PhoneIcon'
 import HelpIcon from '../shared/icons/HelpIcon'
 import { ProgressSlot } from '../features/hub/progressSlot'
@@ -284,6 +285,9 @@ export function AppHeader({ title, children }: { title: string; children?: React
           />
         </div>
       </div>
+      {['/', '/archive', '/library', '/this-phone'].includes(pathname) ? (
+        <LibrarySwitch albums={pathname !== '/this-phone'} />
+      ) : null}
       {!compact && around && around.pages.length > 1 ? <PagesNav {...around} /> : null}
       {logoutProblem ? (
         <NoticeBar notice={logoutProblem} onClose={() => setLogoutProblem(null)} />

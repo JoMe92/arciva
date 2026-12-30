@@ -31,7 +31,7 @@ If you have a `docker-compose.local.yml`, it also contains `-f deploy/docker-com
 
 The database is adapted automatically at the start. Set `ARCIVA_IMAGE` to a fixed version instead of `latest` if you want to decide yourself when to update.
 
-Updates also close security holes, for example in the libraries that read photos. **Settings → Updates** tells the owner about new versions. It is off at first, because it asks GitHub once a day.
+Updates also close security holes, for example in the libraries that read photos. The owner can turn on **Settings → Updates → Look for new versions**. Only then does Arciva ask GitHub, once a day or when you choose **Check now**. Connected Android apps can also ask this server for the latest APK version. **How to update** shows the steps and a command for the published Docker image with the alias above. Run it on the server after a backup. The page has no access to Docker.
 
 ### From version 0.52 or older
 

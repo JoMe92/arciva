@@ -376,6 +376,37 @@ it('says that it reads the gallery as soon as Android shows the photos', async (
   nothingAsked()
 })
 
+it('offers gallery access and a way back to Cloud on the empty phone', async () => {
+  phone.db.exec('DELETE FROM photos')
+  phone.withServerSwitch()
+  phone.access = 'none'
+  const { phoneLibraryState } = await import('../../shared/native')
+  await phoneLibraryState()
+  try {
+    await open('/', { empty: true })
+    expect(screen.getByRole('button', { name: 'Phone', pressed: true })).toBeInTheDocument()
+    const allow = await screen.findByRole('button', { name: 'Allow photos…' })
+    expect(allow).toHaveClass('btn--primary')
+    let counted = () => {}
+    phone.counting = new Promise((resolve) => (counted = resolve))
+    fireEvent.click(allow)
+    await waitFor(() => expect(phone.access).toBe('all'))
+    expect(await screen.findByRole('link', { name: 'Choose albums' })).toHaveAttribute(
+      'href',
+      '/this-phone'
+    )
+    counted()
+    fireEvent.click(screen.getByRole('link', { name: 'Albums' }))
+    await screen.findByText(/Choosing albums here does not turn on backup/)
+    fireEvent.click(await screen.findByRole('button', { name: 'Cloud', pressed: false }))
+    await waitFor(() => expect(phone.switches).toEqual([false]))
+    nothingAsked()
+  } finally {
+    phone.alone = false
+    await phoneLibraryState()
+  }
+})
+
 it('offers no search in the filters of a project, because only a server can search', async () => {
   await open(`/projects/${PROJECT}`)
   fireEvent.click((await screen.findAllByRole('button', { name: /^Filters/ }))[0])

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { changeUpdateCheck, fetchUpdateCheck } from '../../shared/api/settings'
+import { changeUpdateCheck, checkNow, fetchUpdateCheck } from '../../shared/api/settings'
 import UpdateSettings from '../UpdateSettings'
 
 const user = vi.hoisted(() => ({ is_owner: true }))
@@ -10,6 +10,7 @@ vi.mock('../../shared/api/settings', async (original) => ({
   ...(await original<typeof import('../../shared/api/settings')>()),
   fetchUpdateCheck: vi.fn(),
   changeUpdateCheck: vi.fn(),
+  checkNow: vi.fn(),
 }))
 
 const show = () =>
@@ -42,4 +43,19 @@ it('is only for the owner', () => {
   const { container } = show()
   expect(container).toBeEmptyDOMElement()
   expect(fetchUpdateCheck).not.toHaveBeenCalled()
+})
+
+it('checks again on request and distinguishes a missing package from a current installation', async () => {
+  vi.mocked(fetchUpdateCheck).mockResolvedValue({
+    enabled: true,
+    version: null,
+    url: null,
+    pending: true,
+  })
+  vi.mocked(checkNow).mockResolvedValue({ enabled: true, version: null, url: null })
+  show()
+  expect(await screen.findByText('The new package is not ready yet.')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Check now' }))
+  expect(await screen.findByText('Arciva is up to date.')).toBeInTheDocument()
+  expect(checkNow).toHaveBeenCalledTimes(1)
 })

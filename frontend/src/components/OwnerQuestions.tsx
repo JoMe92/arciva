@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../features/auth/AuthContext'
 import {
+  ANDROID_UPDATE_KEY,
   changeUpdateCheck,
   fetchOwnerQuestions,
   OWNER_QUESTIONS_KEY,
@@ -49,6 +50,7 @@ function AskAboutUpdates() {
     mutationFn: changeUpdateCheck,
     onSuccess: (state) => {
       queryClient.setQueryData(UPDATE_CHECK_KEY, state)
+      void queryClient.invalidateQueries({ queryKey: ANDROID_UPDATE_KEY })
       return queryClient.invalidateQueries({ queryKey: OWNER_QUESTIONS_KEY })
     },
   })

@@ -52,6 +52,7 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
 
     override fun doWork(): Result {
         val card = settings.current ?: return Result.success()
+        if (!card.copy && Server.isParked(applicationContext)) return Result.retry()
         return try {
             settings.clearFailures()
             keptRunning { import(card) }
@@ -194,7 +195,7 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
         done.forEach(count::finish)
         settings.problem = null
         val counter = UploadCounter(data::addUpload)
-        val sender = Sender(api, log, { mustStop || gate.isShut() }, onFinished = { file, reason ->
+        val sender = Sender(api, log, { mustStop || Server.isParked(applicationContext) || gate.isShut() }, onFinished = { file, reason ->
             if (reason != null) {
                 if (!isThere(card)) throw CardGone()
                 settings.addFailure(file.name, reason)

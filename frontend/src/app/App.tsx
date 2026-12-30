@@ -5,6 +5,7 @@ import AppMenu from '../components/AppMenu'
 import MobileDataQuestion from '../features/phone/MobileDataQuestion'
 import OfflineNotice from '../components/OfflineNotice'
 import NewVersion from '../components/NewVersion'
+import UpdateNotice from '../components/UpdateNotice'
 import OwnerQuestions from '../components/OwnerQuestions'
 import PageBoundary from '../components/PageBoundary'
 import { PageNotices } from '../components/PageNotices'
@@ -16,6 +17,7 @@ import SecondFactorGate from '../features/auth/SecondFactorGate'
 import Agent from '../features/agent/Agent'
 import TakenOverNotice from '../features/devices/TakenOverNotice'
 import PhoneAiQuestion from '../features/phone/PhoneAiQuestion'
+import LibrarySwitch from '../features/phone/LibrarySwitch'
 import PhoneQuestions from '../features/phone/PhoneQuestions'
 import { LibraryUpdates } from '../features/hub/libraryUpdates'
 import CardStatus from '../features/hub/components/CardStatus'
@@ -68,6 +70,7 @@ const AppRoutes: React.FC = () => (
       <PhoneQuestions />
       <OwnerQuestions />
       <NewVersion />
+      <UpdateNotice />
     </PageNotices>
     <PageBoundary>
       <Suspense fallback={<PageLoading />}>
@@ -110,7 +113,8 @@ const ProtectedApp: React.FC = () => {
   const { user, initializing, waitsFor } = useAuth()
 
   if (initializing) {
-    return waitsFor ? <StartWaits for={waitsFor} /> : <Splash />
+    if (waitsFor) return <StartWaits for={waitsFor} />
+    return <Splash>{needsServer() ? null : <LibrarySwitch atLogin />}</Splash>
   }
 
   if (!user) {

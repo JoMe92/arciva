@@ -3,13 +3,42 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import de from '../../../locales/de'
 import { setTexts } from '../../../shared/i18n'
-import { commonCulling, CullingBar } from '../components/MobileComponents'
+import { commonCulling, CullingBar, MobileGridToolbar } from '../components/MobileComponents'
 import type { Photo } from '../types'
 
 afterEach(() => setTexts({}))
 
 const photo = (values: Partial<Photo>) =>
   ({ rating: 0, tag: 'None', picked: false, rejected: false, ...values }) as Photo
+
+it('keeps the selection count and comparison slot in place as the second photo is tapped', () => {
+  setTexts(de.texts, de.fromServer)
+  const onCompare = vi.fn()
+  const toolbar = (selectedCount: number) => (
+    <MobileGridToolbar
+      selecting
+      selectedCount={selectedCount}
+      count={54}
+      missing=""
+      filters={null}
+      onSelectAll={vi.fn()}
+      onToggleSelecting={vi.fn()}
+      onCompare={selectedCount === 2 ? onCompare : undefined}
+    />
+  )
+  const view = render(toolbar(1))
+  const count = screen.getByText('1 ausgewählt')
+  const compare = screen.getByRole('button', { name: 'Vergleichen' })
+  expect(count).toHaveClass('max-sm:basis-full')
+  expect(compare).toBeDisabled()
+  view.rerender(toolbar(2))
+  expect(screen.getByText('2 ausgewählt')).toBe(count)
+  expect(compare).toBeEnabled()
+  fireEvent.click(compare)
+  expect(onCompare).toHaveBeenCalledOnce()
+  view.rerender(toolbar(5))
+  expect(compare).toBeDisabled()
+})
 
 it('shows only what all selected photos have in common', () => {
   const photos = [photo({ rating: 3, tag: 'Red', picked: true }), photo({ rating: 3, tag: 'Blue' })]

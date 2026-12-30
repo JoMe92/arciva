@@ -9,6 +9,7 @@ import {
   type InputHTMLAttributes,
   type ReactNode,
 } from 'react'
+import type { RequestError } from '../../shared/api/request'
 import FieldBlock from '../../components/Field'
 import { fromServer, t } from '../../shared/i18n'
 
@@ -33,6 +34,8 @@ const fields: Record<string, string[]> = {
 
 function problemFor(reason: unknown, data: Pick<FormData, 'has'>): Problem {
   const message = (reason instanceof Error && reason.message) || t('That did not work.')
+  const field = (reason as RequestError | null)?.field
+  if (field && data.has(field)) return { name: field, message }
   // The request has already translated the server's sentence.
   const match = Object.entries(fields).find(([sentence]) => fromServer(sentence) === message)
   return { message, name: match?.[1].find((name) => data.has(name)) }

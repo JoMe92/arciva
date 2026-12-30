@@ -598,6 +598,7 @@ const texts: Texts = {
   'Next, you can bring your photos from Lightroom, Capture One or another app. More accounts can be added in the settings later.':
     'Danach kannst du deine Fotos aus Lightroom, Capture One oder einer anderen App übernehmen. Weitere Konten kannst du später in den Einstellungen hinzufügen.',
   Email: 'E-Mail',
+  'Enter a valid email address.': 'Gib eine gültige E-Mail-Adresse ein.',
   'Password (at least {MIN_PASSWORD_LENGTH} characters)':
     'Passwort (mindestens {MIN_PASSWORD_LENGTH} Zeichen)',
   'Hide password': 'Passwort ausblenden',

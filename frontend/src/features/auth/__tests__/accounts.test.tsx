@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
+import { errorFrom } from '../../../shared/api/request'
 import { DEVICES_KEY } from '../../../shared/api/auth'
 import de from '../../../locales/de'
 import { setTexts } from '../../../shared/i18n'
@@ -334,6 +335,25 @@ describe('log in', () => {
     press('Create account')
     await screen.findByText('This password is too common.')
     expect(document.activeElement).toBe(screen.getByLabelText(/^Password/))
+  })
+
+  it('points to an invalid email instead of selecting the password', async () => {
+    serve({ 'GET /auth/signup': { open: false, needs_code: false } })
+    const detail = [{ loc: ['body', 'email'], type: 'value_error', msg: 'server validation' }]
+    auth.login.mockRejectedValueOnce(await errorFrom(Response.json({ detail }, { status: 422 })))
+    render(<AuthGate />)
+    const email = await screen.findByLabelText('Email')
+    type(/Email/, 'review@example.invalid')
+    type(/^Password/, 'unchanged')
+    press('Log in')
+    const message = await screen.findByRole('alert')
+    expect(message).toHaveTextContent('Enter a valid email address.')
+    expect(email).toHaveFocus()
+    expect(email).toHaveAccessibleDescription(message.textContent!)
+    expect(email).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText('Password')).toHaveValue('unchanged')
+    type(/Email/, 'review@example.com')
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('says what to do about a forgotten password', async () => {

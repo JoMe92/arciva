@@ -19,6 +19,11 @@ The compact grid SHALL offer a select mode for choosing several photos and expor
 - **WHEN** a user activates select mode and taps three photos
 - **THEN** three photos are selected, the count is shown, and export applies to those three
 
+#### Scenario: Change the selection without moving the next target
+- **WHEN** selection mode is active and the number of selected photos goes from one to two, to five and back
+- **THEN** Compare stays in its place and is enabled only for two to four comparable photos
+- **AND** the first visible row and Done keep their positions throughout the change
+
 ### Requirement: Gesture navigation
 The compact detail view and the viewer of the library SHALL support swiping between photos, pinch to zoom, and double tap to toggle zoom. During a swipe the photo SHALL follow the finger, with the neighbouring photo beside it. Zooming SHALL keep the place below the fingers or the pointer where it is, and reach at least the real pixels of the photo.
 

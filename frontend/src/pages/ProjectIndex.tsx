@@ -675,9 +675,8 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
           <ActiveFilters
             triggerRef={filterButton}
             filters={activeFilters}
-            summary={say('{value} of {value2}', {
-              value: filtered.length,
-              value2: countProjects(visible.length),
+            summary={countOf(visible.length, '{shown} of {n} project', '{shown} of {n} projects', {
+              shown: filtered.length,
             })}
             onClear={clearAll}
             className="mb-4"

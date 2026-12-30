@@ -39,9 +39,9 @@ import {
   type ProjectApiResponse,
   type ProjectUpdatePayload,
 } from '../../shared/api/projects'
-import { isRawFile, isVideoFile } from '../../shared/photoFiles'
+import { mediaTypeFromName } from '../../shared/photoFiles'
 import { placeholderRatioForAspect, RATIO_DIMENSIONS } from '../../shared/placeholder'
-import type { Photo, ImgType, ColorTag, InteractionPatch } from './types'
+import type { Photo, ColorTag, InteractionPatch } from './types'
 import { byIdNow, followList, followSet, photoIdNow } from './photoIds'
 import { PhoneEditNote, RawNote } from '../phone/PhoneNotes'
 import { canDo, onPhotoId, onSync, type ServerAbility } from '../../shared/library'
@@ -335,7 +335,7 @@ const warningsOf = (id: string, codes: string[]) =>
 
 export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
   const name = item.original_filename ?? existing?.name ?? t('Untitled asset')
-  const type = inferTypeFromName(name)
+  const type = mediaTypeFromName(name)
   const capturedAt = captureTime(item.taken_at)
   const uploadedAt = item.created_at ?? existing?.uploadedAt ?? null
   const date = capturedAt ?? uploadedAt ?? existing?.date ?? null
@@ -5075,9 +5075,6 @@ function possibleEdits(photo: Photo | undefined, own: QuickFixState, next: Quick
     return { ...next, layers: own.layers, retouch: own.retouch }
   return next
 }
-
-const inferTypeFromName = (name: string): ImgType =>
-  isRawFile(name) ? 'RAW' : isVideoFile(name) ? 'VIDEO' : 'JPEG'
 
 function clampNumber(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) return min

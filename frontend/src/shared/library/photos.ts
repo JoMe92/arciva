@@ -1,6 +1,6 @@
 import type { AssetDetail, AssetListItem, MetadataState } from '../api/assets'
 import type { ImageHubAsset, ImageHubAssetType } from '../api/hub'
-import { isRawFile, isVideoFile, RAW, VIDEOS } from '../photoFiles'
+import { mediaTypeFromName, RAW, VIDEOS } from '../photoFiles'
 import type { Library } from './library'
 import type { Value } from './rows'
 
@@ -80,11 +80,7 @@ const urlsOf = (id: string) => ({
 })
 
 export const typeOf = ({ name, type }: Pick<PhotoRow, 'name' | 'type'>): ImageHubAssetType =>
-  type?.startsWith('video/') || isVideoFile(name ?? '')
-    ? 'VIDEO'
-    : isRawFile(name ?? '')
-      ? 'RAW'
-      : 'JPEG'
+  type?.startsWith('video/') ? 'VIDEO' : mediaTypeFromName(name ?? '')
 
 const endsWith = (endings: string[]) =>
   `(${endings.map((ending) => `photos.name LIKE '%.${ending}'`).join(' OR ')})`

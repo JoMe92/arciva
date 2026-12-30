@@ -8,6 +8,24 @@ Who may use the server, and how accounts are protected.
 ### Requirement: Closed sign-up
 The login page SHALL offer to create an account only as long as the server has none. The first account SHALL need the setup code, which the server writes to its log or which its operator has set, and SHALL own the server. The window of the desktop application SHALL NOT ask for the code. Each account SHALL see its own photos only.
 
+The page SHALL wait for the selected server to confirm which form to show and whether a setup code is required. Until then it SHALL offer no fields to the user or a password manager and no way to submit credentials.
+
+#### Scenario: Slow answer
+- **WHEN** the server has yet to say whether there is an account
+- **THEN** the page shows what it is checking and keeps the way to change servers available in the phone app
+- **AND** the first form shown asks for the existing password for login or a new password for the first account
+- **AND** only a device with a mouse and keyboard focuses the email field automatically
+
+#### Scenario: Failed or incomplete answer
+- **WHEN** the check fails, times out or returns an unusable answer
+- **THEN** the page explains what failed and offers to try the check again in place
+- **AND** an answer from a previous attempt or another server cannot change the form
+
+#### Scenario: Connection returns
+- **WHEN** the network comes back before the form is ready
+- **THEN** a check that was waiting or failed resumes automatically
+- **AND** reconnecting after the form is ready keeps the password and any second factor step in place
+
 #### Scenario: New server
 - **WHEN** a browser opens a server without accounts
 - **THEN** it offers to create the first account and asks for the setup code
@@ -60,7 +78,8 @@ A user SHALL be able to change the password after entering the current one. All 
 
 #### Scenario: Wrong current password
 - **WHEN** the current password is wrong
-- **THEN** nothing changes and the form says so
+- **THEN** the password stays unchanged and the form focuses the current password, with the error below it
+- **AND** both entries stay in the form so the user can correct just the current password
 
 ### Requirement: Forgotten password
 The owner, and somebody with access to the server by a command, SHALL be able to set a new password for an account, and to remove its second factor.
@@ -80,6 +99,19 @@ The owner, and somebody with access to the server by a command, SHALL be able to
 ### Requirement: Second factor
 A user SHALL be able to protect the account with the codes of an authenticator app. Turning it on SHALL need the password and a right code, SHALL give recovery codes, and SHALL log out all other devices. Each code SHALL work once. The database SHALL only hold the secret of the app encrypted.
 
+The application SHALL keep setup open while it waits for the server and until the user confirms keeping the recovery codes. This applies both in Settings and when the server requires a second factor. The application SHALL show the codes only once and SHALL NOT store them on the device.
+
+#### Scenario: Waiting for activation
+- **WHEN** a user submits the code from the app
+- **THEN** Cancel, Done, the close button, Escape, Back and links out of Settings cannot dismiss setup
+- **AND** required setup disables Log out, and both flows ask the browser to warn before closing or reloading the page
+- **AND** if the server refuses the code, the entry stays and the user can try again or cancel
+
+#### Scenario: Keep the recovery codes
+- **WHEN** the server returns the recovery codes
+- **THEN** the same protection stays in place while the codes are visible
+- **AND** confirming that the codes are safe clears them from the screen and allows Settings to close or required setup to finish
+
 #### Scenario: Log in
 - **WHEN** a user with a second factor enters the right password
 - **THEN** the login page asks for the code, and logs in only with a right one
@@ -93,7 +125,7 @@ A user SHALL be able to protect the account with the codes of an authenticator a
 - **THEN** it stays on
 
 ### Requirement: Required second factor
-The operator SHALL be able to require a second factor. An account without one SHALL then only be able to set it up and to log out, and SHALL NOT be able to turn it off.
+The operator SHALL be able to require a second factor. An account without one SHALL then only be able to set it up and to log out, and SHALL NOT be able to turn it off. The account response SHALL report whether the server requires a second factor (`second_factor_required`) separately from whether the user still needs to set it up (`second_factor_missing`).
 
 #### Scenario: Account without a second factor
 - **WHEN** a user without a second factor logs in to such a server
@@ -102,6 +134,15 @@ The operator SHALL be able to require a second factor. An account without one SH
 #### Scenario: Set up
 - **WHEN** the user has entered the first right code and has kept the recovery codes
 - **THEN** the application opens
+
+#### Scenario: Required and already on
+- **WHEN** the user opens the account settings with a required second factor set up
+- **THEN** the settings show "On" and explain that the server requires it
+- **AND** the settings offer no way to turn it off and the server refuses removal with status 409
+
+#### Scenario: Optional and already on
+- **WHEN** the user opens the account settings with an optional second factor set up
+- **THEN** the settings show "On" and offer to turn it off with the password and a code
 
 ### Requirement: Address of the visitor
 Limits and events SHALL use the address that the nearest proxy saw. A visitor SHALL NOT be able to choose it with a header. If the address is not clear, that of the proxy SHALL count.
@@ -134,7 +175,20 @@ A user SHALL see the devices that are logged in, SHALL be able to log out each o
 
 #### Scenario: New device
 - **WHEN** somebody logs in to the account from another device
-- **THEN** the devices of the user say so until the user has looked at the list
+- **THEN** the devices of the user say so until the user confirms the message or has seen each new device in the current list
+
+#### Scenario: Settings opened for another reason
+- **WHEN** the user opens and closes Settings while the new devices are below the visible part of the dialog
+- **THEN** the message and the new marks stay
+
+#### Scenario: Looking at the devices
+- **WHEN** all new devices have come into view in the dialog opened from the message, in Settings or on the Devices page
+- **THEN** the message goes away after the server confirms the list, and the marks stay in the open list
+- **AND** if the message also reports changes to the login, it stays until the user confirms it
+
+#### Scenario: Outdated device list
+- **WHEN** the list is still loading, fails to refresh or no longer matches the new devices on the server
+- **THEN** the list confirms nothing, including any changes to the login that arrived meanwhile
 
 #### Scenario: Login while Arciva is open
 - **WHEN** somebody logs in from another device while the user has Arciva open
@@ -161,7 +215,7 @@ A logout SHALL count from the tap on, also if the app ends before the server has
 
 #### Scenario: The app ends right after the tap
 - **WHEN** a user taps on "Log out", the app is ended at once, and is opened without a connection
-- **THEN** it shows the login and nothing of the account
+- **THEN** it shows the way back to login and nothing of the account, waiting for the server before asking for a password
 
 #### Scenario: The connection is back
 - **WHEN** the same app has a connection again
@@ -176,14 +230,28 @@ A logout SHALL count from the tap on, also if the app ends before the server has
 - **THEN** the app still shows the login, and knows no account
 
 ### Requirement: Warning without encryption
-The page to log in or sign up SHALL warn if the connection is not encrypted and does not stay on this computer.
+The page to log in or create the first account SHALL warn if the connection to the server is not encrypted and does not stay on this computer. The app SHALL use the address of the selected server for this check.
 
-#### Scenario: Plain HTTP
-- **WHEN** a phone opens the login page at an address that starts with `http://`
-- **THEN** the page says that others in the network can read the password
+#### Scenario: Plain HTTP in a browser or the app
+- **WHEN** a browser or the app connects to a server over plain HTTP on the local network
+- **THEN** the login and first account forms warn that others in the network can read the password
+- **AND** the warning also appears when the app loads the page from `arciva://server`
+
+#### Scenario: Encrypted connection
+- **WHEN** a browser or the app connects to the server over HTTPS
+- **THEN** neither form shows the warning
 
 ### Requirement: Readable errors
 Errors of the server SHALL be shown as sentences, not as data. The cursor SHALL go to the field that has to be corrected.
+
+#### Scenario: An entry in an account form is refused
+- **WHEN** the server identifies one entry to correct, such as a new password that is easy to guess or an email address already in use
+- **THEN** the form keeps all entries, focuses that field and gives it the message below it as its accessible description
+- **AND** the error clears when the user edits that field
+
+#### Scenario: No entry to correct
+- **WHEN** a refusal cannot be attributed to a field in the account form
+- **THEN** the form keeps the entries and shows the message once above the buttons without marking any field as invalid
 
 #### Scenario: Wrong password
 - **WHEN** a user logs in with a wrong password

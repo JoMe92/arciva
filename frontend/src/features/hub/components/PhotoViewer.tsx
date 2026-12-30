@@ -2,11 +2,14 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
 import ActionBar, { type BarAction } from '../../../components/ActionBar'
+import PhotoSteps from '../../../components/PhotoSteps'
 import ContextMenu from '../../../components/ContextMenu'
 import { MoreIcon, OverflowMenu } from '../../../components/OverflowMenu'
 import type { MenuItem } from '../../../components/MenuEntries'
 import { menuPlace, type MenuPlace } from '../../../components/menuPlace'
+import { PHOTO_ZOOM_STEP } from '../../../shared/photoPixels'
 import { isDeleteKey } from '../../../shared/keyboard'
+import { trapTab } from '../../../shared/trapTab'
 import { ImageHistory } from '../../../shared/recentImages'
 import { withBase } from '../../../shared/api/base'
 import TurnIcon from '../../../components/TurnIcon'
@@ -19,7 +22,6 @@ import TrashIcon from '../../../shared/icons/TrashIcon'
 import {
   CalendarIcon,
   ChevronLeftIcon,
-  ChevronRightIcon,
   ExportIcon,
   FolderIcon,
   FolderPlusIcon,
@@ -28,6 +30,7 @@ import {
 } from '../../workspace/components/icons'
 import VideoPlayer from '../../../shared/components/VideoPlayer'
 import ZoomablePhoto, { type ZoomHandle } from './ZoomablePhoto'
+import { projectVersions } from '../projectVersions'
 import { useKnownTile } from '../lightPhotos'
 import type { HubTile } from '../types'
 import { photoDateLabel } from '../utils'
@@ -99,7 +102,8 @@ export default function PhotoViewer({
   const closeMenu = useCallback(() => setMenuAt(null), [])
   const asking = useAgentOpen()
   const at = (position: number) => (tileAt ? tileAt(position) : tiles[position])
-  const { primary: photo } = useKnownTile(at(index)!)
+  const tile = useKnownTile(at(index)!)
+  const { primary: photo } = tile
   const previous = useKnownTile(at(index - 1))
   const next = useKnownTile(at(index + 1))
   const inTrash = Boolean(onRestore)
@@ -142,7 +146,7 @@ export default function PhotoViewer({
     return () => previous?.focus({ preventScroll: true })
   }, [])
 
-  const handleKeyDown = (event: React.KeyboardEvent) => {
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape') {
       // One thing with each press, the innermost first.
       if (photoOnly) setPhotoOnly(false)
@@ -154,27 +158,23 @@ export default function PhotoViewer({
     else if (isDeleteKey(event.key)) {
       if (canTrash) onDelete()
     } else if (event.ctrlKey || event.metaKey) return
-    else if (event.key.toLowerCase() === 'f' && !event.altKey && !isVideo) setPhotoOnly(!photoOnly)
-    else if (event.key.toLowerCase() === 'e' && !event.altKey) onExport?.()
+    else if (event.key.toLowerCase() === 'f' && !event.altKey && !isVideo) {
+      if (!event.repeat) {
+        // The key may have come from a button that is about to disappear.
+        event.currentTarget.focus({ preventScroll: true })
+        setPhotoOnly(!photoOnly)
+      }
+    } else if (event.key.toLowerCase() === 'e' && !event.altKey) onExport?.()
     else if (event.key.toLowerCase() === 'l' && !event.altKey && !event.shiftKey) onAdd?.()
     else if (event.key.toLowerCase() === 'i' && !event.altKey) onShowDetails?.()
-    else if (event.key === '+' || event.key === '=') zoomRef.current?.zoomBy(1.5)
-    else if (event.key === '-') zoomRef.current?.zoomBy(1 / 1.5)
+    else if (event.key === '+' || event.key === '=') zoomRef.current?.zoomBy(PHOTO_ZOOM_STEP)
+    else if (event.key === '-') zoomRef.current?.zoomBy(1 / PHOTO_ZOOM_STEP)
     else if (event.key === '0') zoomRef.current?.zoomBy(0)
-    else if (event.key === 'Tab') {
-      const targets = Array.from(
-        dialogRef.current?.querySelectorAll<HTMLElement>('a, video, button:not(:disabled)') ?? []
-      )
-      const position = targets.indexOf(document.activeElement as HTMLElement)
-      const next = position + (event.shiftKey ? -1 : 1)
-      targets[(next + targets.length) % targets.length]?.focus()
-    } else return
+    else return trapTab(event, dialogRef.current)
     event.preventDefault()
     event.stopPropagation()
   }
 
-  // The project opens with the photo, so that it can be rated and edited at once.
-  const inEditor = photo.on_phone ? { photo: photo.asset_id } : undefined
   const deleteLabel = inTrash ? t('Delete for good') : alone ? t('Remove…') : t('Move to trash')
   const actions: ViewerAction[] = []
   if (onRestore)
@@ -187,7 +187,8 @@ export default function PhotoViewer({
   if (onAdd)
     actions.push({
       key: 'add',
-      label: t('Add to project'),
+      label: t('Add to project…'),
+      buttonLabel: t('Add to project'),
       shortLabel: t('Add'),
       icon: <FolderPlusIcon className="h-5 w-5" />,
       shortcut: 'L',
@@ -204,7 +205,8 @@ export default function PhotoViewer({
   if (onExport)
     actions.push({
       key: 'export',
-      label: t('Export'),
+      label: t('Export…'),
+      buttonLabel: t('Export'),
       icon: <ExportIcon className="h-5 w-5" />,
       shortcut: 'E',
       onSelect: onExport,
@@ -256,16 +258,7 @@ export default function PhotoViewer({
       icon: <LabelIcon className="h-5 w-5" />,
       onSelect: onChangeTexts,
     })
-  const projects: ViewerAction[] = inTrash
-    ? []
-    : (photo.projects ?? []).slice(0, 3).map((project, position) => ({
-        key: project.project_id,
-        more: true,
-        separated: !position,
-        label: t('Go to {title}', { title: project.title }),
-        icon: <FolderIcon className="h-5 w-5" />,
-        onSelect: () => navigate(`/projects/${project.project_id}`, { state: inEditor }),
-      }))
+  const projects = inTrash ? [] : projectVersions(tile, navigate)
   const remove: ViewerAction = {
     key: 'trash',
     separated: true,
@@ -301,11 +294,20 @@ export default function PhotoViewer({
     value: formatNumber(index + 1),
     value2: formatNumber(total),
   })
-  // Compact screens are swiped, and have no room to spare. Without controls there are the keys.
   // Beside the chat there is no room for words.
   const small = compact || narrow
   const buttonClass = `btn btn--photo ${small ? 'w-control px-0' : ''}`
-  const stepButton = `icon-button icon-button--photo absolute top-1/2 -translate-y-1/2 ${(compact && !isVideo) || photoOnly ? 'hidden' : ''}`
+  // After a jump the absolute index can exceed the number of loaded photos.
+  // Give the arrows just the current photo and its loaded neighbours.
+  const stepIndex = Number(hasPrevious)
+  const steps = photoOnly ? null : (
+    <PhotoSteps
+      index={stepIndex}
+      count={stepIndex + 1 + Number(hasNext)}
+      onChange={(to) => step(to - stepIndex)}
+      onPhoto
+    />
+  )
 
   return createPortal(
     <div
@@ -316,10 +318,11 @@ export default function PhotoViewer({
       aria-label={photo.original_filename || t('Photo')}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
-      className={`beside-assistant fixed inset-0 z-[70] flex flex-col text-white outline-none ${photoOnly ? 'bg-black' : 'safe-top safe-bottom safe-x bg-[#161513]'}`}
+      className={`beside-assistant fixed inset-0 z-(--layer-popover) flex flex-col bg-photo-backdrop text-on-photo outline-none ${photoOnly ? '' : 'safe-top safe-bottom safe-x'}`}
     >
       <div
-        className={`h-14 flex-shrink-0 items-center gap-1 px-2 lg:gap-2 ${photoOnly ? 'hidden' : 'flex'}`}
+        inert={photoOnly}
+        className={`phone-bar h-14 flex-shrink-0 items-center gap-1 px-2 lg:gap-2 ${photoOnly ? 'hidden' : 'flex'}`}
       >
         <button
           type="button"
@@ -332,34 +335,32 @@ export default function PhotoViewer({
         </button>
         <div className="min-w-0 flex-1 px-1">
           <h2 className="truncate text-sm font-semibold">{photo.original_filename}</h2>
-          <p className="truncate text-[11px] text-white/70 sm:text-xs">
+          <p className="truncate text-[11px] text-on-photo/70 sm:text-xs">
+            {compact ? <span aria-live="polite">{position} · </span> : null}
             {photoDateLabel(photo)}
-            {compact ? ` · ${position}` : ''}
             {!compact && photo.width && photo.height
               ? ` · ${formatSize(photo.width, photo.height)}`
               : ''}
           </p>
         </div>
-        {compact ? null : (
-          <span className="flex-shrink-0 px-2 text-xs tabular-nums text-white/70">{position}</span>
-        )}
+        {compact ? steps : null}
         {inTrash ? null : <AgentButton onPhoto compact={small} />}
         {/* On a phone, they are at the bottom, in reach of the thumb. */}
         {compact
           ? null
           : actions
               .filter(({ key, more }) => !more && key !== 'add')
-              .map(({ key, label, icon, shortcut, onSelect }) => (
+              .map(({ key, label, buttonLabel = label, icon, shortcut, onSelect }) => (
                 <button
                   key={key}
                   type="button"
                   onClick={onSelect}
-                  aria-label={label}
-                  title={shortcut ? `${label} (${shortcut})` : label}
+                  aria-label={buttonLabel}
+                  title={shortcut ? `${buttonLabel} (${shortcut})` : buttonLabel}
                   className={buttonClass}
                 >
                   {icon}
-                  {small ? null : label}
+                  {small ? null : buttonLabel}
                 </button>
               ))}
         {!compact && facts.length ? (
@@ -429,7 +430,9 @@ export default function PhotoViewer({
           />
         ) : (
           <ZoomablePhoto
+            workspace
             ref={zoomRef}
+            controls
             assetId={photo.asset_id}
             name={photo.original_filename}
             placeholder={placeholder}
@@ -445,28 +448,16 @@ export default function PhotoViewer({
             onLoaded={(size) => setPictureSize({ id: photo.asset_id, ...size })}
           />
         )}
-        <button
-          type="button"
-          onClick={() => step(-1)}
-          disabled={!hasPrevious}
-          aria-label={t('Previous photo')}
-          title={t('Previous photo (←)')}
-          className={`${stepButton} left-3`}
-        >
-          <ChevronLeftIcon className="h-6 w-6" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          onClick={() => step(1)}
-          disabled={!hasNext}
-          aria-label={t('Next photo')}
-          title={t('Next photo (→)')}
-          className={`${stepButton} right-3`}
-        >
-          <ChevronRightIcon className="h-6 w-6" aria-hidden="true" />
-        </button>
       </div>
 
+      {!photoOnly && !isVideo && projects.length ? (
+        <p className="flex-shrink-0 px-4 py-1 text-footnote text-white/80">
+          {photo.exported
+            ? t('Imported export without project edits.')
+            : t('Original without project edits.')}{' '}
+          {compact ? t('Choose a project under More.') : t('Choose a project to see its version.')}
+        </p>
+      ) : null}
       {photo.on_phone && (photo.type === 'RAW' || !photo.projects?.length || !needsServer()) ? (
         <p className={`flex-shrink-0 px-4 pt-3 text-footnote ${photoOnly ? 'hidden' : ''}`}>
           {photo.type === 'RAW'
@@ -492,52 +483,62 @@ export default function PhotoViewer({
           label={t('Photo')}
           className="viewer-actions"
         />
-      ) : onAdd ? (
-        <div className="viewer-actions flex flex-shrink-0 items-center gap-2 overflow-x-auto p-3">
-          <button
-            type="button"
-            onClick={onAdd}
-            title={t('Add to project (L)')}
-            className="btn btn--photo border-white/40"
-          >
-            <FolderPlusIcon className="h-4 w-4" aria-hidden="true" />
-            {t('Add to project')}
-          </button>
-          {isVideo || !onTurn ? null : (
-            <>
+      ) : (
+        <div className="viewer-actions flex shrink-0 items-center gap-2 px-3">
+          <span aria-live="polite" className="shrink-0 py-3 text-xs tabular-nums text-on-photo/70">
+            {position}
+          </span>
+          {steps}
+          {onAdd ? (
+            <div className="flex min-w-0 items-center gap-2 overflow-x-auto p-3">
               <button
                 type="button"
-                onClick={() => onTurn(3)}
-                aria-label={t('Turn left')}
-                title={t('Turn left (Shift + R)')}
-                className="icon-button icon-button--photo border-white/40"
+                onClick={onAdd}
+                title={t('Add to project (L)')}
+                className="btn btn--photo border-on-photo/40"
               >
-                <TurnIcon left className="h-5 w-5" />
+                <FolderPlusIcon className="h-4 w-4" aria-hidden="true" />
+                {t('Add to project')}
               </button>
-              <button
-                type="button"
-                onClick={() => onTurn(1)}
-                aria-label={t('Turn right')}
-                title={t('Turn right (R)')}
-                className="icon-button icon-button--photo border-white/40"
-              >
-                <TurnIcon className="h-5 w-5" />
-              </button>
-            </>
-          )}
-          {photo.projects?.map((project) => (
-            <Link
-              key={project.project_id}
-              to={`/projects/${project.project_id}`}
-              state={inEditor}
-              className="btn btn--photo max-w-full bg-white/10 hover:bg-white/20"
-            >
-              <FolderIcon className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
-              <span className="truncate">{project.title}</span>
-            </Link>
-          ))}
+              {isVideo || !onTurn ? null : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onTurn(3)}
+                    aria-label={t('Turn left')}
+                    title={t('Turn left (Shift + R)')}
+                    className="icon-button icon-button--photo border-on-photo/40"
+                  >
+                    <TurnIcon left className="h-5 w-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onTurn(1)}
+                    aria-label={t('Turn right')}
+                    title={t('Turn right (R)')}
+                    className="icon-button icon-button--photo border-on-photo/40"
+                  >
+                    <TurnIcon className="h-5 w-5" />
+                  </button>
+                </>
+              )}
+              {projects.map(({ key, to, state, title, label, hint }) => (
+                <Link
+                  key={key}
+                  to={to}
+                  state={state}
+                  title={label}
+                  className="btn btn--photo max-w-full bg-on-photo/10 hover:bg-on-photo/20"
+                >
+                  <FolderIcon className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                  <span className="truncate">{title}</span>{' '}
+                  {hint ? <span className="text-footnote text-on-photo/80">{hint}</span> : null}
+                </Link>
+              ))}
+            </div>
+          ) : null}
         </div>
-      ) : null}
+      )}
     </div>,
     document.body
   )

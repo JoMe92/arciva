@@ -21,7 +21,7 @@ export default function ConnectServer({ openPhone }: { openPhone?: () => Promise
   }
   return (
     <AuthPage>
-      <div className="w-full max-w-md space-y-4 rounded-3xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]/92 p-6 shadow-[0_20px_60px_rgba(31,30,27,0.16)] backdrop-blur short:px-5 short:py-3">
+      <div className="w-full max-w-md space-y-4 rounded-3xl border border-border bg-surface/92 p-6 shadow-[0_20px_60px_rgba(31,30,27,0.16)] backdrop-blur short:px-5 short:py-3">
         {openPhone && !server ? (
           <>
             <h1 className="text-xl font-semibold tracking-tight">
@@ -60,7 +60,7 @@ export default function ConnectServer({ openPhone }: { openPhone?: () => Promise
               <h1 className="text-xl font-semibold tracking-tight">
                 {t('Connect with your server')}
               </h1>
-              <p className="text-sm text-[var(--text-muted,#6B645B)]">
+              <p className="text-sm text-text-muted">
                 {t('Enter the address that opens Arciva in a browser.')}
               </p>
             </div>

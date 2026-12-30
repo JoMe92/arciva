@@ -2,6 +2,7 @@ import { useCallback, useRef, type RefObject } from 'react'
 import { EditBatch, type EditSource } from './edits/projectEdits'
 import { countLabel } from '../hub/utils'
 import type { SuggestedAdjustments } from '../../shared/api/assets'
+import { analyzePhotos, type EditNotice } from './analyzePhotos'
 import {
   correctedParts,
   hasStraightLines,
@@ -40,17 +41,23 @@ export function useAutoAdjust({
   save: (ids: string[]) => Promise<boolean>
   /** Runs a change after the ones that were asked for before it. */
   inOrder: (task: () => void | Promise<void>) => void
-  notify: (notice: { message: string; failed?: boolean; step?: Step }) => void
+  notify: (notice: EditNotice) => void
   pushStep: (step: Step) => void
 }) {
   const busyRef = useRef(false)
 
   const run = useCallback(
-    async (ids: string[], action: QuickFixAction, quiet: boolean) => {
-      const found: Record<string, SuggestedAdjustments> = {}
-      let failed = false
-      try {
-        for (let start = 0; start < ids.length; start += BATCH) {
+    async (
+      ids: string[],
+      action: QuickFixAction,
+      quiet: boolean,
+      retry: (ids: string[]) => void
+    ) => {
+      const { found, failure } = await analyzePhotos(ids, {
+        batchSize: BATCH,
+        request: suggest,
+        retry,
+        progress: (start) => {
           if (ids.length > BATCH) {
             notify({
               message: t('Correcting photos: {start} of {length}…', {
@@ -59,12 +66,8 @@ export function useAutoAdjust({
               }),
             })
           }
-          Object.assign(found, await suggest(ids.slice(start, start + BATCH)))
-        }
-      } catch (error) {
-        console.error('Failed to analyse photos', error)
-        failed = true
-      }
+        },
+      })
 
       const before = new EditBatch()
       const after = new EditBatch()
@@ -94,15 +97,12 @@ export function useAutoAdjust({
         action === 'auto_crop' &&
         found[id]?.converging === true &&
         !hasStraightLines(statesRef.current.get(id) ?? createDefaultQuickFixState())
-      const missed = ids.length - Object.keys(found).length
       const one = ids.length === 1
       // Only what has arrived is reported as done.
       const saved = !count || one || (await save(Object.keys(after.recipes)))
       const unsaved = saved ? '' : ` ${t('They are not saved yet, Arciva tries again.')}`
-      const reason = failed ? ` ${t('Please check your connection and try again.')}` : ''
-      if (missed && !count) {
-        const which = one ? t('The photo') : countLabel(missed)
-        notify({ message: t('{which} could not be analysed.{reason}', { which, reason }) })
+      if (failure && !count) {
+        notify(failure)
       } else if (!count) {
         const nothing =
           one && converge(ids[0])
@@ -120,12 +120,12 @@ export function useAutoAdjust({
                 : nothing,
         })
       } else if (!one) {
-        const rest = ids.length - count - missed
-        const others = rest ? ` ${t('{rest} did not need it.', { rest })}` : ''
-        const left = missed
-          ? ` ${t('{missed} could not be analysed.{reason}', { missed, reason })}`
-          : ''
+        const rest = Object.keys(found).length - count
+        const others = rest ? ` ${t('{rest} did not need it.', { rest: formatNumber(rest) })}` : ''
+        const left = failure ? ` ${failure.message}` : ''
         notify({
+          ...failure,
+          failed: !!failure || !saved,
           message: t('{value} corrected.', { value: countLabel(count) }) + others + left + unsaved,
           step,
         })
@@ -149,10 +149,11 @@ export function useAutoAdjust({
 
   /** `quiet` says nothing about a single photo that changed in plain sight. */
   return useCallback(
-    (ids: string[], action: QuickFixAction, quiet = false) => {
+    function correct(ids: string[], action: QuickFixAction, quiet = false) {
       if (!ids.length || busyRef.current) return
       busyRef.current = true
-      inOrder(() => run(ids, action, quiet).finally(() => (busyRef.current = false)))
+      const retry = (missing: string[]) => correct(missing, action, quiet)
+      inOrder(() => run(ids, action, quiet, retry).finally(() => (busyRef.current = false)))
     },
     [inOrder, run]
   )

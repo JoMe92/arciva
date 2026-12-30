@@ -27,6 +27,23 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('outbox', () => {
+  it('only warns on close while the device cannot keep a waiting change', async () => {
+    const box = await load()
+    box.openOutbox('u')
+    const canClose = () => window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+    box.queueEdits('p', { a: { grain: 1 } })
+    expect(canClose()).toBe(true)
+    const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => {
+      throw new DOMException('Full', 'QuotaExceededError')
+    })
+    box.queueEdits('p', { a: { grain: 2 } })
+    write.mockRestore()
+    expect(canClose()).toBe(false)
+    expect(box.waitingEdits('p', 'a')).toEqual({ grain: 2 })
+    expect(await box.sendNow()).toBe(true)
+    expect(canClose()).toBe(true)
+  })
+
   it('waits for the last local write when switching even if the server is off', async () => {
     const box = await load()
     let finish!: () => void

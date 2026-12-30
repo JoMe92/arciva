@@ -2,7 +2,7 @@
 
 Start with the change someone came for. For example, “I want to take two photos out of this project and keep them in my library.” That last part decides the action. **Remove from project** keeps the photos in the library. **Move to trash** takes them out of every project. A bin icon alone would leave the most important question open.
 
-Before drawing a screen, walk the path in both directions.
+Before drawing a screen, walk the path in both directions. [Choose a surface](platforms.md#choose-a-surface) for the action, check [who can access the result](trust.md) and describe the [nonvisual path](inclusion.md#meaning-beyond-the-picture).
 
 | Step | What someone needs to know | What the interface supplies |
 | --- | --- | --- |
@@ -64,7 +64,7 @@ Measure the space left **inside** the page. A 1440 px window with half given to 
 
 ## Show the right state
 
-First ask what is known. A missing answer cannot establish that the collection is empty.
+First ask what is known. A missing answer cannot establish that the collection is empty. Follow [the decision guide](recovery.md#decide-what-to-show) when someone expects to find their work.
 
 | What is known | What appears | Next step |
 | --- | --- | --- |
@@ -72,6 +72,7 @@ First ask what is known. A missing answer cannot establish that the collection i
 | Waiting for the network | `NoConnection.tsx` where content is missing. Keep loaded photos | Resume loading automatically |
 | Loading failed | `LoadFailed.tsx` at the affected list or panel | Try again |
 | Some photos are loaded | Keep them usable. Say how much is loaded and which totals can still change | In the library, explain why Select all must wait |
+| All entries are hidden or all projects are archived | Name the reason and the place | Show hidden temporarily or follow the link to the archive |
 | The collection is empty | `EmptyState.tsx` with a first step such as Import photos | Start the task without search or filters |
 | Filters hide all results | `NoResults.tsx` with the filters still in reach | Clear filters |
 | The action succeeded | Changed content and, where useful, a short `NoticeBar.tsx` | Undo or continue working |
@@ -98,6 +99,8 @@ Try the [same path from the names and states alone](agents.md#reading-the-screen
 | Edit all off | Only the open photo | “Edit all 3 selected photos” is unchecked |
 | Edit all on, open photo among the three | Three photos | The checked switch already gives the count |
 | Edit all on, a fourth photo open | Four photos | The panel adds “Changes apply to 4 photos.” |
+
+Keep the three selection marks when browsing. A slider, a look, **Turn right** in **Edit** and **Reset 4 photos** all include the fourth photo. Return to one of the three and the extra hint disappears. **Undo** still restores the photos of the original step (SEL-9, EDIT-20).
 
 For this task, leave **Edit all** off. Drag the [slider](interactions.md#a-slider) or reach it with Tab and adjust it with the arrow keys. The preview follows the change. On release the full preview replaces it in place and the filmstrip catches up. Hold **B** or the comparison button to check the original exposure with the same crop. Releasing it restores the edit. One **Undo** takes back the whole drag.
 

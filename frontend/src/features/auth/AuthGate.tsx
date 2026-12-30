@@ -1,8 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { signupState } from '../../shared/api/auth'
+import { signupState, type SignupState } from '../../shared/api/auth'
+import { useNoConnection } from '../../shared/hooks/useNoConnection'
+import { serverOrigin } from '../../shared/native'
 import Disclosure from '../../components/Disclosure'
 import Field from '../../components/Field'
 import HelpLink from '../../components/HelpLink'
+import LoadFailed from '../../components/LoadFailed'
+import Loading from '../../components/Loading'
 import { MIN_PASSWORD_LENGTH } from './AccountForm'
 import { useAuth } from './AuthContext'
 import LibrarySwitch from '../phone/LibrarySwitch'
@@ -10,7 +14,10 @@ import AuthPage from './AuthPage'
 import ChangeServer from './ChangeServer'
 import { rich, t } from '../../shared/i18n'
 
-type AuthMode = 'login' | 'signup'
+const CARD =
+  'w-full max-w-md space-y-4 rounded-3xl short:space-y-2 short:max-w-2xl short:px-5 short:py-3 border border-border bg-surface/92 p-6 shadow-[0_20px_60px_rgba(31,30,27,0.16)] backdrop-blur'
+const CHECK_TIMEOUT_MS = 15_000
+type Entry = SignupState | 'checking' | 'failed' | 'otherServer'
 
 /** Status of a login whose password is right, but that needs a second factor. */
 const CODE_NEEDED = 428
@@ -18,7 +25,8 @@ const CODE_NEEDED = 428
 const REFUSED = 403
 
 /** Whether others in the network could read the password on its way. */
-function isReadable({ protocol, hostname }: Location): boolean {
+function passwordIsReadable(): boolean {
+  const { protocol, hostname } = new URL(serverOrigin())
   const isPrivate =
     /^(localhost|127\.|\[::1\]|10\.0\.2\.2$)/.test(hostname) ||
     // Tailscale encrypts what is sent to these.
@@ -30,32 +38,83 @@ function isReadable({ protocol, hostname }: Location): boolean {
 /** On a phone, the keyboard would cover the page before anybody has read it. */
 const hasKeyboard = () => window.matchMedia?.('(hover: hover) and (pointer: fine)').matches ?? false
 
-export const AuthGate: React.FC = () => {
+// On iOS the page address stays the same when the selected server changes.
+export const AuthGate = () => <ServerEntry key={serverOrigin()} />
+
+function ServerEntry() {
   const { login, signup } = useAuth()
-  const [mode, setMode] = useState<AuthMode>('login')
+  const offline = useNoConnection()
+  const [entry, setEntry] = useState<Entry>('checking')
   const [passwordShown, setPasswordShown] = useState(false)
   const passwordRef = useRef<HTMLInputElement>(null)
   const formRef = useRef<HTMLFormElement>(null)
   const [codeAsked, setCodeAsked] = useState(false)
-  const [setupCodeNeeded, setSetupCodeNeeded] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    let active = true
-    signupState().then(
-      ({ open, needs_code }) => {
-        if (!active || !open) return
-        setMode('signup')
-        setSetupCodeNeeded(needs_code)
+    if (entry === 'failed' || entry === 'otherServer') {
+      const retry = () => setEntry('checking')
+      window.addEventListener('online', retry)
+      return () => window.removeEventListener('online', retry)
+    }
+    // A reconnect must leave a password or a second factor already entered in place.
+    if (entry !== 'checking' || offline) return
+    const stop = new AbortController()
+    const timer = window.setTimeout(() => {
+      stop.abort()
+      setEntry('failed')
+    }, CHECK_TIMEOUT_MS)
+    signupState(stop.signal).then(
+      (state) => {
+        if (!stop.signal.aborted) setEntry(state ?? 'failed')
       },
-      // The login shows what is wrong with the connection.
-      () => {}
+      (reason: unknown) => {
+        if (stop.signal.aborted) return
+        // The native apps recognise a different server at a familiar address.
+        const other =
+          reason instanceof Error &&
+          reason.message ===
+            'Another server answers at this address. If yours was set up anew, choose it again.'
+        setEntry(other ? 'otherServer' : 'failed')
+      }
     )
     return () => {
-      active = false
+      window.clearTimeout(timer)
+      stop.abort()
     }
-  }, [])
+  }, [entry, offline])
+
+  if (typeof entry === 'string') {
+    return (
+      <AuthPage>
+        <div className={CARD}>
+          <h1 className="text-xl font-semibold tracking-tight">{t('Welcome to Arciva')}</h1>
+          {entry !== 'checking' && !offline ? (
+            <LoadFailed onRetry={() => setEntry('checking')}>
+              {entry === 'otherServer'
+                ? t(
+                    'A different server answered at this address. Check the address before choosing the server again.'
+                  )
+                : t(
+                    'Arciva could not check for an existing account. Check your connection to the server.'
+                  )}
+            </LoadFailed>
+          ) : (
+            <Loading
+              inlineOfflineHint={t('Arciva will check for an account when the connection is back.')}
+            >
+              {t('Checking for an existing account…')}
+            </Loading>
+          )}
+          <ChangeServer />
+        </div>
+      </AuthPage>
+    )
+  }
+
+  const mode = entry.open ? 'signup' : 'login'
+  const setupCodeNeeded = entry.needs_code
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -93,14 +152,10 @@ export const AuthGate: React.FC = () => {
 
   return (
     <AuthPage>
-      <form
-        ref={formRef}
-        onSubmit={handleSubmit}
-        className="w-full max-w-md space-y-4 rounded-3xl short:space-y-2 short:max-w-2xl short:px-5 short:py-3 border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]/92 p-6 shadow-[0_20px_60px_rgba(31,30,27,0.16)] backdrop-blur"
-      >
+      <form ref={formRef} onSubmit={handleSubmit} className={CARD}>
         <div>
           <h1 className="text-xl font-semibold tracking-tight">{heading}</h1>
-          <p className="text-sm text-[var(--text-muted,#6B645B)] short:hidden">
+          <p className="text-sm text-text-muted short:hidden">
             {mode === 'login'
               ? t('Access your Arciva library.')
               : t(
@@ -184,7 +239,7 @@ export const AuthGate: React.FC = () => {
             )}
           </Field>
         ) : null}
-        {isReadable(window.location) ? (
+        {passwordIsReadable() ? (
           <p className="message message--warning">
             {t(
               'This connection is not encrypted. Others in this network can read your password and see your photos.'

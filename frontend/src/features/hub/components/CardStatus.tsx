@@ -148,7 +148,7 @@ export default function CardStatus() {
     <div
       role="status"
       aria-label={t('Import from the card')}
-      className="beside-agent fixed inset-x-3 bottom-24 z-[60] mx-auto max-w-sm rounded-card border border-border bg-surface p-4 text-body shadow-xl short:bottom-16 lg:inset-x-auto lg:bottom-6 lg:right-3 lg:w-80"
+      className="beside-agent fixed inset-x-3 bottom-24 z-(--layer-status) mx-auto max-w-sm rounded-card border border-border bg-surface p-4 text-body shadow-xl short:bottom-16 lg:inset-x-auto lg:bottom-6 lg:right-3 lg:w-80"
     >
       <p className="font-semibold">{titleOf(data)}</p>
       {sending ? (

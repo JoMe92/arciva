@@ -7,6 +7,7 @@ import type { PhotoSource } from '../../features/workspace/worker/client'
 import {
   HERE,
   isSmall,
+  namedServer,
   nextPhone,
   nothingAsked,
   open,
@@ -113,7 +114,8 @@ it.each(['/library', `/projects/${PROJECT}`])('copies a memory card from %s', as
     return status
   })
   await open(path)
-  const name = isSmall ? /^(Import photos|Import)$/ : /^(Import photos|Add photos)$/
+  const name =
+    path === '/library' ? 'Import photos into the library' : 'Import photos into this project'
   fireEvent.click(screen.getAllByRole('button', { name })[0])
   fireEvent.click(await screen.findByRole('button', { name: /Memory card or drive/ }))
   expect(await screen.findByText(/^The photos are copied to this phone/)).toBeInTheDocument()
@@ -326,6 +328,9 @@ it.each(['/', '/library'])('offers nothing in the menu of %s that needs a server
   expect(screen.queryByRole('searchbox', { name: 'Search photos' })).toBeNull()
   const places = within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('link')
   expect(places.map((link) => link.textContent)).toEqual(['Projects', 'Library', 'Archive'])
+  if (isSmall) {
+    for (const link of places) expect(link).toHaveClass('bar-word', 'bar-word--few')
+  }
   // The pages below a place, of which only the first one is left.
   for (const name of ['Projects', 'Library'])
     expect(screen.queryByRole('navigation', { name })).toBeNull()
@@ -543,10 +548,54 @@ it('says before Android 11 why photos cannot be deleted', async () => {
   nothingAsked()
 })
 
-it('keeps a rating on the phone, and asks nobody about the login', async () => {
+async function openPhoto() {
   await open(`/projects/${PROJECT}`)
-  fireEvent.doubleClick((await screen.findAllByRole('button', { name: /1111\.jpg/ }))[0])
+  const tile = await screen.findByRole('button', { name: /^Open 1111\.jpg/ })
+  if (isSmall) fireEvent.click(tile)
+  else fireEvent.doubleClick(tile)
   await settled()
+}
+
+it('opens the social media image from the photo without a server', async () => {
+  await openPhoto()
+  const name = isSmall ? 'More actions' : 'Share and print'
+  fireEvent.click(screen.getByRole('button', { name }))
+  if (isSmall) fireEvent.click(screen.getByRole('tab', { name: 'Share' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Social media image…' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Social media image' })
+  // The fake phone has the record but no image bytes. A missing file must stay a local error.
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'Could not load the photo. Close this window and try again.'
+  )
+  expect(namedServer()).toBeUndefined()
+  expect({ outside, refused }).toEqual({ outside: [], refused: [] })
+})
+
+it('duplicates a layer after returning to Layers without a server', async () => {
+  await openPhoto()
+  const layers = () => {
+    if (isSmall) fireEvent.click(screen.getByRole('tab', { name: /^Layers/ }))
+  }
+  if (isSmall) {
+    const nav = within(screen.getByRole('navigation', { name: 'Workspace' }))
+    fireEvent.click(nav.getByRole('button', { name: 'Edit' }))
+  } else fireEvent.click(screen.getByRole('tab', { name: 'Edit' }))
+  layers()
+  fireEvent.click(await screen.findByRole('button', { name: 'New layer' }))
+  const choose = within(screen.getByRole('dialog', { name: 'What do you want to edit?' }))
+  fireEvent.click(choose.getByRole('button', { name: /^Whole photo/ }))
+  // A new layer opens Light. The general walk presses a tab only once.
+  layers()
+  fireEvent.click(await screen.findByRole('button', { name: 'Actions for Whole photo' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Duplicate layer' }))
+  await settled()
+  if (isSmall && !screen.queryByRole('button', { name: 'Actions for Whole photo' })) layers()
+  expect(screen.getAllByRole('button', { name: /^Actions for Whole photo/ })).toHaveLength(2)
+  nothingAsked()
+})
+
+it('keeps a rating on the phone, and asks nobody about the login', async () => {
+  await openPhoto()
   fireEvent.keyDown(document.body, { key: '4' })
   await waitFor(() =>
     expect(phone.rows('SELECT rating FROM inProjects WHERE photo = ?', PHOTO)).toEqual([

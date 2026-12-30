@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
 import SegmentedChoice from '../../../components/SegmentedChoice'
 import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 import { trapTab } from '../../../shared/trapTab'
@@ -50,7 +50,8 @@ export function Slideshow({
   const [playing, setPlaying] = useState(true)
   const [seconds, setSeconds] = useState(savedSeconds)
   const [view, setView] = useState(WHOLE)
-  const [controls, setControls] = useState(true)
+  const [awake, setAwake] = useState(true)
+  const [controlFocused, setControlFocused] = useState(false)
   /** Counts what the user does, so that the controls stay for a while after it. */
   const [activity, setActivity] = useState(0)
 
@@ -65,6 +66,8 @@ export function Slideshow({
   const next = photos[(index + 1) % count]
   const several = count > 1
   const asking = useAgentOpen()
+  // Tab can also enter the slideshow from the assistant beside it.
+  const controls = awake || controlFocused || asking
   const { compact } = useCompactLayout()
   const narrow = useNarrowPage()
   // The assistant works on the server, which does not know photos of the phone.
@@ -85,7 +88,7 @@ export function Slideshow({
     setView(WHOLE)
   }
   const wake = useCallback(() => {
-    setControls(true)
+    setAwake(true)
     setActivity((value) => value + 1)
   }, [])
 
@@ -105,10 +108,10 @@ export function Slideshow({
   }, [running, seconds, shownId, nextId])
 
   useEffect(() => {
-    if (!running || !controls) return
-    const timer = setTimeout(() => setControls(false), CONTROLS_MS)
+    if (!running || !awake || controlFocused) return
+    const timer = setTimeout(() => setAwake(false), CONTROLS_MS)
     return () => clearTimeout(timer)
-  }, [running, controls, activity])
+  }, [running, awake, controlFocused, activity])
 
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null
@@ -160,7 +163,9 @@ export function Slideshow({
   const handleKeyDown = (event: React.KeyboardEvent) => {
     // The shortcuts of the project are for the photos behind.
     event.stopPropagation()
-    wake()
+    // Remove inert before trapTab or the browser tries to focus a control.
+    if (event.key === 'Tab' && !controls) flushSync(wake)
+    else wake()
     if (event.ctrlKey || event.metaKey || event.altKey) return
     const onControl = (event.target as HTMLElement).closest('button, input')
     // There the arrow keys choose the time.
@@ -198,7 +203,7 @@ export function Slideshow({
       onPointerMove={(event) => {
         if (event.pointerType === 'mouse') wake()
       }}
-      className={`beside-assistant fixed inset-0 z-[70] bg-black text-white outline-none ${controls ? '' : 'cursor-none'}`}
+      className={`beside-assistant fixed inset-0 z-(--layer-popover) bg-photo-fullscreen text-on-photo outline-none ${controls ? '' : 'cursor-none'}`}
     >
       {mounted.map((photo) => {
         const shown = photo.id === current.id
@@ -215,7 +220,11 @@ export function Slideshow({
               next={shown ? neighbour(next) : null}
               onSwipe={(delta) => show(delta > 0 ? next : previous)}
               photoOnly={!controls}
-              onPhotoOnlyChange={(only) => (only ? setControls(false) : wake())}
+              onPhotoOnlyChange={(only) => {
+                if (!only) return wake()
+                if (controlFocused) dialogRef.current?.focus()
+                setAwake(false)
+              }}
               view={shown ? view : WHOLE}
               onViewChange={setView}
               controls={false}
@@ -225,7 +234,14 @@ export function Slideshow({
       })}
 
       <div
-        className={`safe-bottom safe-x absolute inset-x-0 bottom-0 z-10 transition-opacity ${controls ? '' : 'pointer-events-none opacity-0'}`}
+        inert={!controls}
+        onFocus={() => setControlFocused(true)}
+        onBlur={() => setControlFocused(false)}
+        onClick={(event) => {
+          // A click or tap on Play should let the controls fade again.
+          if (event.detail > 0) dialogRef.current?.focus()
+        }}
+        className={`safe-bottom safe-x absolute inset-x-0 bottom-0 z-10 transition-opacity focus-within:transition-none ${controls ? '' : 'pointer-events-none opacity-0'}`}
       >
         <div className="flex flex-wrap items-center justify-center gap-2 p-4">
           {several ? (

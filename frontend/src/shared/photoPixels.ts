@@ -2,6 +2,9 @@ import { useLayoutEffect, useState, type RefObject } from 'react'
 
 /* At 100 %, one pixel of the photo is exactly one pixel of the screen (PHOTO-11). */
 
+/** One step of the buttons, keys or mouse wheel on an open photo. */
+export const PHOTO_ZOOM_STEP = 1.2
+
 type Point = { x: number; y: number }
 type Size = { width: number; height: number }
 type Box = Size & { left: number; top: number }

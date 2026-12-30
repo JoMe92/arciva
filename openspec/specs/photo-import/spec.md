@@ -39,11 +39,23 @@ Every account SHALL be able to import a photo regardless of the photos of other 
 - **THEN** it is recognised as a duplicate of its own photo
 
 ### Requirement: Import where the photos are shown
-On phones, the photo grid of a project SHALL offer the import without changing the tab or scrolling.
+On phones and desktops the header SHALL offer import where available and name its destination. Files chosen from the library or the Projects page SHALL go to the library without assigning a project unless the user explicitly creates one when importing a memory card. Import from an open project SHALL add the photos to that project. An empty view SHALL offer the same destination and next step as its header.
 
 #### Scenario: Import into a project
-- **WHEN** a user opens a project on a phone
-- **THEN** an import button is visible above the photos
+- **WHEN** a user opens a project grid on a phone or desktop
+- **THEN** the header offers import without scrolling, opening a panel or changing tabs
+- **AND** the dialog names the project and lets the user review the photos before importing them
+
+#### Scenario: Start from Projects
+- **WHEN** a user opens the import menu beside "New project" or the add menu on a phone
+- **THEN** the entry names the library and explains that choosing files starts the import
+- **AND** choosing photos starts the import and opens the library
+
+#### Scenario: Library with a project filter
+- **WHEN** a user imports from the library with a project filter active
+- **THEN** the destination is still the library
+- **AND** with a mouse the dialog offers files and folders for review, even in a narrow window
+- **AND** on a touch device that can upload directly, choosing files starts the import immediately
 
 ### Requirement: Receive photos from other apps
 The installed app SHALL accept photos shared from other apps and SHALL ask for their destination before importing them. Photos that wait SHALL belong to the account that was logged in when they were shared, also after its login has expired, and MUST NOT be shown to another account. After a week, or when this account logs out, they SHALL be deleted.
@@ -71,6 +83,10 @@ The installed app SHALL accept photos shared from other apps and SHALL ask for t
 #### Scenario: Upload fails
 - **WHEN** the connection breaks during the import
 - **THEN** the photos that are missing stay on the page and can be tried again
+
+#### Scenario: An interrupted handoff
+- **WHEN** an older read finishes after a newer one or the phone fails to return or clear the waiting files
+- **THEN** the older result cannot replace the current batch, read errors offer retry and a failed cancellation preserves the destination and inputs
 
 ### Requirement: Capture date from the camera
 The capture date SHALL be the time at which the camera took the photo. The time of the last change SHALL only be used if the file has no other date.
@@ -123,6 +139,12 @@ On devices with a mouse, the library and projects SHALL import all photos, RAW f
 #### Scenario: Without one folder
 - **WHEN** a user takes out the folder "2026/05/Export"
 - **THEN** its files are not imported, and all others are
+
+#### Scenario: Several paths cannot be read
+- **WHEN** five files or folders cannot be read and the user adds another folder before importing
+- **THEN** the user can still see every unreadable path and how to try again
+- **AND** choosing a path again removes its warning if it can now be read
+- **AND** the readable photos can be imported without those that could not be read
 
 ### Requirement: Reading a folder is visible
 From the moment a folder is chosen or dropped, the import SHALL say that it is being read. Where the browser lets the page read folders, it SHALL do so itself, show how many files were found so far and in which folder it is, and offer to cancel. If the browser asks whether the page may view the files, the import SHALL say so and why before the folder is chosen, and show that it waits until the question is answered. Otherwise it SHALL explain that the browser reads the folder and then asks a question of its own. Large folders SHALL be listed without loading their photos; photos are loaded for the tiles that are shown.
@@ -219,6 +241,15 @@ The import SHALL go on while the user looks at photos or opens another page, and
 - **WHEN** a user closes the page while photos are being uploaded
 - **THEN** the browser asks before leaving
 
+#### Scenario: Keep importing in the desktop window
+- **WHEN** a user closes the window on Windows or Linux while it still has photos to upload, including while paused
+- **THEN** the window SHALL ask before closing, with keeping it open selected by default
+- **AND** dismissing the question leaves the same queue running or paused as before
+
+#### Scenario: Only processing remains
+- **WHEN** a user closes the desktop window after all photos have arrived
+- **THEN** processing on the server alone does not cause a question
+
 ### Requirement: Import queue
 While photos are uploaded, the header SHALL show how many are left. The user SHALL be able to open the queue, which shows how much is uploaded, how many photos the server still prepares, what is being sent, what comes next, each folder with its progress, and every photo that failed with its reason. The import SHALL be possible to pause, continue and stop. A library or project without photos SHALL show the progress of its import instead of saying that it is empty.
 
@@ -229,6 +260,15 @@ While photos are uploaded, the header SHALL show how many are left. The user SHA
 #### Scenario: See what waits
 - **WHEN** a user opens the queue while 8,900 of 9,000 photos wait
 - **THEN** it names this number and shows the progress of each folder
+
+#### Scenario: More rows than fit at first
+- **WHEN** an import has 201 folders and more than 100 failed uploads
+- **THEN** the queue lets the user reach each folder with its progress and each failed file with its relative path and reason
+
+#### Scenario: The last upload ends with failures
+- **WHEN** the upload ends and one or more files have failed
+- **THEN** the queue shows how many arrived, how many failed and "Try again", and never says that all arrived
+- **AND** trying again sends only the failed files and keeps the result visible while the queue is open
 
 #### Scenario: Pause
 - **WHEN** a user pauses the import
@@ -242,6 +282,11 @@ While photos are uploaded, the header SHALL show how many are left. The user SHA
 #### Scenario: Stop
 - **WHEN** a user stops the import
 - **THEN** the photos that wait are left out, and those that arrived stay
+
+#### Scenario: Hide the queue
+- **WHEN** the import is running or paused
+- **THEN** the queue explains that closing it leaves the import unchanged and offers "Hide queue" separately from "Stop import"
+- **AND** hiding it, pressing Escape or using the close button preserves the running or paused state
 
 ### Requirement: Space for more photos
 The settings SHALL show how much of the disk with the photos is used and free, and keep this current while they are open. They SHALL estimate how many more photos fit from the latest photos of the account with their previews, and SHALL NOT give a number if there are none. They SHALL warn when the disk is almost full.

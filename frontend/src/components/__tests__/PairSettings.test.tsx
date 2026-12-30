@@ -18,8 +18,8 @@ it('stacks pairs everywhere and loads the library again', async () => {
       <PairSettings />
     </QueryClientProvider>
   )
-  const toggle = screen.getByRole('switch', { name: 'Stack RAW and JPEG pairs' })
-  await waitFor(() => expect(toggle).toBeEnabled())
+  const toggle = await screen.findByRole('switch', { name: 'Stack RAW and JPEG pairs' })
+  expect(toggle).not.toBeChecked()
   fireEvent.click(toggle)
   await waitFor(() => expect(toggle).toBeChecked())
   expect(changePairSettings).toHaveBeenCalledWith({ stack_pairs: true })

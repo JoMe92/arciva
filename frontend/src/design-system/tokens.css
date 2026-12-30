@@ -10,6 +10,9 @@
   --color-surface-hover: var(--surface-hover);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
+  --color-field-border: var(--field-border);
+  --color-slider-track: var(--slider-track);
+  --color-slider-fill: var(--slider-fill);
   --color-focus: var(--focus);
   --color-primary: var(--primary);
   --color-primary-strong: var(--primary-strong);
@@ -31,6 +34,8 @@
   --color-on-photo: var(--on-photo);
   --color-photo-control: var(--photo-control);
   --color-photo-backdrop: var(--photo-backdrop);
+  --color-photo-ground: var(--photo-ground);
+  --color-photo-fullscreen: var(--photo-fullscreen);
 }
 
 @theme static {
@@ -71,6 +76,8 @@
   /* Heights of controls and bars, for example `h-control`. */
   --spacing-control: 2.75rem;
   --spacing-control-compact: 2.25rem;
+  /* Icon-only ratings still leave room for the photo with large text. */
+  --spacing-rating: 44px;
   --spacing-bar: 3.5rem;
   --spacing-bar-wide: 4rem;
 
@@ -82,10 +89,11 @@
   --duration-medium: 180ms;
   --duration-slow: 300ms;
 
-  /* The same in both themes: photos look best on a dark, neutral ground. */
+  /* Viewer bars and presentations stay dark even when the working ground is light. */
   --on-photo: #ffffff;
   --photo-control: rgb(0 0 0 / 0.6);
   --photo-backdrop: #161513;
+  --photo-fullscreen: #000000;
   --backdrop: rgb(0 0 0 / 0.4);
 
   /* What lies above what. Nothing in between: a new layer gets a name here. */

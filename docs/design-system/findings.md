@@ -6,11 +6,13 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 - **Guard:** the test that fails when it comes back. "Eye" means that only a person can see it.
 - A finding moves to [Repaired](#repaired) and keeps its number. No number is used again.
 - **Rule:** the number of the [rule](rules.md) that is broken, and the place where it is explained.
-- D60 to D81 come from a comparison of all screens in the code, in December 2026. They were read in the code, and samples of them were checked there. None was looked at on a screen yet.
+- D60 to D81 came from a comparison of all screens in the code in December 2026. That review did not include a visual check.
 - D186 to D201 and D205 to D209 come from a look at all screens outside of the edit panel on 27 December 2026, on six sizes, with the running application. Shared galleries, the page for visitors, the assistant and people were left out. D202 to D204 and D210 to D218 come from the reviews after it.
 - D280 to D285 come from the visitor review on 30 December 2026 at `9b7ddb3e5`. It used a test gallery on the development server and compared the first view at five sizes.
 
 ## Open
+
+All 37 findings left open by earlier reviews have moved to [Repaired](#repaired).
 
 ### Sharing a gallery
 
@@ -40,67 +42,168 @@ All six findings are open. The linked [cases](review-sharing.md#required-cases) 
 | D284 | Medium | When the cover failed to load, visitors saw a blank area with a broken image symbol and no way to retry | PHOTO-7 · [Cards and tiles](components.md#cards-and-tiles) | `VisitorPage.test.tsx` | Retry the failed preview and open the photo. |
 | D285 | Low | The visible label of the gallery comment field disappeared as soon as the visitor started typing | FORM-1, FORM-15 · [Fields](components.md#fields) | `VisitorPage.test.tsx`, Eye | Read the field label while typing. |
 
-### Earlier reviews
-
-| No. | Weight | What | Rule |
-| --- | --- | --- | --- |
-| D26 | Medium | A shared gallery does not say who shares it, and the open photo has no buttons for the next one | P8, INPUT-1 · [Feedback](patterns.md#feedback) |
-| D27 | Medium | The menu ⋮ of an open photo on a phone has 20 entries | MENU-5 · [Menu](components.md#menu): about 12 |
-| D29 | Medium | What is chosen among segments looks different in settings (filled), in a bar (sand) and in tabs (white) | FORM-5 · [Segments](components.md#segments) |
-| D30 | Medium | An open photo looks different in the library (black, own buttons) and in a project (gray, panels) | PHOTO-9 · [Photos](patterns.md#photos) |
-| D31 | Medium | "Analyze 729 photos from before" does not say how long it takes and how much of the plan it uses | AI-7 · [Suggestions of the AI](patterns.md#suggestions-of-the-ai) |
-| D33 | Low | "Comparing your photos…" shows no progress | FB-3 · [Progress](components.md#progress) |
-| D34 | Low | With a suggestion of the AI, the stars on a phone are 32 px wide, and the bar gets a second row | SPACE-2 · [Distances](foundations.md#distances) |
-| D36 | Low | Beside the assistant, a project of 1440 px has four columns, and the grid only two photos side by side | LAY-13 · [Layout](patterns.md#layout) |
-| D38 | Low | Outlines of fields and the track of the slider have a contrast of 1.4. A darker line would change the look everywhere, so this is undecided | KEY-8 · [Colours](foundations.md#colours) |
-| D40 | Low | Fields with 8 and 14 px radius in several dialogs | SHAPE-1 · [Fields](components.md#fields) |
-| D42 | Low | Older colours with a value behind the comma, buttons from single classes, levels as numbers | COL-2, BTN-2, SHAPE-3 · [Limits](#limits) |
-| D43 | Low | In the app for Android, a download that fails shows the alert of the system (`downloads.ts`) | FB-11 · [Feedback](patterns.md#feedback) |
-| D60 | Medium | Settings, the user guide and logging out are in a menu on the pages of the app and in a project, with a button for the settings where there is room, and missing in the editor of a collage. On a phone with an open photo, the guide and logging out are gone | SCREEN-2 · [Where things live](screens.md#where-things-live) |
-| D61 | Low | In the editor of a collage, "Export" stands behind the assistant, and on an upright phone the progress of an import has no place in the header | SCREEN-1 · [The frame](screens.md#the-frame) |
-| D62 | Medium | Filters are a popover in a project and on the page of projects, and a block above the photos in the library. The search is a field in the library and on the page of projects, and inside the filters in a project. The size of tiles is a slider in a project and fixed in the library | LAY-9 · [Not decided yet](screens.md#not-decided-yet) |
-| D63 | Medium | Choosing begins with "Select" in the library and the trash, and with nothing to see in a project on a desktop. The number of chosen photos has four places | SCREEN-4, SEL-7, BUILD-1 · [Where things live](screens.md#where-things-live) |
-| D64 | Medium | The arrows to the next photo have four places | SCREEN-7, PHOTO-9 · [Views that fill the window](screens.md#views-that-fill-the-window) |
-| D65 | Medium | The buttons zoom in steps of 1.5 in the library and 1.2 in a project. While comparing, the zoom is in the top row | INPUT-4, SCREEN-6 · [An open photo](interactions.md#an-open-photo) |
-| D66 | Medium | "Import" is in the header of the library, in the left panel of a project, above the grid on a phone, and in the menu beside "New project" on the page of projects. Some of them open the dialog, others the files of the device | SCREEN-3 · [Where things live](screens.md#where-things-live) |
-| D67 | Low | The same things in another order: "Info" and "Edit" as tabs, "Edit" and "Info" on a phone. The sections of the left panel and its rail. "Versions" among the tools. "Share gallery" and turning among the actions of the library | LAY-9, EDIT-7 · [Layout](patterns.md#layout) |
-| D69 | Low | The shared gallery, the bar for ratings and the slider for the size of tiles change with a width of their own. The assistant loses its word below 1180 px on a page and below 1400 px in a project | LAY-1 · [Layout](patterns.md#layout) |
-| D70 | Low | The page of projects scrolls as a whole and has no title on a phone. "Where else" and the page for shared photos set their own title and width | LAY-2, LAY-3 · [Layout](patterns.md#layout) |
-| D72 | Medium | Not as specified: the bar for chosen photos has turning inside "More". | KEY-6, SEL-7 · [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) |
-| D73 | Medium | A click on a photo chooses it in a project on a desktop, and opens it in the library and the trash. Escape and Delete also differ between them | SEL-1, INPUT-2 · [Not decided yet](interactions.md#not-decided-yet) |
-| D74 | Medium | Holding a finger on a photo opens a menu in a project on a wide touch screen | INPUT-3 · [A photo in a grid](interactions.md#a-photo-in-a-grid) |
-| D75 | Medium | On a phone, zooming and "Only the photo" only work with gestures, and so does the next photo in the library and in a project on its side | INPUT-1 · [Three ways in](interactions.md#three-ways-in) |
-| D76 | Medium | With a slider reached by Tab, the keys for ratings do nothing, but Delete still takes the photo out of the project. Escape in the field of a value ends the tool that is on, and the value is saved | INPUT-7, EDIT-4, EDIT-6 · [Keys](interactions.md#keys) |
-| D78 | Low | "Layers" has no "Reset". "Looks" has the picture "None" instead. The eye only shows a photo without a tool while it is held; only "Black & white" can stay switched off | EDIT-8 · [A slider](interactions.md#a-slider) |
-| D79 | Medium | While a tool is on, the arrow keys go to the next photo and end it. A tool stays on when its section is closed, and Escape then ends something that is not in sight. The marks of repairs are 28 and 18 px | EDIT-9, INPUT-6, INPUT-9 · [Tools on the photo](interactions.md#tools-on-the-photo) |
-| D80 | Medium | On a phone, the layers are in the last part, "Layers". The brush has no key for its soft edge | LAYER-1, LAYER-5 · [Layers and masks](interactions.md#layers-and-masks) |
-| D81 | Low | The list of keys behind `?` and the user guide differ: some keys are only in the guide, and the keys for a new project, for lines and for handles are in neither | KEY-5 · [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) |
-| D166 | High | In the desktop application, closing the window ends a running import without asking. A browser asks | DLG-4 · [Dialogs](patterns.md#dialogs) |
-| D206 | Medium | The button of the assistant appears after the page and moves its neighbours: 136 px on a page, 140 px in a project, 52 px on a phone. The last state of the AI could be remembered on the device | LAY-17 · [What stays in place](patterns.md#what-stays-in-place) |
-| D203 | Medium | "Copy edits", "Paste edits", "Pick" and "Reject" show only an icon | BTN-8 · [Icons](foundations.md#icons) |
-| D210 | Low | The library shows photos without their edits, while a project shows them with their edits | PHOTO-9 · [Photos](patterns.md#photos) |
-| D211 | Low | Without a connection, the looks and the albums say nothing about it | FB-16 · [Message](components.md#message) |
-| D212 | Low | "Export", "Add to project" and "Share gallery" open a dialog and have no "…" | MENU-3 · [Menu](components.md#menu) |
-
-### Why they are open
-
-What the reviews of December 2026 left open on purpose:
-
-- **D166:** Needs a question by the window of the desktop application itself, and a test on Windows and Linux.
-- **D203:** At 320 px, the row above the tools has no room for more words. In the bar for ratings, the words would take the room of the stars on a phone.
-- **D206:** The last state of the AI could be remembered on the device, so that the button is there at once. Not built yet.
-- **D210:** The library has no project whose edits it could show, and a photo can have other edits in each project.
-- **D211:** Found last. Only somebody who opens them for the first time without a connection notices it. `NoConnection.tsx` fits there as on the pages.
-- **D212:** Not decided. MENU-3 asks for the "…", but these are main actions, which have little room on a phone.
-
-Four more are not about the interface, and so have no number:
-
-- **Gray counts as red** in the renderer when single colours are changed, as HSL has no hue for gray. It stays, because photos that are edited already would look different.
-- **The first search for objects** in a photo takes about 22 seconds of the processor on a Raspberry Pi 5. After that, the answer is kept.
-- **"Auto" turns two narrow alleys** of the test photos to 0.7 to 2.7° beside what looks straight.
-- **After a crash of the browser,** a file that is imported again within ten minutes stands there twice: as the photo, and as a place "Not uploaded". The server cannot know earlier that nobody sends the first one any more. The place can be moved to the trash.
-
 ## Repaired
+
+### Full application review on 30 December 2026
+
+[Scope, evidence and limits](review-2026-12-30.md). Each rule links to the reproduction.
+
+| No. | Weight | What changed | Rule | Guard |
+| --- | --- | --- | --- | --- |
+| D320 | High | Choosing a project to move a chat to now waits for the destinations and retries a failed list. | [FB-14, FB-16, FB-18](audit-entry.md#findings) | `agent.test.tsx` |
+| D321 | Medium | When the last active chat is archived the list points to the archive. | [FB-19](audit-entry.md#findings) | `agent.test.tsx` |
+| D322 | High | Chat history and individual conversations distinguish waiting, failure and retry from a new chat. | [FB-14, FB-16](audit-entry.md#findings) | `agent.test.tsx` |
+| D323 | Medium | Each example attached to a message has a full removal target. | [SPACE-2, BTN-8](audit-entry.md#findings) | `agent.test.tsx` |
+| D324 | Medium | When copying a helper link, storage command or sign-in code fails, the text can be selected manually. | [FB-8, SAVE-4](audit-entry.md#findings) | `Devices.test.tsx`, `ai.test.tsx` |
+| D325 | Medium | A rejected password receives focus and its own error in both device dialogs. | [FORM-2, FORM-15](audit-entry.md#findings) | `Devices.test.tsx` |
+| D326 | Medium | Instructions for connecting a helper include the Server section of Settings. | [DLG-9, P8](audit-entry.md#findings) | `Devices.test.tsx`, Eye |
+| D330 | High | Removing a comparison pane keeps focus on its neighbour or closes the comparison when one photo remains. | [KEY-1, KEY-2, DLG-7](audit-editing.md#findings) | `CompareDialog.test.tsx` |
+| D331 | High | Saving a version waits for the name check and asks before replacing an existing version. | [P4, FB-16, SAVE-3](audit-editing.md#findings) | `VersionsTool.test.tsx` |
+| D332 | Medium | A late save leaves the next version name and current focus alone. | [SAVE-10, KEY-1](audit-editing.md#findings) | `VersionsTool.test.tsx` |
+| D333 | Medium | Keeping a version returns focus to its Delete action. | [KEY-1, KEY-3](audit-editing.md#findings) | `VersionsTool.test.tsx` |
+| D334 | High | Zoomed photos have direction buttons and scoped arrow keys. The compact comparison keeps removal actions clear. | [INPUT-1, INPUT-4, KEY-1](audit-editing.md#findings) | `ZoomablePhoto.test.tsx`, `CompareDialog.test.tsx`, Eye |
+| D335 | High | The lookup table requires a successful save of the current film profile. | [P7, SAVE-3, BUILD-8](audit-editing.md#findings) | `ColorProfiles.test.tsx` |
+| D336 | Medium | The same chart pair can be calculated again after a failure. | [FB-7, FB-16](audit-editing.md#findings) | `ColorProfiles.test.tsx` |
+| D337 | High | Removing both measurements of an exposure requires an explicit decision. | [UNDO-2, BTN-13](audit-editing.md#findings) | `ColorProfiles.test.tsx` |
+| D340 | High | A failed read of incoming shares offers a retry with the files still waiting. | [FB-16](audit-output.md#findings-and-reproduction) | `Share.test.tsx` |
+| D341 | High | An earlier share request cannot replace a newer batch. Lost-file reports survive. | [SEL-9, BUILD-8](audit-output.md#findings-and-reproduction) | `Share.test.tsx` |
+| D342 | Medium | Cancelling an incoming share blocks competing submissions and restores the destination on failure. | [P7, SAVE-3, SAVE-4](audit-output.md#findings-and-reproduction) | `Share.test.tsx` |
+| D343 | High | Gallery permissions stay fixed until the host answers. | [TRUST-2, SAVE-10](audit-output.md#findings-and-reproduction) | `Galleries.test.tsx` |
+| D344 | Medium | Draft creation keeps title and format together throughout the request. | [SAVE-10, P7](audit-output.md#findings-and-reproduction) | `Creations.test.tsx` |
+| D345 | High | A visitor’s name stays consistent with the first mark submitted under it. | [KEY-12, SAVE-10](audit-output.md#findings-and-reproduction) | `VisitorPage.test.tsx` |
+| D346 | High | Host settings cannot appear cancelled after a change has been sent. | [FB-13, SAVE-8](audit-output.md#findings-and-reproduction) | `GalleryHostSettings.test.tsx` |
+| D350 | High | Changing the comparison scope drops hidden matches from the answer and count. | [SEL-9](review-2026-12-30.md#library-and-navigation) | `things.test.tsx` |
+| D351 | Medium | People and match corrections keep the submitted selection stable and retryable. | [SEL-9, SAVE-10](review-2026-12-30.md#library-and-navigation) | `things.test.tsx` |
+| D352 | High | People and Trash retain earlier results and retry only the failed page. | [FB-16, FB-21](review-2026-12-30.md#library-and-navigation) | `things.test.tsx`, `Trash.test.tsx` |
+| D353 | High | Library, Similar and Trash report partial changes without offering to reverse the entire batch. | [P7, SEL-9, UNDO-1](review-2026-12-30.md#library-and-navigation) | `Library.test.tsx`, `Similar.test.tsx`, `Trash.test.tsx` |
+| D354 | Medium | All four draft editors expose a parent heading for their tools. | [KEY-7](review-2026-12-30.md#library-and-navigation) | `CreationEditor.test.tsx` |
+| D355 | Low | Both workspace splitters belong to the main landmark. | [KEY-7](review-2026-12-30.md#library-and-navigation) | `toolKeys.test.tsx` |
+| D356 | Medium | The name of a photo action includes its visible date and the filename. | [KEY-10](review-2026-12-30.md#library-and-navigation) | `things.test.tsx` |
+| D357 | High | Project history waits for confirmation and discards only the affected step after a partial change. | [SEL-9, UNDO-1](review-2026-12-30.md#library-and-navigation) | `compactSelectionKeys.test.tsx`, `useHistory.test.tsx` |
+| D358 | High | Sorting out a pair never offers to restore both files on a partial reply. | [SEL-9, UNDO-1](review-2026-12-30.md#library-and-navigation) | `SortOut.test.tsx` |
+| D359 | Medium | The accessible names of New, Assistant and Auto include the displayed words in German and English. | [KEY-10](review-2026-12-30.md#library-and-navigation) | `texts.test.ts`, `TopBar.test.tsx` |
+| D360 | Medium | Project tiles and photo controls expose counts, client information and ratings as descriptions. | [KEY-14, KEY-10](review-2026-12-30.md#library-and-navigation) | `ProjectTile.test.tsx`, `clientFeedback.test.tsx` |
+| D361 | Medium | A delayed chart read no longer implies the source photo is gone. The user can retry in the affected slot. | [FB-16, KEY-10](review-2026-12-30.md#library-and-navigation) | `ColorProfiles.test.tsx` |
+| D362 | Medium | Phone notification, lock, permission and download texts have native German resources. | [WORD-2](review-2026-12-30.md#library-and-navigation) | `test_translations.py`, Eye |
+| D363 | Medium | The locked screen allows scrolling to Unlock in short windows and at large text sizes. | [LAY-14, LAY-10](review-2026-12-30.md#library-and-navigation) | Eye |
+
+### Platform and trust review on 30 December 2026
+
+| No. | Weight | What changed | Rule | Guard |
+| --- | --- | --- | --- | --- |
+| D277 | Medium | Five paths forced smooth scrolling when revealing a control, opened group or selected thumbnail. They now read the motion preference on every jump, including after a change while editing. | KEY-9 · [Motion](foundations.md#motion) | `Sidebar.test.tsx`, `filmstrip.test.tsx`, Eye |
+| D278 | High | People and things described recognition as server-only. The empty state now mentions computers connected by the owner as helpers in both languages. | TRUST-1 · [AI and data](trust.md#ai-and-data) | `things.test.tsx` |
+| D279 | Medium | Guidance excluded all automatic analysis, consent prompts on update and translated messages. The rules now distinguish enabled analysis, separate phone consent and both interface languages. | AI-3, DLG-3, WORD-2 · [Trust](trust.md#ai-and-data) | `phoneConsent.test.tsx`, Eye |
+
+### 30 December 2026
+
+[Finding missing content](recovery.md) brings the cases together. The same count of zero had led to different advice for similar tasks and to identical advice for different problems.
+
+| No. | Weight | What changed | Rule | Guard |
+| --- | --- | --- | --- | --- |
+| D303 | High | People and things could invite someone to start recognition or name a person when all entries were hidden. The temporary switch explains the scope and the names of revealed links include their hidden state. | FB-19, KEY-12 · [Hidden and archived items](screens.md#hidden-and-archived-items) | `things.test.tsx` |
+| D304 | Medium | With every project archived, the page suggested creating a project. It now leads to the archive and explains how to bring one back. | FB-19 · [Hidden and archived items](screens.md#hidden-and-archived-items) | `ProjectIndex.test.tsx` |
+| D305 | High | At 360 × 640 with 200 % text the library hid the way out of a search behind navigation. The column can scroll past the controls and the result uses the space available. | LAY-10, FB-12 · [Keep the way back in reach](recovery.md#keep-the-way-back-in-reach) | Eye |
+| D286 | Medium | The German clear action ran past the right edge and squeezed the individual filters out of sight. A narrow strip keeps a named clear button and lets each filter scroll into reach. | FORM-10, LAY-14 · [Active filters](components.md#active-filters) | `ActiveFilters.test.tsx`, Eye |
+| D287 | Medium | Removing filters could leave keyboard focus on the document. The next filter, its neighbour at the end or the filter button now receives it, including after clearing an empty view. | KEY-13 · [Active filters](components.md#active-filters) | `ActiveFilters.test.tsx`, `Library.test.tsx`, `ProjectIndex.test.tsx`, `TopBar.test.tsx`, `openLargeProject.test.tsx` |
+| D288 | Medium | Projects repeated "Clear all" and photos gave no status when the last photos arrived. Both now use a single result pattern with a heading, a scoped action and a status for the message. | FB-20, LAY-19 · [Empty page](components.md#empty-page) | `NoResults.test.tsx`, `ProjectIndex.test.tsx` |
+| D289 | Medium | A retry could start a second request while the first was pending. The shared button shows progress and blocks duplicates until the request settles. | FB-16, BTN-5 · [Message](components.md#message) | `loadFailed.test.tsx` |
+| D290 | Medium | The gallery offered actions for missing content that did nothing. It now lets readers try the outcome, repeat it and compare six causes. The touch check also exercises the tab and the thumbnail choice individually. | BUILD-6 · [Try both sides of the action](recovery.md#try-both-sides-of-the-action) | `recoveryExample.test.tsx`, Audit |
+| D291 | Medium | A failed refresh replaced the people already on screen with an error. The last successful list and its visibility switch now remain usable during a retry. | FB-16, FB-18 · [Decide what to show](recovery.md#decide-what-to-show) | `things.test.tsx` |
+| D292 | Low | At 844 × 390 the final letter of “Farbprofile” stood alone below the rest. The landscape rail and the page inset share a width that fits the word. The audit reports words split inside a navigation label. | NAV-3, LAY-14 · [Navigation](components.md#navigation) | Audit, Eye |
+
+### 29 December 2026
+
+The [review of 29 December 2026](review-2026-12-29.md) covered the earlier findings and identified 47 more (D222 to D262, D264 to D266 and D300 to D302).
+
+| No. | Weight | What changed | Rule | Guard |
+| --- | --- | --- | --- | --- |
+| D26 | Medium | A shared gallery omitted the sender and visitors had no button for the next photo. The viewer now shows the sender when known and an arrow on each side, even on a phone. | P8, INPUT-1 · [Views that fill the window](screens.md#views-that-fill-the-window) | `VisitorPage.test.tsx` |
+| D27 | Medium | On a phone, the menu of an open project photo listed 20 commands. It now groups them under "Actions", "Photo info", "Share" and "Project". | MENU-5, MENU-6 · [Menu](components.md#menu) | `TopBar.test.tsx` |
+| D29 | Medium | Settings and toolbars marked a selected segment differently. Both now use the same fill and inner edge. Tabs still distinguish a change of panel. | FORM-5, FORM-6 · [Segments](components.md#segments) | `SegmentedChoice.test.tsx`, `choices.test.ts` |
+| D30 | Medium | The same photo had a black background in the library and a gray one in a project. The library, projects and comparisons now share the chosen neutral gray. "Only the photo" and slideshows use black. | PHOTO-9 · [Photos](patterns.md#photos) | `PhotoViewer.test.tsx`, `CompareDialog.test.tsx`, Eye |
+| D31 | Medium | Analyzing older photos gave no warning about time or plan use. Before starting, the user now sees where the photos go, how the plan applies and when estimates are unavailable. | AI-7 · [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | `ai.test.tsx` |
+| D33 | Low | In "Where else?", "Comparing your photos…" gave no sign of progress. Longer comparisons now show seconds elapsed. | FB-3 · [Progress](components.md#progress) | `things.test.tsx` |
+| D34 | Low | An AI suggestion shrank the stars on a phone to 32 px. It now sits above the ratings when space is tight. Each star keeps a 44 × 44 px target even when comparing four photos. | SPACE-2, SCREEN-5 · [Distances](foundations.md#distances) | `CullingBar.test.tsx`, `CompareDialog.test.tsx`, Eye |
+| D36 | Low | At 1440 px, opening the assistant left room for only two project photos per row. By default the panels now leave at least half the usable project width for photos. | LAY-13 · [Layout](patterns.md#layout) | `panelFit.test.ts`, Eye |
+| D38 | Low | Some field outlines and slider tracks had a contrast of 1.4 to 1. Both themes now give them at least 3 to 1 against their surroundings. | KEY-8 · [Colours](foundations.md#colours) | `designSystem.test.ts` |
+| D40 | Low | Dialog fields mixed 8 and 14 px corners. They now use the shared card radius, with round ends for search fields. | SHAPE-1 · [Fields](components.md#fields) | `structure.test.ts`, `designSystem.test.ts` |
+| D42 | Low | Older controls used hard-coded fallback colours, custom button styles and numbered levels. They now use shared colours, buttons and names for each level. | COL-2, BTN-2, SHAPE-3 · [Limits](#limits) | `rules.test.ts`, `designSystem.test.ts` |
+| D43 | Low | A failed Android download opened a system alert or failed silently. Arciva now reports the failure in the app and checks permission for mobile data again on retry. | FB-11, FB-7, SAVE-4 · [Sending and saving](patterns.md#sending-and-saving) | `native.test.tsx`, `largeFiles.test.tsx` |
+| D60 | Medium | The collage editor lacked Settings, the guide and "Log out". Draft editors now offer all three and save before opening Settings or logging out. For a project photo on a phone, the grid menu still holds the guide and "Log out". | SCREEN-2 · [Where things live](screens.md#where-things-live) | `CreationEditor.test.tsx`, `TopBar.test.tsx` |
+| D61 | Low | The collage editor put "Export" after the assistant and hid import progress on upright phones. Progress now stays in the header. "Export" comes before the assistant on a desktop and moves into the phone menu. | SCREEN-1, FB-5 · [Views that fill the window](screens.md#views-that-fill-the-window) | `CreationEditor.test.tsx` |
+| D62 | Medium | Filters, search and tile size differed between the library and projects. "Filters" now opens a popover or sheet, `/` focuses search, and both photo grids offer a size slider on wide screens and pinch on phones. | LAY-9 · [Search, filters and thumbnail size](screens.md#search-filters-and-thumbnail-size) | `Library.test.tsx`, `TopBar.test.tsx` |
+| D63 | Medium | The desktop project grid gave no visible way to select several photos. Every tile now has a selection circle and the count appears beside "Actions". | SCREEN-4, SEL-5, SEL-7 · [Project](screens.md#project) | `gridSelection.test.tsx`, `editSeveral.test.tsx` |
+| D64 | Medium | The arrows for changing photos appeared in four places. In the library and projects they now sit beside the position, below the photo on a desktop and in the header on a phone. | SCREEN-7, PHOTO-9, INPUT-1 · [Where things live](screens.md#where-things-live) | `PhotoViewer.test.tsx`, `leaveTool.test.tsx` |
+| D65 | Medium | Zoom buttons used a factor of 1.5 in the library and 1.2 in a project. Buttons and keys now use 1.2 in both and in comparisons. Desktop comparisons place zoom at the bottom right. | INPUT-4, SCREEN-6 · [An open photo](interactions.md#an-open-photo) | `ZoomControls.test.tsx`, `CompareDialog.test.tsx` |
+| D66 | Medium | Import moved between the header, side panel and grid and gave little clue where files would go. Each header or its menu now says whether photos go to the library or the current project. | SCREEN-3 · [Importing photos](screens.md#importing-photos) | `projectImport.test.tsx`, `Library.test.tsx`, `ProjectIndex.test.tsx` |
+| D67 | Low | Tools and actions changed order as panels folded or a phone replaced the desktop layout. "Info" now precedes "Edit", "Versions" precedes "Reset all", and "Share gallery" comes before turning photos wherever they appear together. | LAY-9, EDIT-7 · [Layout](patterns.md#layout) | `InspectorPanel.test.tsx`, `Sidebar.test.tsx`, `Library.test.tsx` |
+| D69 | Low | Galleries, ratings, tile size and the assistant changed layout at unrelated widths. They now share the same phone and desktop layouts and fit labels and controls to the room in each bar. | LAY-1 · [Layout](patterns.md#layout) | `useCompactLayout.test.ts`, `GalleryPage.test.tsx`, `CullingBar.test.tsx` |
+| D70 | Low | The Projects header scrolled away and the phone view lacked a title. Projects, "Where else?" and received photos now share the page frame, with one title on a phone and scrolling confined to the content. | LAY-2, LAY-3 · [Layout](patterns.md#layout) | `ProjectIndex.test.tsx`, `things.test.tsx`, `Share.test.tsx` |
+| D72 | Medium | In the library on a phone, "More" hid the commands for turning selected photos. "Turn" now opens the available directions directly from the selection bar. | SEL-7 · [Action bar](components.md#action-bar) | `ActionBar.test.tsx`, `Library.test.tsx` |
+| D73 | Medium | Escape left several photos selected and Delete could remove the whole group. On a desktop, a click selects in a project and opens in the library and trash. Escape keeps one selection in a project and clears it elsewhere. | SEL-1, INPUT-2 · [A photo in a grid](interactions.md#a-photo-in-a-grid) | `editSeveral.test.tsx`, `Library.test.tsx`, `Trash.test.tsx` |
+| D74 | Medium | Holding a finger on a project photo opened a menu on wide touch screens. A long press now selects the photo at any width. | INPUT-3 · [A photo in a grid](interactions.md#a-photo-in-a-grid) | `projectGridMenu.test.tsx` |
+| D75 | Medium | On a phone, some views required gestures to zoom, hide controls or move to the next photo. The library and projects now offer buttons for all three in both orientations. Even while a preview is missing the user can bring the controls back. | INPUT-1, INPUT-5 · [An open photo](interactions.md#an-open-photo) | `PhotoViewer.test.tsx`, `ZoomControls.test.tsx` |
+| D76 | Medium | Delete could remove a photo with focus on a slider, and Escape saved a typed value and ended the tool. Delete now leaves the photo in place and Escape discards the entry while keeping the tool open. | INPUT-7, EDIT-4, EDIT-6 · [Keys](interactions.md#keys) | `toolKeys.test.tsx` |
+| D78 | Low | Looks and layers lacked a reset beside their names. Resetting a look now works like choosing "None". Resetting a layer restores its values and preserves its mask and place. | EDIT-8, LAYER-7 · [A slider](interactions.md#a-slider) | `LayersTool.test.tsx`, `QuickFixPanel.test.tsx` |
+| D79 | Medium | Arrow keys could switch photos during an edit and closing the panel left the tool active. The keys now stay with the tool until it closes with its panel. Repair marks have 44 × 44 px targets. | EDIT-9, INPUT-6, INPUT-9 · [Tools on the photo](interactions.md#tools-on-the-photo) | `leaveTool.test.tsx`, `PhotoToolOverlay.test.tsx` |
+| D80 | Medium | The rules overlooked the last tab for layers on phones, and the mask brush lacked keys for softness. The rules now locate "Layers" and "Mask". Comma hardens the brush edge and period softens it. | LAYER-1, LAYER-5 · [Layers and masks](interactions.md#layers-and-masks) | `LayersTool.test.tsx`, `PhotoToolOverlay.test.tsx` |
+| D81 | Low | The guide and `?` disagreed and both omitted shortcuts. They now cover the same actions for the current page, tool and focus, including new projects, lines and handles. | KEY-5 · [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `shortcuts.test.ts`, `AppMenu.test.tsx` |
+| D166 | High | Closing the desktop window stopped a running import without asking. The window now asks before interrupting an active or paused upload. Cancelling leaves the work in place. | DLG-4 · [Dialogs](patterns.md#dialogs) | `test_window_close.py`, `ImportStatus.test.tsx`, Eye |
+| D203 | Medium | "Copy edits", "Paste edits", "Pick" and "Reject" showed icons alone. Each pair now shows words where both fit and keeps accessible names and tooltips in narrow bars. | BTN-8 · [Icons](foundations.md#icons) | `QuickFixPanel.test.tsx`, `CullingBar.test.tsx` |
+| D206 | Medium | The assistant appeared late and shifted nearby header buttons by up to 140 px. The header now reserves its space while the AI status loads. | LAY-17 · [What stays in place](patterns.md#what-stays-in-place) | `AppNav.test.tsx`, `TopBar.test.tsx` |
+| D210 | Low | The library showed a photo without its project edits and gave no reason. It now identifies the original and opens the same photo in the project the user chooses. | PHOTO-9 · [Photos](patterns.md#photos) | `PhotoViewer.test.tsx`, `openLargeProject.test.tsx` |
+| D211 | Low | Offline, missing looks and albums had no explanation. Both now say what is waiting, keep available entries usable and offer a retry after a load failure. | FB-16, FB-18 · [Progress](components.md#progress) | `LooksTool.test.tsx`, `Library.test.tsx` |
+| D212 | Low | The menu entries for exporting, adding to a project and sharing a gallery gave no sign of a further step. Entries that ask for input now end in "…" in both their text and accessible name. | MENU-3 · [Menu](components.md#menu) | `PhotoViewer.test.tsx`, `TopBar.test.tsx`, `Library.test.tsx` |
+| D222 | High | Sending a gallery selection just after choosing another photo could send the earlier selection to the photographer. "Send selection" now waits for all choices and stars to be saved and lets visitors retry failed changes. | SEL-9, SAVE-4, SAVE-8, FB-7, FB-8 · [Sending and saving](patterns.md#sending-and-saving) | `VisitorPage.test.tsx` |
+| D223 | High | While the trash was being emptied, "Cancel" still closed the dialog and deletion continued. Busy dialogs now disable the standard ways to close them. A separate stop action still works where available. | DLG-6, DLG-7, FB-13 · [Dialog](components.md#dialog) | `ModalShell.test.tsx` |
+| D224 | High | A phone exporting a JPEG offered settings it ignored, including PNG and watermarks. It now offers only settings and presets it can apply and restores the server choices on reconnection. | FORM-18, KEY-12, P5 · [One place for one thing](patterns.md#one-place-for-one-thing) | `ExportDialog.test.tsx` |
+| D225 | High | Opening the password field of a protected gallery and saving it blank removed protection. The gallery now keeps its password unless the owner explicitly replaces it or confirms removal. | FORM-17, FORM-18, BTN-4, P4 · [One place for one thing](patterns.md#one-place-for-one-thing) | `Galleries.test.tsx`, `test_galleries.py` |
+| D226 | High | The collage editor still showed "Saved" after an edit and lost the change on Back if saving failed. Drafts now show "Not saved" immediately. Leaving waits for the save or a choice to retry, keep editing or discard changes. | SAVE-3, SAVE-4, SAVE-7, DLG-4 · [Sending and saving](patterns.md#sending-and-saving) | `CreationEditor.test.tsx`, `BookEditor.test.tsx`, `FilmEditor.test.tsx` |
+| D227 | High | On Android, the backup page said "Everything is backed up" when the queue was empty even if uploads had failed or files were too large. Backup now separates failed, oversized and waiting files and reports missing access or counts. | P7, FB-8, SAVE-4 · [Sending and saving](patterns.md#sending-and-saving) | `BackupSettings.test.tsx` |
+| D228 | High | Opening Settings marked new devices as seen even when the user never scrolled to the device list. The notice now stays until every new device in the current list comes into view or the user confirms the login. | FB-10, FB-9 · [Feedback](patterns.md#feedback) | `GeneralSettingsDialog.test.tsx`, `accounts.test.tsx` |
+| D229 | Medium | Switching a panorama from "Automatic" to "Flat" and back too quickly enabled "Merge" with a broken preview. "Merge" now waits for the latest preview, and a retry keeps the chosen settings. | FB-7, FB-16, P7 · [Message](components.md#message) | `MergeDialog.test.tsx` |
+| D230 | High | In a narrow project grid, Ctrl+A followed by Delete could remove photos without showing selection marks or a count. Keyboard selection now shows ticks, a count and actions, even after resizing. | SEL-3, SEL-5, SEL-9, KEY-12 · [A photo in a grid](interactions.md#a-photo-in-a-grid) | `compactSelectionKeys.test.tsx` |
+| D231 | High | With "Edit all" on, opening a fourth photo outside a selection of three could leave the panel showing the wrong count. The count, sliders, looks, turns and resets now include the open photo exactly once. | EDIT-20, SEL-9 · [Exposure in a project](designing.md#exposure-in-a-project) | `editSeveral.test.tsx` |
+| D232 | High | If the chosen gallery disappeared while the list refreshed, adding photos could create a new shared gallery. The dialog now keeps the destination on retry and waits for another choice if that gallery disappears. | SEL-9, KEY-12, FB-16 · [Choosing](patterns.md#choosing) | `ShareGalleryDialog.test.tsx` |
+| D233 | High | The import queue said "All have arrived" after uploads failed and hid some failed files and folders in long lists. The queue now shows every failure and offers a retry. "Hide queue" leaves the import running, and "Stop import" skips files still waiting. | FB-7, FB-8, FB-13, SAVE-4, SAVE-6 · [Progress](components.md#progress) | `ImportStatus.test.tsx`, `ImportDialog.test.tsx` |
+| D234 | High | In a shared gallery, one press deleted a comment or reply for good without asking. A question now appears on the item with focus on "Keep". | P4, UNDO-2, BTN-13 · [Deleting and undoing](patterns.md#deleting-and-undoing) | `GalleryPage.test.tsx`, `VisitorPage.test.tsx` |
+| D235 | Medium | On a server that required a second factor, Settings still asked for a password and code to turn it off, then refused. The account page now explains the requirement and shows the current state in place of that action. | FORM-18, FORM-12 · [Checkbox and switch](components.md#checkbox-and-switch) | `accounts.test.tsx`, `test_accounts.py` |
+| D236 | Medium | After a wrong current password, the account form showed the error by the buttons and left focus there. The form now keeps the entries, puts the error beside the rejected field and focuses it. | FORM-2, FORM-15, SAVE-3 · [Fields](components.md#fields) | `accounts.test.tsx` |
+| D237 | Medium | After a network change, Settings told the owner to select "This home network" again, but pressing the selected option did nothing. The owner can now choose "Allow access on this network" and retry if needed. | FORM-9, SAVE-6, WORD-1 · [Option cards](components.md#option-cards) | `NetworkSettings.test.tsx` |
+| D238 | Medium | A failed settings request hid the download for all originals and made "Stack RAW and JPEG pairs" look off. Each setting now shows when it is loading, offline or unavailable, with a retry for the failed request alone. | FB-14, FB-16, FB-18 · [Progress](components.md#progress) | `GeneralSettingsDialog.test.tsx`, `PairSettings.test.tsx` |
+| D239 | High | On iPhone and iPad, logging in or creating the first account over an unencrypted home network showed no warning. Both forms now check the actual server address and warn above the submit button. | P3, FB-8 · [Message](components.md#message) | `accounts.test.tsx` |
+| D240 | Medium | Entering an invalid address in the German phone app showed an English error without returning focus to the address field. The app now translates the error, keeps the address and focuses the field. | WORD-2, FORM-2 · [Fields](components.md#fields) | `native.test.tsx` |
+| D241 | Medium | On first use, pressing Android Back on the server address form closed the app. Back now returns to the choice between phone and server and keeps the form open during a connection attempt. | P8, INPUT-6 · [Three ways in](interactions.md#three-ways-in) | `firstPage.test.tsx` |
+| D242 | High | When connecting another computer or storage, Arciva could give it an address that worked only in the iOS app or on the computer running Arciva. The dialog now gives the server’s network address or explains how to make it available. | P3, P8, DLG-9 · [Dialogs](screens.md#dialogs) | `Devices.test.tsx` |
+| D243 | Medium | Sharing a gallery link could fail silently, while failed shares of collages or social media images triggered an unwanted download. The user can now retry with the same content, copy the link or download the files. | FB-7, SAVE-4, SAVE-6 · [Sending and saving](patterns.md#sending-and-saving) | `ShareGalleryDialog.test.tsx`, `ExportCreationDialog.test.tsx`, `SocialMediaExportModal.test.tsx` |
+| D244 | Medium | Even with AI on, the comparison had no button to open the assistant on a touch screen. The comparison now offers a button that opens the assistant with the compared photos available on the server. | AI-5, INPUT-1, AI-9 · [Assistant](components.md#assistant) | `CompareDialog.test.tsx` |
+| D245 | Medium | After three seconds in a slideshow, the controls disappeared even when a button had keyboard focus. Tab and Shift + Tab now reveal the controls and keep them visible while a control has keyboard focus. | KEY-1, KEY-3, DLG-7 · [Controls on photos](components.md#controls-on-photos) | `Slideshow.test.tsx` |
+| D246 | Medium | When "Auto" or film development failed on some photos, the error disappeared and there was no way to retry just those photos. The alert now keeps "Try again" for missing results beside "Undo" for successful edits. | FB-7, SAVE-4, EDIT-13 · [Auto](interactions.md#auto) | `useAutoAdjust.test.tsx`, `film.test.tsx`, `editSeveral.test.tsx` |
+| D247 | Medium | At 390 × 844 px, the targets for entering exposure and the border size of a social media image measured only 22 × 32 and 33 × 32 px. The value, its field and the reset button now each have a separate 44 × 44 px touch target. | SPACE-2 · [Slider](components.md#slider) | `QuickFixSlider.test.tsx`, Eye |
+| D248 | Medium | The audit accepted blank grids, missed phone filters and colour tools and overlooked touch targets between 40 and 43 px. It now checks the expected view before each screenshot, includes 1024 px and flags touch targets below 44 px on either axis. | LAY-14, SPACE-2, KEY-12 · [Before you look](reviewing.md#before-you-look) | `audit.test.js` |
+| D249 | High | Doubling the browser font size while Arciva was open left parts of Projects and Library beyond the right edge even at 1440 px. The layout and header now respond to text size changes without waiting for a window resize. | LAY-14, LAY-1 · [Layout](patterns.md#layout) | `useCompactLayout.test.ts`, `AppNav.test.tsx`, Eye |
+| D250 | Medium | The design system gallery extended 77 px beyond a 360 px screen and 47 px beyond a 390 px screen. Examples now fit their cards, choices wrap and tabs have 44 px touch targets. | LAY-14, SPACE-2 · [Seeing it](README.md#seeing-it) | `design-system.js`, Eye |
+| D251 | Medium | On a desktop, a missing page and the empty page for importing shared files lacked a main heading. Both now keep one main heading as the content changes. | KEY-7, KEY-11 · [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `NotFound.test.tsx`, `Share.test.tsx` |
+| D252 | Medium | Some Linux fonts showed an empty box in place of a rating or suggestion star. The tile now draws the star, shows the number and includes the rating in the photo's accessible name. | ICON-1, ICON-4 · [Icons](foundations.md#icons) | `gridSelection.test.tsx`, `Similar.test.tsx` |
+| D253 | Medium | The visible ends of a choice group could be only 38 px high and narrow editor tabs only 39 px wide. Each option and tab now has its own 44 px touch target. | SPACE-2 · [Distances](foundations.md#distances) | `choices.test.ts`, Audit |
+| D254 | Medium | The assistant suggested the wrong colour keys and named controls that people could not find. It now uses the shortcuts and control names for the current view. | AI-11, KEY-5 · [Context and guidance](agents.md#context-and-guidance) | `test_agent_tools.py` |
+| D255 | Low | At 360 px with large German text, four destinations used the space reserved for three. Only a bar with three destinations now uses the larger labels. | NAV-1, LAY-14 · [Navigation](components.md#navigation) | `AppNav.test.tsx`, Eye |
+| D256 | Medium | At 1440 px the German project header left a single letter of the name beside the grid controls. At 360 px the name broke off mid-word. The header now makes room for the name before adding labels, with up to two lines on a phone. | LAY-11, LAY-14 · [Header](components.md#header) | `TopBar.test.tsx`, Eye |
+| D257 | High | Pick and Reject could disappear from the project bar as the window or the panels changed width. Both buttons keep their targets and show their labels when the pair has room. | SCREEN-5, SPACE-2 · [Project](screens.md#project) | `CullingBar.test.tsx`, Eye |
+| D258 | Medium | On a phone, the footer hid the background colours in the social media image dialog. In landscape it also cut off the last format. The compact view now shows all five ratios, the preview, background colours and the primary action together at the usual text size. | SCREEN-11, FORM-5, SPACE-2, LAY-14 · [Social media image](screens.md#social-media-image) | `SocialMediaExportModal.test.tsx`, `audit.test.js`, Audit |
+| D259 | Medium | Resizing a project panel with the arrows also moved to a different photo, dropped the selection and moved focus. The divider now keeps the keys even when closed. Both dividers move in the direction of the arrow, as when dragged. | SCREEN-9, INPUT-7 · [Panels](interactions.md#panels) | `toolKeys.test.tsx`, Eye |
+| D260 | Medium | On keyboards that use AltGr for square brackets, changing the brush size could hide the project overview. The mask and repair brushes now accept either form of AltGr. Alt with a bracket still controls the panel. | LAYER-5, INPUT-7 · [Layers and masks](interactions.md#layers-and-masks) | `toolKeys.test.tsx`, Eye |
+| D261 | High | In the draft editor at 360 px, Next page ran off the right edge. With 200% text and a notice, the preview disappeared and Redo was cut off even in a one-page collage. The controls now wrap and the preview shares a scroll area with settings when space runs out. | SCREEN-12, LAY-14 · [Draft editor](screens.md#draft-editor) | `CreationEditor.test.tsx`, `BookEditor.test.tsx`, Eye |
+| D262 | Medium | A photo on a page of a book had only 5 × 3 px to tap. Another item could cover it completely. Small and covered items can now be chosen by name. A tiny item has a single resize handle. Done returns focus to the page. | SCREEN-12, SPACE-2, INPUT-9 · [Draft editor](screens.md#draft-editor) | `CreationEditor.test.tsx`, Eye |
+| D264 | High | A failed check left the login form in place indefinitely, blocking the first account. Arciva now explains the failure and offers a retry. The check resumes when the connection returns. | SCREEN-13, FB-16, FB-18 · [Logging in](screens.md#logging-in) | `accounts.test.tsx`, Eye |
+| D265 | Low | At 360 px the phone cut off German page titles, including "Collagen, Bü…", even though a second line could fit. Page titles now wrap only when needed. A long gallery name can still end in an ellipsis. | LAY-4, LAY-11 · [Header](components.md#header) | `AppNav.test.tsx`, Eye |
+| D266 | Medium | On a phone with text at 200%, a draft name shrank to one letter and the details occupied ten lines. The list now switches to one column. The name can use two lines and the menu has its own space beside the details. | SCREEN-14, LAY-14, SPACE-2 · [Draft list](screens.md#draft-list) | `Creations.test.tsx`, Eye |
+| D300 | High | Closing Settings while turning on a second factor could dismiss the recovery codes before the user kept a copy. The dialog now waits for activation and stays open until the user chooses "I have kept them". | DLG-4, DLG-7, SAVE-3 · [Dialogs](patterns.md#dialogs) | `GeneralSettingsDialog.test.tsx` |
+| D301 | High | In a shared gallery, changing photos or closing the comments could erase an unfinished comment and its mark on the photo. The open gallery now keeps each draft with its photo, even if a reply arrives late. | DLG-4, SAVE-3 · [Dialogs](patterns.md#dialogs) | `VisitorPage.test.tsx` |
+| D302 | Medium | On a new server, a slow reply briefly showed "Log in" and asked password managers for the current password. The card now says what it is checking and waits for the server before showing any fields. | SCREEN-13, FB-14, FORM-3 · [Logging in](screens.md#logging-in) | `accounts.test.tsx`, Eye |
+
+### Earlier reviews
 
 | No. | Weight | What it was | Rule | Guard |
 | --- | --- | --- | --- | --- |
@@ -267,9 +370,18 @@ Four more are not about the interface, and so have no number:
 | D71 | Low | A collage had a button for deleting below its tile, while every other tile and row has a menu | LIST-2, MENU-1 · [Menu](components.md#menu) | `Creations.test.tsx` |
 | D263 | High | With Edit all, changing only a painted or detected mask could replace gradients on other photos | EDIT-20, SEL-9 · [Layers and masks](interactions.md#layers-and-masks) | `layerState.test.ts` |
 
+## Outside the interface
+
+Four observations have no finding number because they concern processing and storage.
+
+- **Gray counts as red** in the renderer when single colours are changed, as HSL has no hue for gray. It stays, because photos that are edited already would look different.
+- **The first search for objects** in a photo takes about 22 seconds of the processor on a Raspberry Pi 5. After that, the answer is kept.
+- **"Auto" turns two narrow alleys** of the test photos to 0.7 to 2.7° beside what looks straight.
+- **After a crash of the browser,** a file that is imported again within ten minutes stands there twice: as the photo, and as a place "Not uploaded". The server cannot know earlier that nobody sends the first one any more. The place can be moved to the trash.
+
 ## Which pull request repaired what
 
-For D186 to D219, which were repaired at the same time in many pull requests.
+The earlier work on D186 to D219 spanned several pull requests. The review of 29 December combines the remaining repairs and new findings in one pull request. To preserve numbers already published, including D280–D285 in the [visitor review](#shared-gallery-for-visitors), the draft findings D220, D221 and D263 from #677 now appear as D300, D301 and D302 respectively. The follow-up on missing content lists D267–D269 as D303–D305 and D270–D276 as D286–D292.
 
 | Pull request | Findings |
 | --- | --- |
@@ -299,6 +411,9 @@ For D186 to D219, which were repaired at the same time in many pull requests.
 | [#624](https://github.com/JoMe92/arciva/pull/624) | D217 |
 | [#625](https://github.com/JoMe92/arciva/pull/625) | D216 |
 | [#626](https://github.com/JoMe92/arciva/pull/626) | D218 |
+| [#677](https://github.com/JoMe92/arciva/pull/677) | [Review of 29 December 2026](#29-december-2026), [finding missing content](#30-december-2026) and [platform and trust](#platform-and-trust-review-on-30-december-2026) |
+| [#681](https://github.com/JoMe92/arciva/pull/681) | D263 |
+| [#684](https://github.com/JoMe92/arciva/pull/684) | D267 to D274 |
 
 ## Limits
 

@@ -46,7 +46,7 @@ function ConnectForm({ data }: { data: Helping }) {
         )}
       </p>
       <ol className="list-decimal space-y-1 pl-5 text-body">
-        <li>{t('Open the other Arciva, and there Settings → Devices → Show devices.')}</li>
+        <li>{t('Open the other Arciva, and there Settings → Server → Devices → Show devices.')}</li>
         <li>{t('Choose “Connect a computer”.')}</li>
         <li>{t('Enter here what it shows, or paste the link.')}</li>
       </ol>
@@ -160,7 +160,9 @@ function Connected({ data, onEnded }: { data: Helping; onEnded: (knows: boolean)
     {
       key: 'graphics',
       name: t('Use the graphics card'),
-      text: data.graphics ? card : t('Recognises people and things faster. It is tried with the first photo.'),
+      text: data.graphics
+        ? card
+        : t('Recognises people and things faster. It is tried with the first photo.'),
       checked: wanted.graphics ?? data.graphics,
     },
   ] as const

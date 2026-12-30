@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import People from '../../../pages/People'
 import Person from '../../../pages/Person'
@@ -12,6 +12,7 @@ import { ThemeProvider } from '../../../shared/theme'
 import { createDefaultFilters } from '../../hub/utils'
 import InThisPhoto from '../InThisPhoto'
 import RecognitionSettings from '../RecognitionSettings'
+import { SUBJECTS_KEY } from '../keys'
 import { shownFilters } from '../shownFilters'
 
 vi.mock('../../../shared/api/things')
@@ -67,9 +68,10 @@ function Library() {
 }
 
 function show(element: React.ReactNode, path = '/') {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <ThemeProvider>
-      <QueryClientProvider client={new QueryClient()}>
+      <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={[path]}>
           <Routes>
             <Route path="/" element={element} />
@@ -82,6 +84,7 @@ function show(element: React.ReactNode, path = '/') {
       </QueryClientProvider>
     </ThemeProvider>
   )
+  return client
 }
 
 beforeEach(() => {
@@ -154,12 +157,112 @@ describe('In this photo', () => {
 })
 
 describe('Where else', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    act(() => onlineManager.setOnline(true))
+  })
+
   const match = (id: string, values: { confirmed?: boolean; probable?: boolean }) => ({
     thing_id: id,
     asset: { asset_id: `photo-${id}`, original_filename: `${id}.jpg`, type: 'JPEG' as const },
     confirmed: false,
     probable: false,
     ...values,
+  })
+
+  it('shows elapsed time without claiming a share or announcing each tick (FB-3)', () => {
+    vi.useFakeTimers()
+    vi.mocked(api.fetchMatches).mockReturnValue(new Promise(() => {}))
+    show(null, '/where-else/bike')
+    const bar = screen.getByRole('progressbar', { name: 'Comparing your photos…' })
+    expect(bar).toHaveClass('progress-unknown')
+    expect(bar).not.toHaveAttribute('aria-valuenow')
+    expect(screen.queryByText('Not found anywhere else')).toBeNull()
+    act(() => vi.advanceTimersByTime(1000))
+    expect(screen.getByText('1 second elapsed')).toBeVisible()
+    act(() => vi.advanceTimersByTime(3000))
+    const elapsed = screen.getByText('4 seconds elapsed')
+    expect(elapsed.closest('[role="status"], [aria-live]')).toBeNull()
+  })
+
+  it('waits for the connection before comparing (FB-18)', async () => {
+    onlineManager.setOnline(false)
+    vi.mocked(api.fetchMatches).mockResolvedValue({ subject: null, matches: [] })
+    show(null, '/where-else/bike')
+    expect(screen.getByText('No connection')).toBeVisible()
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(api.fetchMatches).not.toHaveBeenCalled()
+    act(() => onlineManager.setOnline(true))
+    expect(await screen.findByText('Not found anywhere else')).toBeVisible()
+  })
+
+  it('replaces progress with a failure and only shows empty results after retry', async () => {
+    vi.mocked(api.fetchMatches)
+      .mockRejectedValueOnce(new Error('Unavailable'))
+      .mockResolvedValueOnce({ subject: null, matches: [] })
+    show(null, '/where-else/bike')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not compare the photos.')
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(screen.queryByText('Not found anywhere else')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Not found anywhere else')).toBeVisible()
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('includes the visible date and filename in the open action (KEY-10)', async () => {
+    const item = match('one', {})
+    vi.mocked(api.fetchMatches).mockResolvedValue({
+      subject: null,
+      matches: [{ ...item, asset: { ...item.asset, created_at: '2025-07-14T09:00:00Z' } }],
+    })
+    show(null, '/where-else/bike')
+    const open = await screen.findByRole('button', { name: /Show one\.jpg/ })
+    expect(open.textContent).toContain('2025')
+    expect(open).toHaveAccessibleName(`${open.textContent}, Show one.jpg`)
+  })
+
+  it('never applies an answer to a hidden comparison selection (SEL-9)', async () => {
+    vi.mocked(api.fetchMatches)
+      .mockResolvedValueOnce({ subject: null, matches: [match('one', {})] })
+      .mockResolvedValue({ subject: null, matches: [match('other', {})] })
+    show(null, '/where-else/bike')
+    fireEvent.click(await screen.findByRole('button', { name: 'Select one.jpg' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Compare with everything' }))
+    const next = await screen.findByRole('button', { name: 'Select other.jpg' })
+    expect(screen.queryByText('1 selected')).toBeNull()
+    fireEvent.click(next)
+    fireEvent.click(screen.getByRole('button', { name: 'The same' }))
+    await waitFor(() => expect(api.answerMatches).toHaveBeenCalledWith('bike', { same: ['other'] }))
+    expect(await screen.findByText('1 photo confirmed.')).toBeVisible()
+  })
+
+  it('keeps the submitted set intact while learning and keeps it for retry (SEL-9)', async () => {
+    vi.mocked(api.fetchMatches).mockResolvedValue({
+      subject: null,
+      matches: [match('one', {}), match('two', {})],
+    })
+    let fail!: (reason: Error) => void
+    vi.mocked(api.answerMatches).mockReturnValueOnce(
+      new Promise((_, reject) => {
+        fail = reject
+      })
+    )
+    show(null, '/where-else/bike')
+    const one = await screen.findByRole('button', { name: 'Select one.jpg' })
+    const two = screen.getByRole('button', { name: 'Select two.jpg' })
+    fireEvent.click(one)
+    fireEvent.click(screen.getByRole('button', { name: 'The same' }))
+    await waitFor(() => expect(api.answerMatches).toHaveBeenCalledOnce())
+    expect(two).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Select all' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Compare with everything' })).toBeDisabled()
+    fail(new Error('Unavailable'))
+    await waitFor(() => expect(two).toBeEnabled())
+    expect(one).toHaveAttribute('aria-pressed', 'true')
+    expect(two).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    expect(screen.queryByText('1 selected')).toBeNull()
   })
 
   it('separates what is certain, and learns from the answers', async () => {
@@ -174,6 +277,10 @@ describe('Where else', () => {
     })
     show(null, '/where-else/bike')
     const probable = await screen.findByRole('region', { name: 'Probably the same' })
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    const heading = screen.getByRole('heading', { level: 1 })
+    expect(heading).toHaveTextContent('Where else?')
+    expect(screen.getByRole('main')).toContainElement(heading.closest('header'))
     expect(screen.getByRole('region', { name: 'Confirmed' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Similar' })).toBeInTheDocument()
     fireEvent.click(within(probable).getByRole('button', { name: 'Select all' }))
@@ -191,11 +298,15 @@ describe('Where else', () => {
   })
 
   it('says when nothing is close enough, and compares with everything', async () => {
-    vi.mocked(api.fetchMatches).mockResolvedValue({ subject: null, matches: [] })
+    vi.mocked(api.fetchMatches)
+      .mockResolvedValueOnce({ subject: null, matches: [] })
+      .mockReturnValueOnce(new Promise(() => {}))
     show(null, '/where-else/bike')
     expect(await screen.findByText('Not found anywhere else')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Compare with everything' }))
     await waitFor(() => expect(api.fetchMatches).toHaveBeenCalledWith('bike', true))
+    expect(screen.getByRole('progressbar', { name: 'Comparing your photos…' })).toBeVisible()
+    expect(screen.queryByText('Not found anywhere else')).toBeNull()
   })
 })
 
@@ -228,10 +339,81 @@ describe('People and things', () => {
     expect(within(people).getAllByRole('link')).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: 'Show hidden' }))
     expect(within(people).getAllByRole('link')).toHaveLength(2)
+    expect(within(people).getByRole('link', { name: 'Ben, 3 photos, hidden' })).toBeVisible()
     fireEvent.click(screen.getByRole('link', { name: 'Who is this?, 3 photos' }))
     expect(await screen.findByRole('button', { name: 'Select one.jpg' })).toBeInTheDocument()
     expect(api.fetchSubjectPhotos).toHaveBeenCalledWith('group', 0)
   })
+
+  it('keeps the previous entries when refreshing fails, then updates on retry (FB-16)', async () => {
+    vi.mocked(api.fetchSubjects)
+      .mockResolvedValueOnce([subject('anna', { name: 'Anna' })])
+      .mockRejectedValueOnce(new Error('Lost connection'))
+      .mockResolvedValueOnce([subject('ben', { name: 'Ben' })])
+    const client = show(null, '/people')
+    const anna = await screen.findByRole('link', { name: 'Anna, 3 photos' })
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: SUBJECTS_KEY })
+    })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Lost connection')
+    expect(anna).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('link', { name: 'Ben, 3 photos' })).toBeVisible()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('mentions connected helpers before the user turns on recognition', async () => {
+    vi.mocked(api.getRecognition).mockResolvedValue({ ...STATE, people: false, things: false })
+    show(null, '/people')
+    expect(await screen.findByRole('heading', { name: 'Find people and things' })).toBeVisible()
+    expect(
+      screen.getByText(/on your server or on computers its owner has connected as helpers/)
+    ).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Open the settings' })).toBeVisible()
+    expect(api.switchRecognition).not.toHaveBeenCalled()
+  })
+
+  it('links to the library when there are no entries yet (FB-19)', async () => {
+    show(null, '/people')
+    const link = await screen.findByRole('link', { name: 'To the library' })
+    expect(link).toHaveAttribute('href', '/library')
+    expect(screen.queryByRole('button', { name: 'Show hidden' })).toBeNull()
+  })
+
+  it.each([true, false])(
+    'reveals hidden entries temporarily with recognition enabled = %s (FB-19)',
+    async (enabled) => {
+      vi.mocked(api.getRecognition).mockResolvedValue({
+        ...STATE,
+        people: enabled,
+        things: enabled,
+      })
+      vi.mocked(api.fetchSubjects).mockResolvedValue([
+        subject('ben', { name: 'Ben', hidden: true }),
+      ])
+      show(null, '/people')
+      const toggle = await screen.findByRole('button', { name: 'Show hidden', pressed: false })
+      const title = { name: 'All entries are hidden' }
+      expect(screen.getByRole('heading', title)).toBeVisible()
+      expect(screen.queryByText('Ben')).toBeNull()
+      expect(api.thingPicture).not.toHaveBeenCalled()
+      toggle.focus()
+      fireEvent.click(toggle)
+      expect(toggle).toHaveFocus()
+      expect(toggle).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.queryByRole('heading', title)).toBeNull()
+      expect(screen.getByRole('link', { name: 'Ben, 3 photos, hidden' })).toHaveAttribute(
+        'href',
+        '/people/ben'
+      )
+      fireEvent.click(toggle)
+      expect(toggle).toHaveFocus()
+      expect(toggle).toHaveAttribute('aria-pressed', 'false')
+      expect(screen.queryByText('Ben')).toBeNull()
+      expect(screen.getByRole('heading', title)).toBeVisible()
+      expect(api.changeSubject).not.toHaveBeenCalled()
+    }
+  )
 
   it('takes wrong photos out, and says what else has left', async () => {
     vi.mocked(api.fetchSubjectPhotos).mockResolvedValue(page({}))
@@ -273,6 +455,48 @@ describe('People and things', () => {
     await waitFor(() => expect(api.changeSubject).toHaveBeenCalledWith('group', { name: 'anna' }))
     // The page of the one they both are now.
     await waitFor(() => expect(api.fetchSubjectPhotos).toHaveBeenCalledWith('anna', 0))
+  })
+
+  it('retains the first faces when loading more fails and retries the failed page (FB-16)', async () => {
+    vi.mocked(api.fetchUnknownFaces)
+      .mockResolvedValueOnce(page({ subject: null, next_cursor: 3, total: 4 }))
+      .mockRejectedValueOnce(new Error('Unavailable'))
+      .mockResolvedValueOnce(page({ subject: null, photos: [photo('four')], total: 4 }))
+    show(null, '/people/unknown')
+    fireEvent.click(await screen.findByRole('button', { name: 'Select one.jpg' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    expect(screen.getByRole('button', { name: 'Select one.jpg' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    fireEvent.click(retry)
+    expect(await screen.findByRole('button', { name: 'Select four.jpg' })).toBeVisible()
+    expect(api.fetchUnknownFaces).toHaveBeenNthCalledWith(3, 3)
+    expect(screen.getByRole('button', { name: 'Select one.jpg' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('prevents a second selection from being cleared by a pending correction', async () => {
+    vi.mocked(api.fetchSubjectPhotos).mockResolvedValue(page({}))
+    let finish!: (result: { others: number }) => void
+    vi.mocked(api.answerPhotos).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve
+      })
+    )
+    show(null, '/people/group')
+    fireEvent.click(await screen.findByRole('button', { name: 'Select one.jpg' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Not this person' }))
+    const other = screen.getByRole('button', { name: 'Select two.jpg' })
+    await waitFor(() => expect(api.answerPhotos).toHaveBeenCalledOnce())
+    expect(other).toBeDisabled()
+    expect(screen.getAllByRole('button', { name: 'Select all' })[0]).toBeDisabled()
+    finish({ others: 0 })
+    await waitFor(() => expect(other).toBeEnabled())
   })
 
   it('names unknown faces, and loads more of them', async () => {

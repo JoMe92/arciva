@@ -54,6 +54,12 @@ A user SHALL be able to turn scans of color negatives, black and white negatives
 - **WHEN** a user selects 36 scans and chooses "Develop film scans"
 - **THEN** the progress is shown, each scan gets its own values, and one step undoes all of it
 
+#### Scenario: Analysis fails for some or all scans
+- **WHEN** an analysis request fails or the answer omits a scan
+- **THEN** an alert says how many scans could not be analysed and stays until the user acts or dismisses it
+- **AND** "Try again" analyses only those scans with the same film kind and the same choice of developing or cropping
+- **AND** if any scans changed, the alert says how many and also offers "Undo" for those changes
+
 #### Scenario: Selected photos are developed already
 - **WHEN** some of the selected photos are developed
 - **THEN** they stay as they are, and only the others are developed

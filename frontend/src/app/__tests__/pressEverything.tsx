@@ -99,9 +99,9 @@ async function pressEverything(path: string, first: string[], search: Search) {
     if (screen.queryByText('This page needs a server')) problems.add(`${after}: the page`)
     const named = namedServer()
     if (named) problems.add(`${after}: ${named}`)
-    // What is behind an error is not seen. A search by role would take as long as all the rest.
-    const texts = [...document.querySelectorAll('button')].map((button) => button.textContent)
-    if (texts.some((text) => text?.trim() === 'Reload')) problems.add(`${after}: an error`)
+    // PageBoundary replaces the main area on failure. Checking that area directly avoids
+    // computing the accessible name of every editor button after every action.
+    if (document.querySelector('main[role="alert"]')) problems.add(`${after}: an error`)
   }
   // Goes the same way again. Everything on it was looked at before, so it waits less.
   const start = async (way: string[], isNew = false) => {

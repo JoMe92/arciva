@@ -427,6 +427,27 @@ export function resizeItem<T extends CreationItem>(
   return { item: rounded(next, size.unit), guides }
 }
 
+export function itemName(item: CreationItem, names: Record<string, string>) {
+  return item.type === 'text'
+    ? t('Text: {value}', { value: item.text.split('\n')[0] || t('empty') })
+    : t('Photo: {value}', { value: names[item.asset_id] ?? t('missing') })
+}
+
+/** A free placement can leave too little of an item to select it reliably. */
+export function needsItemPicker(items: CreationItem[], size: CreationSize, pageWidth: number) {
+  const scale = pageWidth / size.width
+  return items.some(({ x, y, width, height }, index) => {
+    const left = Math.max(x, 0)
+    const top = Math.max(y, 0)
+    const right = Math.min(x + width, size.width)
+    const bottom = Math.min(y + height, size.height)
+    return (
+      (scale > 0 && Math.min(right - left, bottom - top) * scale < 44) ||
+      itemAt(items, (left + right) / 2, (top + bottom) / 2) !== index
+    )
+  })
+}
+
 /** The topmost item at a point, or -1. */
 export function itemAt(items: CreationItem[], x: number, y: number): number {
   for (let index = items.length - 1; index >= 0; index -= 1) {

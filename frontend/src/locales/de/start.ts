@@ -82,7 +82,6 @@ const texts: Texts = {
   'The server does not answer. The backup tries it again later.':
     'Der Server antwortet nicht. Die Sicherung versucht es später noch einmal.',
   'There are no photos in the chosen albums.': 'In den ausgewählten Alben sind keine Fotos.',
-  '{all} backed up.': '{all} gesichert.',
   '{done} of {all} backed up. Backing up now.': '{done} von {all} gesichert. Die Sicherung läuft.',
   '{done} of {all} backed up. {waiting} waiting.':
     '{done} von {all} gesichert. {waiting} in der Warteschlange.',
@@ -126,7 +125,6 @@ const texts: Texts = {
     '{value} bleiben, weil sie noch im Papierkorb von Arciva sind.',
   '1 photo or video': '1 Foto oder Video',
   '{count} photos and videos': '{count} Fotos und Videos',
-  'Deleting…': 'Wird gelöscht…',
   'Delete from this phone': 'Von diesem Handy löschen',
   'Photos that were backed up are deleted from this phone, and stay in Arciva. Right before, Arciva checks that the server still has each file.':
     'Gesicherte Fotos werden von diesem Handy gelöscht und bleiben in Arciva. Unmittelbar davor prüft Arciva, ob der Server jede Datei noch hat.',
@@ -180,8 +178,10 @@ const texts: Texts = {
     'Öffne diese Adresse im Browser des anderen Geräts und melde dich an:',
   'Tailscale does not run on this computer at the moment.':
     'Tailscale läuft auf diesem Computer gerade nicht.',
-  'This computer is not in the home network that you chose. To use another one, choose it again there.':
-    'Dieser Computer ist nicht in dem Heimnetz, das du ausgewählt hast. Wenn du ein anderes verwenden möchtest, wähle es dort noch einmal aus.',
+  'Other devices cannot reach Arciva. Connect to your home network or allow access here if you trust everyone on this network.':
+    'Andere Geräte können Arciva nicht erreichen. Verbinde dich mit deinem Heimnetz oder erlaube den Zugriff hier, wenn du allen in diesem Netzwerk vertraust.',
+  'Allowing access…': 'Zugriff wird eingerichtet…',
+  'Allow access on this network': 'Zugriff in diesem Netzwerk erlauben',
   // components/NewVersion.tsx
   'A new version of Arciva is ready.': 'Eine neue Version von Arciva ist bereit.',
   Later: 'Später',
@@ -241,6 +241,9 @@ const texts: Texts = {
   'Windows lets every account into {names}.': 'Windows gibt jedem Konto Zugriff auf {names}.',
   // components/PairSettings.tsx
   'RAW and JPEG': 'RAW und JPEG',
+  'Loading the RAW and JPEG setting…': 'Die Einstellung für RAW und JPEG wird geladen…',
+  'Could not load the RAW and JPEG setting. {message}':
+    'Die Einstellung für RAW und JPEG konnte nicht geladen werden. {message}',
   'Stack RAW and JPEG pairs': 'Paare aus RAW und JPEG stapeln',
   'Both files of a shot are shown as one photo, in the library and in all projects.':
     'Beide Dateien einer Aufnahme erscheinen als ein Foto, in der Mediathek und in allen Projekten.',
@@ -248,7 +251,6 @@ const texts: Texts = {
   '{name}, no picture yet': '{name}, noch kein Bild',
   'The picture of this photo is being prepared.': 'Dieses Foto wird gerade vorbereitet.',
   // components/PhotoWarnings.tsx
-  'Trying again…': 'Neuer Versuch…',
   // components/ProjectTile.tsx
   'Open {title}': '{title} öffnen',
   'Actions for {title}': 'Aktionen für {title}',
@@ -435,6 +437,8 @@ const texts: Texts = {
   'Empty fields stay as they are. The original files are not changed. The search finds this data, and exports contain it.':
     'Was du leer lässt, bleibt wie bisher. Die Originale bleiben unverändert. Die Suche findet diese Daten, und Exporte enthalten sie.',
   // components/modals/GeneralSettingsDialog.tsx
+  'Finish setting up the second factor under Account.':
+    'Schließe die Einrichtung des zweiten Faktors unter „Konto“ ab.',
   General: 'Allgemein',
   Account: 'Konto',
   Server: 'Server',
@@ -444,6 +448,9 @@ const texts: Texts = {
     'Übernimm deine Fotos aus Lightroom, Capture One, Apple Fotos, Google Fotos und anderen, mit Bewertungen, Stichwörtern, Alben und Bearbeitungen.',
   'Choose the app': 'App auswählen',
   'Download all originals': 'Alle Originale herunterladen',
+  'Loading the download size…': 'Größe des Downloads wird geladen…',
+  'Could not load the download size. {message}':
+    'Die Größe des Downloads konnte nicht geladen werden. {message}',
   'One ZIP archive with every photo of the library as it was imported, in a folder for each day. Your adjustments are not in it.':
     'Ein ZIP-Archiv mit allen Fotos der Mediathek, so wie sie importiert wurden, mit einem Ordner für jeden Tag. Deine Bearbeitungen sind nicht dabei.',
   '{n} photo, {value}': '{n} Foto, {value}',
@@ -576,6 +583,13 @@ const texts: Texts = {
   'Nothing is lost. Arciva goes on by itself as soon as the server answers again.':
     'Es ist nichts verloren. Arciva macht von selbst weiter, sobald der Server wieder antwortet.',
   // features/auth/AuthGate.tsx
+  'Checking for an existing account…': 'Arciva prüft, ob es schon ein Konto gibt…',
+  'Arciva will check for an account when the connection is back.':
+    'Sobald die Verbindung wieder da ist, prüft Arciva, ob es schon ein Konto gibt.',
+  'Arciva could not check for an existing account. Check your connection to the server.':
+    'Arciva konnte nicht prüfen, ob es schon ein Konto gibt. Prüfe die Verbindung zum Server.',
+  'A different server answered at this address. Check the address before choosing the server again.':
+    'Unter dieser Adresse hat ein anderer Server geantwortet. Prüfe die Adresse, bevor du den Server erneut auswählst.',
   'Authentication failed': 'Anmeldung fehlgeschlagen',
   'Log in': 'Anmelden',
   'Create the first account': 'Erstes Konto erstellen',
@@ -730,6 +744,8 @@ const texts: Texts = {
   'This deletes the account with all of its photos, {value}. It cannot be undone.':
     'Das löscht das Konto mit allen seinen Fotos, {value}. Das lässt sich nicht rückgängig machen.',
   'Accounts of this server': 'Konten dieses Servers',
+  'Loading the accounts…': 'Konten werden geladen…',
+  'Could not load the accounts. {message}': 'Die Konten konnten nicht geladen werden. {message}',
   'Only you can see this, because you set up the server. Every account has a library of its own, which nobody else sees.':
     'Nur du siehst das, weil du den Server eingerichtet hast. Jedes Konto hat seine eigene Mediathek, die niemand sonst sieht.',
   Locked: 'Gesperrt',
@@ -787,6 +803,15 @@ const texts: Texts = {
   '{n} page': '{n} Seite',
   '{n} pages': '{n} Seiten',
   // shared/downloads.ts
+  'Could not read the file. Export it again.':
+    'Die Datei konnte nicht gelesen werden. Exportiere sie erneut.',
+  'Saved “{name}” on this device.': '„{name}“ auf diesem Gerät gespeichert.',
+  'Could not save “{name}”. Allow Arciva to save files in the device settings.':
+    '„{name}“ konnte nicht gespeichert werden. Erlaube Arciva in den Geräteeinstellungen, Dateien zu speichern.',
+  'Could not save “{name}”. Check the free space on this device.':
+    '„{name}“ konnte nicht gespeichert werden. Prüfe den freien Speicherplatz auf diesem Gerät.',
+  'Could not start the download. Check your connection or try Wi-Fi.':
+    'Der Download konnte nicht starten. Prüfe deine Verbindung oder versuche es im WLAN.',
   'The file could not be saved.': 'Die Datei konnte nicht gespeichert werden.',
   // shared/gpsTrack.ts
   'This is not a GPX file.': 'Das ist keine GPX-Datei.',
@@ -844,19 +869,55 @@ const texts: Texts = {
   'The photo is no longer in this project.': 'Das Foto ist nicht mehr in diesem Projekt.',
   'A file of these edits is missing.': 'Eine Datei dieser Bearbeitungen fehlt.',
   // shared/shortcuts.ts
+  'Menu key': 'Menütaste',
+  'Shift + Home / End': 'Umschalt + Pos1 / Ende',
+  'Select to the first or last photo': 'Bis zum ersten oder letzten Foto auswählen',
+  'Shift + click': 'Umschalt + Klick',
+  'Select a range of photos': 'Alle Fotos dazwischen auswählen',
+  'Up / Down arrows': 'Pfeil oben / unten',
+  'Move between rows in the grid': 'Im Raster die Zeile wechseln',
+  'Move the layer by its handle': 'Ebene am Griff verschieben',
+  'Mask and repair tools': 'Werkzeuge für Masken und Retusche',
+  'Mask and repair handles': 'Griffe für Masken und Retusche',
+  'Place a new gradient or ellipse': 'Neuen Verlauf oder neue Ellipse platzieren',
+  'Go to the next handle': 'Zum nächsten Griff',
+  'Move the gradient, ellipse or repair source by its handle':
+    'Verlauf, Ellipse oder Retuschequelle am Griff verschieben',
+  'Move five times as far': 'Fünfmal so weit bewegen',
+  'Return to the tool': 'Zurück zum Werkzeug',
+  'Choosing a point on the photo': 'Punkt auf dem Foto wählen',
+  'Move the cross to an object or color': 'Fadenkreuz auf ein Objekt oder eine Farbe bewegen',
+  'Enter / Space': 'Eingabe / Leertaste',
+  'Choose the point under the cross': 'Punkt unter dem Fadenkreuz wählen',
+  'Lines in Geometry': 'Linien in „Geometrie“',
+  'Go to the next end of a line': 'Zum nächsten Linienende',
+  'Move the focused end': 'Fokussiertes Linienende verschieben',
+  'Remove the line with the focused end': 'Linie mit dem fokussierten Ende entfernen',
+  'Finish changing lines': 'Bearbeiten der Linien beenden',
+  'Before and after': 'Vorher und nachher',
+  'Side panels': 'Seitenleisten',
+  'Resize the panel at the focused divider':
+    'Breite der Leiste an der fokussierten Trennlinie ändern',
+  'Move the focused line between before and after':
+    'Fokussierte Trennlinie zwischen Vorher und Nachher verschieben',
+  'Hide or show the panel at the divider': 'Leiste an der Trennlinie ein- oder ausblenden',
+  'Color wheels': 'Farbräder',
   'With a layer chosen': 'Mit gewählter Ebene',
   'Brush for the mask': 'Pinsel für die Maske',
   'Take away from the mask with the brush': 'Mit dem Pinsel von der Maske wegnehmen',
   'Hold Alt': 'Alt halten',
-  'Change between adding and taking away': 'Zwischen Dazunehmen und Wegnehmen wechseln',
+  'While brushing, switch between adding and removing':
+    'Beim Malen zwischen Dazunehmen und Wegnehmen wechseln',
   'Show or hide the mask': 'Maske zeigen oder ausblenden',
   'Dodge & Burn: change between lightening and darkening':
     'Dodge & Burn: zwischen Aufhellen und Abdunkeln wechseln',
   'Smaller or larger brush, also for repairs': 'Pinsel kleiner oder größer, auch beim Retuschieren',
+  'Harder or softer edge of the mask brush': 'Kante des Maskenpinsels härter oder weicher',
   'Enter ¦ key': 'Eingabe',
   'Delete ¦ key': 'Entf',
   Edit: 'Bearbeiten',
   Export: 'Exportieren',
+  'Export…': 'Exportieren…',
   'Ctrl + A': 'Strg + A',
   'End the selection': 'Auswahl beenden',
   Esc: 'Esc',
@@ -872,8 +933,9 @@ const texts: Texts = {
   'Go to the library': 'Zur Mediathek',
   Everywhere: 'Überall',
   'Show the shortcuts of this page': 'Tastenkürzel dieser Seite anzeigen',
-  'Open or close the assistant, once it is switched on':
-    'Assistenten öffnen oder schließen, wenn er eingeschaltet ist',
+  'Open or close the assistant': 'Assistenten öffnen oder schließen',
+  'Assistant divider': 'Trennlinie des Assistenten',
+  'Set the smallest or largest width': 'Kleinste oder größte Breite einstellen',
   'Go to the archive': 'Zum Archiv',
   'Shift + F10': 'Umschalt + F10',
   'Open the menu of what has the focus': 'Kontextmenü des fokussierten Elements öffnen',
@@ -908,7 +970,9 @@ const texts: Texts = {
   'Open the photo in the grid': 'Foto im Raster öffnen',
   'Show the info of the photo': 'Infos zum Foto anzeigen',
   'Hold B': 'B halten',
-  'Show the photo without edits': 'Foto ohne Bearbeitungen anzeigen',
+  'With Photo selected, show the photo without edits':
+    'Bei ausgewähltem „Foto“ das Bild ohne Bearbeitungen zeigen',
+  'Export with no layer selected': 'Exportieren, wenn keine Ebene ausgewählt ist',
   'Show before and after side by side': 'Vorher und nachher nebeneinander anzeigen',
   'Mark lost highlights and shadows (with the histogram)':
     'Ausgefressene Lichter und zugelaufene Tiefen markieren (mit dem Histogramm)',
@@ -921,6 +985,7 @@ const texts: Texts = {
   'Remove pick and reject': '„Behalten“ oder „Aussortieren“ zurücknehmen',
   'Red, yellow, green, blue label': 'Farbmarkierung Rot, Gelb, Grün, Blau',
   'Select all photos in the grid': 'Alle Fotos im Raster auswählen',
+  'Return to one selected photo in the grid': 'Im Raster nur ein Foto ausgewählt lassen',
   'Compare two to four selected photos': 'Zwei bis vier ausgewählte Fotos vergleichen',
   'Stack the selected photos, with Shift dissolve the stack':
     'Ausgewählte Fotos stapeln, mit Umschalt den Stapel auflösen',
@@ -930,12 +995,15 @@ const texts: Texts = {
   'Copy edits and paste them to the selection':
     'Bearbeitungen kopieren und in die Auswahl einfügen',
   'Choose which edits to paste': 'Bearbeitungen zum Einfügen auswählen',
-  'Turn the selection to the right or left': 'Auswahl nach rechts oder links drehen',
+  'Turn right or left. In Edit, “Edit all” sets which photos turn.':
+    'Rechts oder links drehen. Im Reiter „Bearbeiten“ gilt der Schalter „Alle bearbeiten“.',
   'Undo edits, marks and stacks, with Shift redo':
     'Bearbeitungen, Markierungen und Stapel rückgängig machen, mit Umschalt wiederholen',
   'Remove the selection from the project': 'Auswahl aus dem Projekt entfernen',
   'Collages, books and films': 'Collagen, Bücher, Filme',
   'Go to the next photo or text': 'Zum nächsten Foto oder Text',
+  'Show the controls and move through them forwards or backwards':
+    'Bedienelemente einblenden und vorwärts oder rückwärts durchgehen',
   Arrows: 'Pfeiltasten',
   'Move what is chosen, with Shift ten times as far':
     'Ausgewähltes verschieben, mit Umschalt zehnmal so weit',
@@ -974,9 +1042,9 @@ const texts: Texts = {
   'Move it ten times as far': 'Zehnmal so weit bewegen',
   'Alt + arrow keys': 'Alt + Pfeiltasten',
   'Move the slider by a tenth of a step': 'Regler um einen Zehntelschritt bewegen',
-  'Remove the chosen point of a curve': 'Gewählten Punkt einer Kurve entfernen',
+  'Remove an inner point of the curve': 'Einen inneren Punkt der Kurve entfernen',
   'While cropping': 'Beim Zuschneiden',
-  'Move the frame': 'Rahmen verschieben',
+  'Move the focused frame': 'Fokussierten Rahmen verschieben',
   'Change the size of the frame': 'Größe des Rahmens ändern',
   'Crop the photo': 'Foto zuschneiden',
   'Comparing photos': 'Beim Vergleichen',

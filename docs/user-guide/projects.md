@@ -46,7 +46,7 @@ Type a part of the name in the search on the start page, or press `/` to get the
 
 Both appear once you have projects.
 
-As long as a search or a filter is active, a bar above the projects says so. It names every filter and how many projects are left. Tap a filter to remove only that one, or **Clear all** to see everything again.
+The bar above the projects shows your search, active filters and the number of matches. Swipe sideways to see more filters. Choose a filter to remove it. Focus moves to the next filter so you can keep going with the keyboard. **Clear all** at the end of the bar returns focus to **Filters**. In tight spaces this button appears as **All ×**.
 
 ## Open a large project
 
@@ -73,6 +73,8 @@ This does not replace a [backup of the whole server](../self-hosting.md#backup),
 ## Archive
 
 **Archive**, in the menu **⋮** on a project tile, hides a finished project from the start page. Its photos stay in the library, and nothing is deleted. **Undo** in the message takes it back. Later, open **Archive** at the top, or at the bottom on a phone, and choose **Unarchive** in the same menu.
+
+If you archive your last project, **Go to the archive** on the start page takes you straight to your projects.
 
 ## Delete
 

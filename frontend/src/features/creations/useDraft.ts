@@ -7,6 +7,8 @@ import {
   type CreationDocument,
 } from '../../shared/api/creations'
 import type { RequestError } from '../../shared/api/request'
+import { NO_CONNECTION } from '../../shared/api/send'
+import { useNoConnection } from '../../shared/hooks/useNoConnection'
 import { sameContent } from './document'
 import { t } from '../../shared/i18n'
 
@@ -44,16 +46,7 @@ export function reduce(state: State, action: Action): State {
   }
 }
 
-export type SaveState = 'saved' | 'saving' | 'conflict' | 'failed'
-
-/** Drafts that are still being saved after their page was left. */
-const leaving = new Map<string, Promise<unknown>>()
-
-/** Opens a draft, after what this device has changed in it before. */
-export async function openDraft(id: string): Promise<Creation> {
-  await leaving.get(id)
-  return fetchCreation(id)
-}
+export type SaveState = 'saved' | 'unsaved' | 'saving' | 'conflict' | 'failed'
 
 /** The content of an open draft, with undo. It saves itself. */
 export function useDraft(creation: Creation) {
@@ -66,25 +59,33 @@ export function useDraft(creation: Creation) {
   })
   const [photos, setPhotos] = useState<CreationAsset[]>(creation.photos)
   const [missing, setMissing] = useState<string[]>(creation.missing)
-  const [saveState, setSaveState] = useState<SaveState>('saved')
-  const [problem, setProblem] = useState<string | null>(null)
+  const [saved, setSaved] = useState(state.now)
+  const [saving, setSaving] = useState(false)
+  const [conflict, setConflict] = useState(false)
+  const [failure, setFailure] = useState<{ content: Content; message: string } | null>(null)
+  const offline = useNoConnection()
+  const problem = offline ? NO_CONNECTION : failure?.content === state.now ? failure.message : null
+  // Only the request waits. Undo can return to the confirmed version during that time.
+  const idle = state.now === saved ? 'saved' : problem !== null ? 'failed' : 'unsaved'
+  const saveState: SaveState = conflict ? 'conflict' : saving ? 'saving' : idle
 
   const latest = useRef(state.now)
-  const saved = useRef(state.now)
   const revision = useRef(creation.revision)
   const running = useRef<Promise<boolean> | null>(null)
-  const conflict = useRef(false)
 
   /** Whether everything is on the server afterwards. */
   const save = useCallback((): Promise<boolean> => {
     if (running.current) return running.current
+    if (conflict) return Promise.resolve(false)
+    if (latest.current === saved) return Promise.resolve(true)
     const work = async () => {
-      while (latest.current !== saved.current) {
-        if (conflict.current) return false
+      setSaving(true)
+      setFailure(null)
+      let confirmed = saved
+      while (latest.current !== confirmed) {
         // A title that is empty while it is written must not stop the rest.
         const content = latest.current
         const sent = { ...content, title: content.title.trim() || t('Untitled') }
-        setSaveState('saving')
         try {
           let answer: Creation
           try {
@@ -94,54 +95,55 @@ export function useDraft(creation: Creation) {
             // Perhaps it was this device, and only the answer got lost.
             answer = await fetchCreation(id)
             if (answer.title !== sent.title || !sameContent(answer.document, sent.document)) {
-              conflict.current = true
-              setSaveState('conflict')
+              setConflict(true)
               return false
             }
           }
           revision.current = answer.revision
-          saved.current = content
+          confirmed = content
+          setSaved(content)
           setPhotos(answer.photos)
           setMissing(answer.missing)
         } catch (error) {
-          setProblem(error instanceof Error ? error.message : t('Please try again.'))
-          setSaveState('failed')
+          setFailure({
+            content: latest.current,
+            message: error instanceof Error ? error.message : t('Please try again.'),
+          })
           return false
         }
       }
-      setSaveState('saved')
       return true
     }
     running.current = work().finally(() => {
       running.current = null
+      setSaving(false)
     })
     return running.current
-  }, [id])
+  }, [id, saved, conflict])
 
   useEffect(() => {
     latest.current = state.now
-    if (state.now === saved.current) return
+    if (saveState !== 'unsaved') return
     const timer = setTimeout(() => void save(), SAVE_AFTER_MS)
     return () => clearTimeout(timer)
-  }, [state.now, save])
+  }, [state.now, saveState, save])
 
   useEffect(() => {
+    if (saveState === 'saved') return
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
     const hidden = () => {
-      if (document.visibilityState === 'hidden') void save()
+      if (document.visibilityState === 'hidden' && saveState === 'unsaved') void save()
     }
     const online = () => void save()
+    window.addEventListener('beforeunload', warn)
     document.addEventListener('visibilitychange', hidden)
     window.addEventListener('online', online)
     return () => {
+      window.removeEventListener('beforeunload', warn)
       document.removeEventListener('visibilitychange', hidden)
       window.removeEventListener('online', online)
-      const last = save()
-      leaving.set(id, last)
-      void last.finally(() => {
-        if (leaving.get(id) === last) leaving.delete(id)
-      })
     }
-  }, [id, save])
+  }, [saveState, save])
 
   const change = useCallback((content: Partial<Content>, step: string | null = null) => {
     const next = { ...latest.current, ...content }

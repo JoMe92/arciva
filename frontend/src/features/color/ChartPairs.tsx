@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import LoadFailed from '../../components/LoadFailed'
+import DeleteQuestion from '../../components/DeleteQuestion'
 import { getAsset } from '../../shared/api/assets'
 import { withBase } from '../../shared/api/base'
 import type { ChartPair, ColorChart, FilmDocument } from '../../shared/api/colorProfiles'
@@ -40,7 +42,8 @@ function Slot({
   label: string
   onClick: () => void
 }) {
-  const { data } = useQuery({
+  const description = useId()
+  const { data, isError, refetch } = useQuery({
     queryKey: ['chart-photo', photoId],
     queryFn: () => getAsset(photoId!),
     enabled: Boolean(photoId),
@@ -48,37 +51,46 @@ function Slot({
     retry: false,
   })
   const thumb = withBase(data?.thumb_url)
+  const unavailable = filled && photoId && isError && !data
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={
-        filled
-          ? t('Change the photo: {label}', { label })
-          : t('Choose the photo: {label}', { label })
-      }
-      className={`flex min-w-0 flex-col overflow-hidden rounded-item border text-left ${
-        filled ? 'border-border bg-surface' : 'border-dashed border-border-strong bg-surface-subtle'
-      }`}
-    >
-      <span className="flex aspect-[3/2] w-full items-center justify-center bg-surface-muted text-footnote text-text-muted">
-        {thumb ? (
-          <img src={thumb} alt="" className="h-full w-full object-cover" />
-        ) : filled ? (
-          t('Chart read')
-        ) : (
-          t('Choose a photo…')
-        )}
-      </span>
-      <span className="block px-3 py-2">
-        <span className="block text-footnote font-semibold">{title}</span>
-        <span className="block truncate text-caption text-text-muted">
-          {filled
-            ? (data?.original_filename ?? t('The photo is gone, its colors are kept.'))
-            : t('Missing')}
+    <div role="group" aria-label={label} className="min-w-0 space-y-2">
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={
+          filled ? t('Change the photo: {label}', { label }) : `${t('Choose a photo…')} ${label}`
+        }
+        aria-describedby={description}
+        className={`choice-tile w-full ${filled ? '' : 'border-dashed border-border-strong bg-surface-subtle'}`}
+      >
+        <span className="flex aspect-[3/2] w-full items-center justify-center bg-surface-muted text-footnote text-text-muted">
+          {thumb ? (
+            <img src={thumb} alt="" className="h-full w-full object-cover" />
+          ) : filled ? (
+            t('Chart read')
+          ) : (
+            t('Choose a photo…')
+          )}
         </span>
-      </span>
-    </button>
+        <span className="block px-3 py-2">
+          <span className="block text-footnote font-semibold">{title}</span>
+          {!unavailable ? (
+            <span id={description} className="block truncate text-caption text-text-muted">
+              {!filled
+                ? t('Missing')
+                : !photoId
+                  ? t('The photo is gone, its colors are kept.')
+                  : (data?.original_filename ?? t('Reading the filename…'))}
+            </span>
+          ) : null}
+        </span>
+      </button>
+      {unavailable ? (
+        <LoadFailed onRetry={() => refetch()}>
+          <span id={description}>{t('Photo unavailable. Its colors are kept.')}</span>
+        </LoadFailed>
+      ) : null}
+    </div>
   )
 }
 
@@ -96,6 +108,8 @@ export function ChartPairs({
   onChange: (pairs: ChartPair[]) => void
 }) {
   const [task, setTask] = useState<Task | null>(null)
+  const [removing, setRemoving] = useState<ChartPair | null>(null)
+  const kept = useRef<ChartPair | null>(null)
   const titles = TITLES[source]
   // An empty one at the end is where the next exposure goes.
   const last = pairs.at(-1)
@@ -140,10 +154,16 @@ export function ChartPairs({
                     <span className="ml-2 font-normal text-text-muted">{stopsText(stops)}</span>
                   ) : null}
                 </h3>
-                {index < pairs.length ? (
+                {index < pairs.length && removing !== pair ? (
                   <button
                     type="button"
-                    onClick={() => onChange(pairs.filter((_, other) => other !== index))}
+                    ref={(button) => {
+                      if (button && kept.current === pair) {
+                        kept.current = null
+                        button.focus()
+                      }
+                    }}
+                    onClick={() => setRemoving(pair)}
                     aria-label={t('Remove exposure {value}', { value: index + 1 })}
                     className="btn btn--danger-plain btn--compact"
                   >
@@ -151,6 +171,27 @@ export function ChartPairs({
                   </button>
                 ) : null}
               </div>
+              {removing === pair ? (
+                <DeleteQuestion
+                  deleteLabel={t('Remove')}
+                  deleteName={t('Remove exposure {value}', { value: index + 1 })}
+                  onDelete={() => {
+                    setRemoving(null)
+                    onChange(pairs.filter((_, other) => other !== index))
+                  }}
+                  onKeep={() => {
+                    kept.current = pair
+                    setRemoving(null)
+                  }}
+                >
+                  {t(
+                    'Exposure {value} will be removed from this profile. The photos stay in your library.',
+                    {
+                      value: index + 1,
+                    }
+                  )}
+                </DeleteQuestion>
+              ) : null}
               <div className="grid max-w-lg grid-cols-2 gap-3">
                 {(['camera', 'picture'] as const).map((side) => (
                   <Slot

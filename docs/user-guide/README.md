@@ -24,6 +24,8 @@ Taking a photo out of a project therefore never deletes it. On a server, deleted
 
 ## Finding your way
 
+If you enlarge the text in your browser, Arciva adjusts the open page straight away. When the main navigation moves to the bottom, look for **Settings** and the other pages of the library in the **⋮** menu at the top right.
+
 | Place | What it is for |
 | --- | --- |
 | **Projects** (start page) | All projects, with a search and filters, and below them all your collages, books and films. |
@@ -58,7 +60,13 @@ Inside a project on a computer, the date filter, **Import**, **Overview** and th
 
 The menu **⋮** at the top right leads to this guide and to **Log out**. **Settings** is the button beside it. On a phone, the menu has the settings and, in the library, its other pages. In the app for Android, it also has [**This phone**](phone.md#back-up-the-photos-of-the-phone).
 
+With a project photo open on a phone, you can still open **Settings**. Go back to the grid for **User guide** and **Log out**.
+
+In a [collage, book or film](exporting.md#collages-books-and-films), all three are in **⋮** below the draft actions. The guide opens in a new tab. Arciva saves your draft before opening **Settings** or logging you out. If saving fails, you stay in the editor with your changes.
+
 ## Settings
+
+The **RAW and JPEG** switch appears once Arciva knows your choice. If you see **No connection**, Arciva loads missing settings when you are back online. If a section fails to load, choose **Try again** there. You can keep using the other settings.
 
 - **Appearance:** light, dark, or as your system is set.
 - **Language:** English or German, on this device. “Automatic” follows your browser. The page is loaded again after your changes are saved.
@@ -66,8 +74,8 @@ The menu **⋮** at the top right leads to this guide and to **Log out**. **Sett
 - **RAW and JPEG:** shows both files of a shot as one photo, see [RAW and JPEG pairs](choosing.md#raw-and-jpeg-pairs).
 - **Thumbnails:** small, medium or large, on phones. You can also pinch the grid.
 - **App lock:** only in the app for phones, see [Lock the app](phone.md#lock-the-app).
-- **Around an open photo:** light gray, gray or dark gray, or one that fits the theme. It has no colour, so that you see the colours of the photo as they are.
-- **Account:** change your password, turn on a [second factor](../self-hosting.md#second-factor), and see the devices that are logged in and what happened to your account.
+- **Around an open photo:** choose light gray, gray, dark gray or a gray that follows the theme. The same gray surrounds your photos in the library, in a project and when you compare them. **Only the photo** and the slideshow use black.
+- **Account:** change your password, turn on a [second factor](../self-hosting.md#second-factor), and see the devices that are logged in and what happened to your account. If you mistype your current password, the cursor returns to it. Your new password stays in the form. If the server requires a second factor, you see “On” and a message explaining why you cannot turn it off. When Arciva reports a new login, choose **Look at the devices**. The warning clears when you have seen all the new devices. If it also mentions a change such as a new password, it waits for **That was me**. **Ask me later** leaves it for your next visit.
 - **Accounts of this server:** only for the owner. Add an account for somebody else, lock or delete it, or set a new password. New accounts start with an empty library and do not see your photos.
 - **AI:** switch on descriptions, suggested ratings and the assistant, see [Suggestions and AI](suggestions.md#switch-on-the-ai).
 - **People and things:** finds what is in your photos, and where else it is, see [People and things](suggestions.md#people-and-things).

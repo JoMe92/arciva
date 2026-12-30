@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { t } from '../shared/i18n'
 
 /**
@@ -18,6 +18,18 @@ export default function LoadFailed({
   /** Only for the room around it. */
   className?: string
 }) {
+  const [retrying, setRetrying] = useState(false)
+  const pending = busy || retrying
+  const retry = () => {
+    const request = onRetry()
+    // Some views replace this message themselves. Others return the request and keep it here.
+    if (request instanceof Promise) {
+      setRetrying(true)
+      const done = () => setRetrying(false)
+      void request.then(done, done)
+    }
+  }
+
   return (
     <div
       role="alert"
@@ -26,11 +38,12 @@ export default function LoadFailed({
       <p className="min-w-0 flex-1 basis-48 break-words">{children}</p>
       <button
         type="button"
-        disabled={busy}
-        onClick={() => void onRetry()}
+        disabled={pending}
+        aria-busy={pending}
+        onClick={retry}
         className="btn btn--secondary"
       >
-        {t('Try again')}
+        {pending ? t('Trying again…') : t('Try again')}
       </button>
     </div>
   )

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -67,6 +67,29 @@ describe('Creations', () => {
     await waitFor(() => expect(vi.mocked(api.restoreCreation).mock.calls[0][0]).toBe('one'))
   })
 
+  it('gives long draft names two lines and keeps the full name on each link and menu', async () => {
+    const titles = ['Kleine Details am Meer im Sommer 2025', 'Kleine Details am Meer im Winter 2025']
+    vi.mocked(api.fetchCreations).mockResolvedValue(
+      titles.map((title, index) => ({ ...summary, id: String(index), kind: 'book', title }))
+    )
+    show(<Creations />)
+    const list = await within(screen.getByRole('main')).findByRole('list')
+    expect(list).toHaveClass('grid-cols-2', 'large-letters:grid-cols-1')
+    const tiles = within(list).getAllByRole('listitem')
+    for (const [index, title] of titles.entries()) {
+      const tile = within(tiles[index])
+      const link = tile.getByRole('link')
+      expect(link).toHaveAccessibleName(new RegExp(title))
+      expect(link).toHaveAttribute('href', `/creations/${index}`)
+      expect(within(link).getByText(title)).toHaveClass('line-clamp-2', 'wrap-anywhere')
+      const menu = tile.getByRole('button', { name: `Actions for ${title}` })
+      expect(link).not.toContainElement(menu)
+    }
+    fireEvent.click(screen.getByRole('button', { name: `Actions for ${titles[1]}` }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Open' }))
+    expect(await screen.findByText('The editor')).toBeInTheDocument()
+  })
+
   it('names the project of a draft', async () => {
     vi.mocked(api.fetchCreations).mockResolvedValue([
       { ...summary, kind: 'book', project_id: 'p1', project_title: 'Alps' },
@@ -105,6 +128,28 @@ describe('Creations', () => {
     expect(
       screen.getByText('Select the photos for it first, or start with an empty page.')
     ).toBeInTheDocument()
+  })
+
+  it('keeps the sent format visible while creating and unlocks it after failure', async () => {
+    let fail!: () => void
+    vi.mocked(api.createCreation).mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          fail = () => reject(new Error('Creation failed'))
+        })
+    )
+    show(<NewCreationDialog photos={[]} projectId="p" title="Trip" onClose={vi.fn()} />)
+    const format = screen.getByLabelText('Format')
+    fireEvent.change(format, { target: { value: 'a4' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+    await screen.findByRole('button', { name: 'Creating…' })
+    expect(format).toBeDisabled()
+    expect(screen.getByLabelText('Title')).toBeDisabled()
+    fail()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Creation failed')
+    expect(format).toBeEnabled()
+    expect(format).toHaveValue('a4')
+    expect(screen.getByLabelText('Title')).toHaveValue('Trip')
   })
 
   it('starts a draft with the chosen photos', async () => {

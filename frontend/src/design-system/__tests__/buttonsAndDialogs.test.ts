@@ -27,7 +27,7 @@ const FILES = [
   'components/FreeSpaceDialog.tsx',
   'components/NewVersion.tsx',
   'components/OwnerQuestions.tsx',
-  'components/StateHint.tsx',
+  'components/NoResults.tsx',
   'components/modals/ModalShell.tsx',
   'components/modals/ProjectFields.tsx',
   'components/modals/ProjectSettingsDialog.tsx',
@@ -71,17 +71,10 @@ const FILES = [
  */
 const OWN: Record<string, [count: number, why: string]> = {
   'components/modals/ProjectSettingsDialog.tsx': [1, 'the pictures to choose the cover from'],
-  'features/agent/AgentPanel.tsx': [
-    4,
-    'send and stop, which are filled circles in the field; the cross on an attached picture of 64 px; the examples, which are sentences of several lines',
-  ],
+  'features/agent/AgentPanel.tsx': [1, 'examples that span several lines'],
   'features/creations/PageOverview.tsx': [1, 'the picture of a page'],
   'features/hub/components/SimilarViewer.tsx': [1, 'the small pictures of the group'],
   'features/things/PhotoTile.tsx': [1, 'the tile of a photo'],
-  'features/workspace/components/CompareDialog.tsx': [
-    3,
-    'stars, pick and reject, which carry their colour as in the bar for ratings',
-  ],
   'features/workspace/components/LooksTool.tsx': [1, 'the picture of a look'],
   'pages/Similar.tsx': [2, 'the tile of a photo and its mark for selecting'],
 }
@@ -234,10 +227,7 @@ describe('buttons', () => {
   it('empty the filters quietly, and do not call it "Reset filters" (D100, D68)', () => {
     const old = Object.entries(SOURCES).filter(([, text]) => text.includes("'Reset filters'"))
     expect(old.map(([path]) => path)).toEqual([])
-    // The specifications `photo-library` and `project-photo-list` name "Clear all".
-    expect(source('components/ActiveFilters.tsx')).toMatch(
-      /className="btn btn--plain btn--compact whitespace-nowrap"\s*>\s*\{t\('Clear all'\)/
-    )
+    // ActiveFilters.test.tsx checks the name and style of the rendered "Clear all" button.
     expect(source('components/NoResults.tsx')).toMatch(
       /className="btn btn--plain">\s*\{t\('Clear filters'\)/
     )
@@ -269,9 +259,14 @@ describe('dialogs', () => {
     expect(done.filter((path) => /t\('Close'\)/.test(source(path)))).toEqual([])
     expect(done.filter((path) => /primaryLabel=\{t\('Done'\)\}/.test(source(path)))).toEqual([])
     const own = done.filter((path) => !/\n +done\n| done>/.test(source(path)))
-    // It says "Try again" while a change did not arrive.
-    expect(own).toEqual(['components/modals/ProjectSettingsDialog.tsx'])
+    // The form offers another try. A running import can be hidden without stopping it.
+    expect(own).toEqual([
+      'components/modals/ProjectSettingsDialog.tsx',
+      'features/hub/components/ImportQueueDialog.tsx',
+    ])
     expect(source(own[0])).toMatch(/className="btn btn--secondary"\s*>\s*\{[^}]*t\('Done'\)/)
+    expect(source(own[1])).toContain('done={!running}')
+    expect(source(own[1])).toContain("t('Hide queue')")
   })
 
   it('name the menu of a row after the row, and delete with the bin (MENU-11, MENU-1)', () => {

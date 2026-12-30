@@ -1,11 +1,13 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
+import CopyButton from '../../components/CopyButton'
 import HelpLink from '../../components/HelpLink'
 import ModalShell from '../../components/modals/ModalShell'
 import { createStorageCode, type StorageAgent } from '../../shared/api/homeStorage'
 import { useNow } from '../../shared/hooks/useNow'
-import { OwnPassword } from '../auth/AccountForm'
+import { ConnectionPassword } from '../auth/AccountForm'
 import CompareWords from './CompareWords'
+import { useServerAddress } from './useServerAddress'
 import { rich, count, t } from '../../shared/i18n'
 
 const LOOK_MS = 10_000
@@ -21,13 +23,13 @@ export default function ConnectStorageDialog({
   replaces?: string
   onClose: () => void
 }) {
-  const [copied, setCopied] = useState(false)
+  const { address, notice } = useServerAddress()
+  const shown = useRef<HTMLParagraphElement>(null)
   const now = useNow(LOOK_MS)
   /** What the words were before, as a replaced storage has the same number. */
   const [before] = useState(() => new Set(agents.map(({ words }) => words)))
   const make = useMutation({
     mutationFn: (password: string) => createStorageCode(password, replaces),
-    onSuccess: () => setCopied(false),
   })
   const code = make.data
   const arrived = code ? agents.find(({ words }) => words && !before.has(words)) : undefined
@@ -35,6 +37,14 @@ export default function ConnectStorageDialog({
   const title = old ? t('Replace {name}', { name: old.name }) : t('Connect a storage at home')
 
   if (arrived) return <CompareWords agent={arrived} onClose={onClose} />
+
+  if (!address) {
+    return (
+      <ModalShell title={title} onClose={onClose} done>
+        {notice}
+      </ModalShell>
+    )
+  }
 
   if (!code) {
     return (
@@ -67,18 +77,12 @@ export default function ConnectStorageDialog({
               'It gets the photos of all accounts of this server. Only connect a computer that belongs to you.'
             )}
           </p>
-          <OwnPassword autoFocus />
-          {make.error ? (
-            <p role="alert" className="field-error">
-              {make.error.message}
-            </p>
-          ) : null}
+          <ConnectionPassword error={make.error} clear={make.reset} />
         </form>
       </ModalShell>
     )
   }
 
-  const address = window.location.origin
   const command = `arciva storage connect --server ${address} --code ${code.code} --folder /photos`
   const minutes = Math.max(
     0,
@@ -97,23 +101,15 @@ export default function ConnectStorageDialog({
           {rich('Run this there, with the folder for the originals instead of <0>/photos</0>:', [
             <code />,
           ])}
-          <p className="mt-2 select-all break-words rounded-card border border-border bg-surface-subtle p-4 font-mono text-[13px]">
+          <p
+            ref={shown}
+            className="mt-2 select-all break-words rounded-card border border-border bg-surface-subtle p-4 font-mono text-[13px]"
+          >
             {command}
           </p>
-          {navigator.clipboard ? (
-            <button
-              type="button"
-              className="btn btn--secondary mt-2"
-              onClick={() =>
-                void navigator.clipboard.writeText(command).then(
-                  () => setCopied(true),
-                  () => setCopied(false)
-                )
-              }
-            >
-              {copied ? t('Copied') : t('Copy')}
-            </button>
-          ) : null}
+          <div className="mt-2">
+            <CopyButton text={command} shown={shown} label={t('Copy')} />
+          </div>
         </li>
         <li>{t('Both sides then show six words. Compare them.')}</li>
       </ol>

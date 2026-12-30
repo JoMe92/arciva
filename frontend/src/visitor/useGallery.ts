@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { t } from '../shared/i18n'
 import { ask, Refused, type Comment, type Gallery, type Photo, type Shape } from './api'
 
 const POLL_MS = 3000
@@ -13,11 +14,31 @@ const withPicks = (loaded: Gallery, now: Gallery | null): Gallery => {
   }
 }
 
+type Patch = Partial<Pick<Photo, 'chosen' | 'stars'>>
+type Mark = { number: number; patch: Patch } | { numbers: number[]; chosen: boolean }
+
+function applyMark(gallery: Gallery, mark: Mark): Gallery {
+  const numbers = new Set('numbers' in mark ? mark.numbers : [mark.number])
+  const patch = 'patch' in mark ? mark.patch : { chosen: mark.chosen }
+  return {
+    ...gallery,
+    photos: gallery.photos.map((photo) =>
+      numbers.has(photo.number) ? { ...photo, ...patch } : photo
+    ),
+  }
+}
+
 /** The gallery of a link, and everything a visitor can do with it. */
 export function useGallery(token: string) {
-  const [gallery, setGallery] = useState<Gallery | null>(null)
+  const [saved, setSaved] = useState<Gallery | null>(null)
   const [failure, setFailure] = useState<Refused | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [pending, setPending] = useState<Mark[]>([])
+  const [saveError, setSaveError] = useState<Refused | null>(null)
+  // A refusal rolls back only that request. A lost reply leaves the result unknown until retry.
+  const refused = saveError && saveError.status >= 400 && saveError.status < 500
+  const visible = refused ? pending.slice(1) : pending
+  const gallery = saved && visible.reduce(applyMark, saved)
+  const unsaved = pending.length > 0
   /** What waits for the name of the visitor. */
   const waiting = useRef<((named: boolean) => void) | null>(null)
   const [asksName, setAsksName] = useState(false)
@@ -26,7 +47,7 @@ export function useGallery(token: string) {
     () =>
       ask<Gallery>(token).then(
         (loaded) => {
-          setGallery((now) => withPicks(loaded, now))
+          setSaved((now) => withPicks(loaded, now))
           setFailure(null)
         },
         (reason: Refused) => setFailure(reason)
@@ -39,18 +60,28 @@ export function useGallery(token: string) {
 
   /** Grows with each change, so that an answer from before it is not shown. */
   const changes = useRef(0)
-  const waits = gallery?.complete === false
+  const waits = gallery?.complete === false && !unsaved && !asksName
   useEffect(() => {
     if (!waits) return
+    let loading = false
     const timer = window.setInterval(() => {
+      if (loading) return
+      loading = true
       const before = changes.current
       // If this fails, the next one tries again.
-      ask<Gallery>(token).then(
-        (loaded) => changes.current === before && setGallery((now) => withPicks(loaded, now)),
-        () => undefined
-      )
+      ask<Gallery>(token)
+        .then(
+          (loaded) => changes.current === before && setSaved((now) => withPicks(loaded, now)),
+          () => undefined
+        )
+        .finally(() => {
+          loading = false
+        })
     }, POLL_MS)
-    return () => window.clearInterval(timer)
+    return () => {
+      window.clearInterval(timer)
+      changes.current++
+    }
   }, [token, waits])
 
   const introduced = !!gallery?.me?.name
@@ -67,7 +98,7 @@ export function useGallery(token: string) {
       await ask(token, '/me', 'PUT', { name })
       // A choice without a name now belongs to this visitor, or to one who was faster.
       if (gallery?.me) await load()
-      else setGallery((now) => now && { ...now, me: { name, sent: false } })
+      else setSaved((now) => now && { ...now, me: { name, sent: false } })
     }
     setAsksName(false)
     waiting.current?.(name !== null)
@@ -75,73 +106,52 @@ export function useGallery(token: string) {
   }
 
   /** What is only for a download stays in this window. */
-  const pick = (numbers: ReadonlySet<number>, chosen: boolean) =>
-    setGallery(
-      (now) =>
-        now && {
-          ...now,
-          photos: now.photos.map((photo) =>
-            numbers.has(photo.number) ? { ...photo, chosen } : photo
-          ),
-        }
-    )
+  const pick = (numbers: number[], chosen: boolean) =>
+    setSaved((now) => now && applyMark(now, { numbers, chosen }))
 
-  /** Shows it at once, and takes it back if the host does not accept it. */
-  const mark = async (photo: Photo, patch: Partial<Pick<Photo, 'chosen' | 'stars'>>) => {
-    if (!gallery?.selection && patch.chosen !== undefined)
-      return pick(new Set([photo.number]), patch.chosen)
-    if (!(await named())) return
-    const next = { ...photo, ...patch }
-    const put = (value: Photo) =>
-      setGallery(
-        (now) =>
-          now && {
-            ...now,
-            photos: now.photos.map((other) => (other.number === photo.number ? value : other)),
-          }
-      )
-    setNotice(null)
+  // Both PUTs write the selection. Only one may be on its way, including during a retry.
+  const next = saveError ? undefined : pending[0]
+  // The single-photo endpoint replaces both fields. Fill in the other from the last confirmation.
+  const single = next && 'number' in next ? next : null
+  const photo = single && saved?.photos.find((item) => item.number === single.number)
+  const chosen = !!saved?.selection && (single?.patch.chosen ?? photo?.chosen)
+  const stars = single?.patch.stars ?? photo?.stars
+  useEffect(() => {
+    if (!next) return
+    const request =
+      'number' in next
+        ? ask(token, `/marks/${next.number}`, 'PUT', { chosen, stars })
+        : ask(token, '/marks', 'PUT', next)
+    request.then(
+      () => {
+        setSaved((now) => now && applyMark(now, next))
+        setPending((queue) => queue.slice(1))
+      },
+      (reason: Refused) => setSaveError(reason)
+    )
+  }, [token, next, chosen, stars])
+
+  const save = (change: Mark) => {
     changes.current++
-    put(next)
-    try {
-      await ask(token, `/marks/${photo.number}`, 'PUT', {
-        chosen: !!gallery?.selection && next.chosen,
-        stars: next.stars,
-      })
-    } catch (reason) {
-      put(photo)
-      setNotice((reason as Error).message)
-    } finally {
-      changes.current++
-    }
+    setPending((queue) => [...queue, change])
+  }
+  const mark = async (photo: Photo, patch: Patch) => {
+    if (!gallery?.selection && patch.chosen !== undefined) return pick([photo.number], patch.chosen)
+    if (!introduced && !(await named())) return
+    save({ number: photo.number, patch })
   }
 
   /** Many photos in one request. Resolves to those that changed. */
   const choose = async (numbers: number[], chosen: boolean): Promise<number[]> => {
-    if (gallery?.selection && !(await named())) return []
+    if (gallery?.selection && !introduced && !(await named())) return []
     const requested = new Set(numbers)
     const changing = (gallery?.photos ?? [])
       .filter((photo) => requested.has(photo.number) && photo.chosen !== chosen)
       .map(({ number }) => number)
     if (!changing.length) return []
-    const affected = new Set(changing)
-    if (!gallery?.selection) {
-      pick(affected, chosen)
-      return changing
-    }
-    setNotice(null)
-    changes.current++
-    pick(affected, chosen)
-    try {
-      await ask(token, '/marks', 'PUT', { numbers: changing, chosen })
-      return changing
-    } catch (reason) {
-      pick(affected, !chosen)
-      setNotice((reason as Error).message)
-      return []
-    } finally {
-      changes.current++
-    }
+    if (gallery?.selection) save({ numbers: changing, chosen })
+    else pick(changing, chosen)
+    return changing
   }
 
   /** True if the comment has arrived. */
@@ -149,20 +159,21 @@ export function useGallery(token: string) {
     if (!(await named())) return false
     const added = await ask<Comment>(token, '/comments', 'POST', { number, text, shape })
     changes.current++
-    setGallery((now) => now && { ...now, comments: [...now.comments, added] })
+    setSaved((now) => now && { ...now, comments: [...now.comments, added] })
     return true
   }
   const takeBack = async (comment: Comment) => {
     await ask(token, `/comments/${comment.id}`, 'DELETE')
     changes.current++
-    setGallery(
+    setSaved(
       (now) => now && { ...now, comments: now.comments.filter(({ id }) => id !== comment.id) }
     )
   }
   const send = async (message: string) => {
+    if (unsaved) throw new Error(t('Wait for your changes to be saved before sending.'))
     await ask(token, '/send', 'POST', { message })
     changes.current++
-    setGallery(
+    setSaved(
       (now) =>
         now && {
           ...now,
@@ -175,7 +186,9 @@ export function useGallery(token: string) {
     token,
     gallery,
     failure,
-    notice,
+    unsaved,
+    saveError,
+    retry: () => setSaveError(null),
     asksName,
     load,
     named,

@@ -47,7 +47,6 @@ const LATER =
 const PICTURES: Record<string, string> = {
   'features/color/ChartPhoto.tsx': 'the corners to drag on the photo',
   'features/creations/PageOverview.tsx': 'the picture of a page',
-  'features/workspace/ProjectWorkspace.tsx': 'the lines that make a panel wider',
 }
 
 describe('buttons without a word (BTN-8)', () => {

@@ -13,7 +13,12 @@ import { QuickFixPanel } from '../components/QuickFixPanel'
 import { hintOf } from '../layers/hints'
 import { useLayerKeys } from '../layers/useLayerKeys'
 import { useLocalEdits, type LocalEdits } from '../layers/useLocalEdits'
-import { createDefaultQuickFixState, createLayerLook, type QuickFixState } from '../quickFixState'
+import {
+  createDefaultQuickFixState,
+  createLayerLook,
+  showInBlackWhite,
+  type QuickFixState,
+} from '../quickFixState'
 import type { Layer } from '../layers/types'
 import { NEW_EDITS } from '../../../shared/api/newEdits'
 import { askLibraryFirst, type Answer } from '../../../shared/api/send'
@@ -85,6 +90,7 @@ function Page({
       selectionCount={1}
       cropping={false}
       local={working ? { ...edits, working } : edits}
+      versions={{ projectId: 'p', photoId: 'a', onApply: vi.fn() }}
       quickFixState={saved}
       onQuickFixChange={setSaved}
       onQuickFixGroupReset={vi.fn()}
@@ -164,6 +170,24 @@ it('asks what to edit, and the tool for it is ready', () => {
   expect(now.local.tool).toBeNull()
 })
 
+it.each([true, false])('reserves versions and reset for the whole photo (compact: %s)', (compact) => {
+  render(<Page compact={compact} layers={[]} />)
+  if (compact) openPart('Layers')
+  const actions = () => screen.queryAllByRole('button', { name: /^(Versions|Reset all)$/ })
+  expect(actions()).toHaveLength(2)
+  newLayer(/^Brush/)
+  if (compact) expect(actions()).toHaveLength(0)
+  else {
+    expect(actions()).toHaveLength(2)
+    for (const button of actions()) {
+      expect(button).toBeDisabled()
+      expect(button).toHaveAttribute('title', 'Only for the whole photo')
+    }
+  }
+  act(() => now.local.selectLayer(null))
+  expect(screen.getByRole('button', { name: 'Versions' })).toBeEnabled()
+})
+
 it('leaves the room below the list to the mask or to the sliders of the layer', () => {
   render(<Page layers={[]} />)
   const parts = () => screen.getAllByRole('tab').map(({ textContent }) => textContent?.trim())
@@ -189,7 +213,18 @@ it('leaves the room below the list to the mask or to the sliders of the layer', 
   newLayer(/^Whole photo/)
   expect(screen.getByRole('tab', { name: 'Light' })).toHaveAttribute('aria-selected', 'true')
   fireEvent.click(photo())
-  expect(parts()).toEqual(['Develop', 'Looks', 'Light', 'Color', 'Crop', 'Detail', 'Retouch'])
+  expect(parts()).toEqual(['Develop', 'Light', 'Color', 'Crop', 'Detail', 'Looks', 'Retouch'])
+})
+
+it('ends the mask tool when leaving its controls, keeping the layer and its gradient', () => {
+  render(<Page layers={[]} />)
+  newLayer(/^Gradient/)
+  expect(tool('Gradient')).toHaveAttribute('aria-pressed', 'true')
+  openPart('Light')
+  expect(now.local.tool).toBeNull()
+  expect(now.local.layer?.mask[0].type).toBe('linear')
+  openPart('Mask')
+  expect(tool('Gradient')).toHaveAttribute('aria-pressed', 'false')
 })
 
 it('waits for a tap before there is a layer for an object', () => {
@@ -309,6 +344,7 @@ it('has the mask as the first part on a phone too, and one press leads to it and
   const parts = () =>
     screen.getAllByRole('tab').map((tab) => tab.textContent?.replace(' changed', '').trim())
   expect(parts()).not.toContain('Mask')
+  expect(parts().at(-1)).toBe('Layers')
   openPart(/^Layers/)
   const tools = screen.getByRole('group', { name: 'Tools' })
   fireEvent.click(within(tools).getByRole('button', { name: /^Layers/ }))
@@ -420,6 +456,32 @@ it('changes the whole mask in the menu of a layer', () => {
   expect(now.state.layers[0].mask).toEqual([])
 })
 
+it.each([false, true])('resets only the values of one layer (compact: %s)', (compact) => {
+  const sky = layer('Sky', {
+    enabled: false,
+    opacity: 0.4,
+    mask: [{ type: 'brush', op: 'add', strokes: [stroke] }],
+  })
+  sky.look.exposure.exposure = 1
+  sky.look.color.saturation = 0.6
+  sky.look = showInBlackWhite(sky.look, true)
+  sky.look.blackWhite.red = 0.3
+  const sea = layer('Sea')
+  const photo = createDefaultQuickFixState()
+  photo.exposure.exposure = -1
+  render(<Page compact={compact} layers={[sky, sea]} photo={photo} />)
+  if (compact) openPart(/^Layers/)
+  const reset = within(list()).getByRole('button', { name: 'Reset values of layer “Sky”' })
+  expect(reset).toHaveAttribute('title', 'Reset values of layer “Sky”')
+  fireEvent.click(reset)
+  const look = createLayerLook()
+  look.blackWhite.enabled = true
+  look.blackWhite.aside = sky.look.blackWhite.aside
+  expect(now.state).toEqual({ ...photo, layers: [{ ...sky, opacity: 1, look }, sea] })
+  expect(onDeleted).toHaveBeenCalledWith('Values of layer “Sky” reset.', undefined)
+  expect(within(list()).queryByRole('button', { name: /^Reset values/ })).toBeNull()
+})
+
 it('says that a layer is gone, so that it can come back', () => {
   render(<Page layers={[layer('Sky')]} />)
   fromMenu('Sky', 'Delete layer')
@@ -457,6 +519,51 @@ it('has keys for the mask only while a layer is chosen', () => {
   expect(now.local.showMask).toBe(false)
   expect(page).toHaveBeenCalledTimes(1)
   window.removeEventListener('keydown', page)
+})
+
+it.each([true, false])('changes the soft edge while painting (compact: %s)', (compact) => {
+  render(<Page compact={compact} layers={[layer('Sky')]} />)
+  if (compact) openPart(/^Layers/)
+  choose('Sky')
+  press('b')
+  const brush = now.local.brush
+  const light = screen.getByRole('tab', { name: 'Light' })
+  fireEvent.click(light)
+  light.focus()
+  expect(press('.', light)).toBe(false)
+  expect(now.local.brush).toEqual({ ...brush, softness: 0.55 })
+  expect(now.local.paints).toBe(true)
+  expect(light).toHaveFocus()
+  expect(light).toHaveAttribute('aria-selected', 'true')
+  expect(now.state.layers[0].mask).toEqual([])
+
+  openPart('Mask')
+  const edge = screen.getByRole('slider', { name: 'Soft edge' })
+  expect(edge).toHaveAttribute('aria-valuetext', '55')
+  expect(edge).toHaveAttribute('aria-keyshortcuts', ', .')
+  expect(edge).toHaveAttribute('title', 'Soft edge (, / .)')
+  press(',')
+  expect(edge).toHaveAttribute('aria-valuetext', '50')
+})
+
+it('keeps the edge in range and leaves decimal marks to the number field', () => {
+  render(<Page layers={[layer('Sky')]} />)
+  choose('Sky')
+  expect(press(',')).toBe(true)
+  press('e')
+  const edge = screen.getByRole('slider', { name: 'Soft edge' })
+  fireEvent.change(edge, { target: { value: '2' } })
+  press(',')
+  expect(now.local.brush.softness).toBe(0)
+  fireEvent.change(edge, { target: { value: '99' } })
+  press('.')
+  expect(now.local.brush.softness).toBe(1)
+  expect(now.local.erase).toBe(true)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Soft edge 100, enter a number' }))
+  const field = screen.getByRole('textbox', { name: 'Soft edge value' })
+  expect(press(',', field)).toBe(true)
+  expect(now.local.brush.softness).toBe(1)
 })
 
 it('begins Dodge & Burn with one press, and changes between both halves', () => {

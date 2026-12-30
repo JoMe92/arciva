@@ -49,7 +49,9 @@ it('keeps the existing cloud controls when the app lacks the switch', async () =
   const places = within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('link')
   expect(places.map((link) => link.textContent)).toContain('Color profiles')
   expect(await screen.findByRole('searchbox', { name: 'Search photos' })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Import photos' })).toBeInTheDocument()
+  expect(
+    screen.getByRole('button', { name: 'Import photos into the library' })
+  ).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Folders' })).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
   expect(await screen.findByRole('menuitem', { name: /Log out/ })).toBeInTheDocument()

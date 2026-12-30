@@ -24,6 +24,7 @@ let groups: object
 let calls: [path: string, body: { asset_ids: string[]; keep?: boolean }][]
 let lists: { filters: { aiDiscards?: boolean }; cursor: number }[]
 let refuse: string | null
+let moved: number | undefined
 const PAGE = 100
 
 const group = (number: number) => ({ photos: number, bytes: number * 2 ** 20 })
@@ -39,6 +40,7 @@ beforeEach(() => {
   calls = []
   lists = []
   refuse = null
+  moved = undefined
   const gone = new Set<string>()
   vi.stubGlobal(
     'fetch',
@@ -55,7 +57,9 @@ beforeEach(() => {
         for (const id of body.asset_ids)
           if (back) gone.delete(id)
           else gone.add(id)
-        return Response.json({ changed: path === '/v1/assets/keep' ? body.asset_ids : 1 })
+        return Response.json({
+          changed: path === '/v1/assets/keep' ? body.asset_ids : (moved ?? body.asset_ids.length),
+        })
       }
       if (path === '/v1/image-hub/assets') {
         const cursor = Number(url.searchParams.get('cursor') ?? 0)
@@ -225,6 +229,19 @@ it('brings a photo back that the server does not take', async () => {
   expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
 })
 
+it('does not undo a decision for a whole pair after only one file moved (SEL-9)', async () => {
+  photos = [{ id: 'raw', pair: 'p' }, { id: 'jpg', pair: 'p' }, { id: 'next' }]
+  moved = 1
+  await openGroup('Screenshots')
+  await shown('raw')
+  press('ArrowDown')
+  expect(await screen.findByRole('alert')).toHaveTextContent('The list changed.')
+  await shown('next')
+  expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+  press('z', { ctrlKey: true })
+  expect(calls).toEqual([['/v1/trash', { asset_ids: ['raw', 'jpg'] }]])
+})
+
 it('moves both files of a pair, and skips photos that only the phone has', async () => {
   photos = [
     { id: 'here', onPhone: true },
@@ -259,6 +276,7 @@ it('follows the finger up and down', async () => {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400)
   await openGroup()
   await shown('a')
+  expect(screen.getByTestId('photo-area')).toHaveClass('bg-photo-ground')
   const pointer = (type: 'pointerDown' | 'pointerMove' | 'pointerUp', y: number) => {
     const area = screen.getByTestId('photo-area')
     const event = createEvent[type](area, { button: 0 })

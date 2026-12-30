@@ -6,7 +6,7 @@ import { AI_KEY } from '../../features/ai/useAi'
 import type { Gallery } from '../../shared/api/galleries'
 import { ThemeProvider } from '../../shared/theme'
 import { DEFAULT_WIDTH, setAgentSplit, setAgentWidth } from '../../features/agent/agentSize'
-import { setAgentOpen } from '../../features/agent/agentStore'
+import { forgetRequests, setAgentNews, setAgentOpen } from '../../features/agent/agentStore'
 import { AppHeader, BottomNav } from '../AppNav'
 
 const mocks = vi.hoisted(() => ({ compact: false }))
@@ -18,6 +18,24 @@ vi.mock('../../features/auth/AuthContext', () => ({
   useAuth: () => ({ user: { email: 'jo@example.com' }, logout: vi.fn() }),
 }))
 
+function renderHeader(
+  client: QueryClient,
+  path: string,
+  actions?: React.ReactNode,
+  title = 'A page'
+) {
+  return render(
+    <ThemeProvider>
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[path]}>
+          <AppHeader title={title}>{actions}</AppHeader>
+          {mocks.compact ? <BottomNav /> : null}
+        </MemoryRouter>
+      </QueryClientProvider>
+    </ThemeProvider>
+  )
+}
+
 function show(path: string, news: boolean[] = [], enabled = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   client.setQueryData(
@@ -25,16 +43,7 @@ function show(path: string, news: boolean[] = [], enabled = false) {
     news.map((selection_new) => ({ selection_new }) as Gallery)
   )
   client.setQueryData(AI_KEY, { installed: true, enabled })
-  render(
-    <ThemeProvider>
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={[path]}>
-          <AppHeader title="A page" />
-          {mocks.compact ? <BottomNav /> : null}
-        </MemoryRouter>
-      </QueryClientProvider>
-    </ThemeProvider>
-  )
+  renderHeader(client, path)
 }
 
 beforeEach(() => {
@@ -156,6 +165,16 @@ it.each([false, true])('names the place of the page for screen readers (phone: %
   expect(within(main).getAllByRole('link', { current: true })).toHaveLength(1)
 })
 
+it('lets the phone heading wrap before shortening it beside the actions (LAY-11)', () => {
+  mocks.compact = true
+  const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } })
+  const title = 'Collagen, Bücher, Filme'
+  renderHeader(client, '/creations', <button type="button">New</button>, title)
+  const heading = screen.getByRole('heading', { level: 1, name: title })
+  expect(heading).toHaveClass('line-clamp-2', 'wrap-anywhere', 'whitespace-normal')
+  expect(heading).not.toHaveClass('truncate')
+})
+
 it('offers the pages below the projects in the menu of a phone', () => {
   mocks.compact = true
   show('/')
@@ -169,6 +188,10 @@ it('offers the pages below the projects in the menu of a phone', () => {
     'Archive',
     'Color profiles',
   ])
+  for (const link of places) {
+    expect(link).toHaveClass('bar-word')
+    expect(link).not.toHaveClass('bar-word--few')
+  }
 })
 
 it.each([false, true])('tells about a selection that has arrived (phone: %s)', (compact) => {
@@ -186,6 +209,67 @@ it.each([false, true])('has a word on each button where there is room (AI: %s)',
   expect(words).toEqual(['Assistant', 'Settings'])
 })
 
+it.each([true, false])(
+  'keeps Add in place as the AI status arrives (phone: %s, LAY-17)',
+  async (compact) => {
+    mocks.compact = compact
+    const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } })
+    renderHeader(client, '/', <button type="button">Add</button>)
+    const add = screen.getByRole('button', { name: 'Add' })
+    add.focus()
+    const space = add.nextElementSibling
+    expect(space?.tagName).toBe('SPAN')
+    expect(space).toHaveClass('invisible', compact ? 'icon-button' : 'btn--compact')
+    expect(space).toHaveAttribute('aria-hidden', 'true')
+    expect(space).not.toHaveAttribute('tabindex')
+    expect(space?.querySelector('button, [tabindex]')).toBeNull()
+    expect(screen.queryByRole('button', { name: /assistant/i })).toBeNull()
+
+    client.setQueryData(AI_KEY, { programs: [{ installed: true }], enabled: false })
+    const setup = await screen.findByRole('button', { name: 'Set up the assistant' })
+    expect(setup).toBe(add.nextElementSibling)
+    expect(setup).toHaveClass(compact ? 'icon-button' : 'btn--compact')
+    expect(setup.textContent).toBe(space?.textContent)
+    client.setQueryData(AI_KEY, { installed: true, enabled: true })
+    const chat = await screen.findByRole('button', { name: 'Assistant' })
+    expect(chat).toHaveClass(compact ? 'icon-button' : 'btn--compact')
+    expect(chat.textContent).toBe(space?.textContent)
+    expect(add).toHaveFocus()
+  }
+)
+
+it('waits for the next account’s AI status and forgets news of the last chat', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } })
+  client.setQueryData(AI_KEY, { enabled: true })
+  setAgentNews('finished')
+  const first = renderHeader(client, '/')
+  expect(screen.getByRole('button', { name: 'Assistant, finished' })).toBeInTheDocument()
+  first.unmount()
+  forgetRequests()
+  client.clear()
+
+  renderHeader(client, '/')
+  expect(screen.queryByRole('button', { name: /assistant/i })).toBeNull()
+  client.setQueryData(AI_KEY, { enabled: true })
+  expect(await screen.findByRole('button', { name: /Assistant/ })).toHaveAccessibleName('Assistant')
+})
+
+it('makes room for the actions at 1024 px before dropping their names (LAY-14)', () => {
+  vi.stubGlobal('innerWidth', 1024)
+  show('/')
+  const logo = screen.getByRole('img', { name: 'Arciva logo' })
+  expect(logo).not.toHaveTextContent('Arciva')
+  expect(screen.getByRole('button', { name: 'Set up the assistant' })).toHaveTextContent('Assistant')
+  expect(screen.getByRole('button', { name: 'Settings' })).toHaveTextContent('Settings')
+  expect(screen.getByRole('button', { name: 'More actions' })).toBeVisible()
+  vi.stubGlobal('innerWidth', 1440)
+  act(() => {
+    window.dispatchEvent(new Event('resize'))
+  })
+  expect(logo).toHaveTextContent('Arciva')
+  vi.unstubAllGlobals()
+})
+
 it('has the settings in the menu of a phone', () => {
   mocks.compact = true
   show('/library')
@@ -198,6 +282,28 @@ it('says which account "Log out" ends', () => {
   show('/')
   fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
   expect(screen.getByRole('menuitem', { name: 'Log out' })).toHaveTextContent('jo@example.com')
+})
+
+it('keeps the name of the assistant when only the icon fits beside chat (LAY-1, BTN-8)', () => {
+  vi.stubGlobal('innerWidth', 1180 + DEFAULT_WIDTH)
+  show('/library', [], true)
+  const assistant = () => screen.getByRole('button', { name: 'Assistant' })
+  try {
+    act(() => {
+      setAgentWidth(DEFAULT_WIDTH)
+      setAgentOpen(true)
+    })
+    expect(assistant()).toHaveTextContent('Assistant')
+    act(() => setAgentWidth(DEFAULT_WIDTH + 1))
+    expect(assistant().textContent).toBe('')
+    expect(assistant()).toHaveAttribute('aria-expanded', 'true')
+  } finally {
+    act(() => {
+      setAgentWidth(DEFAULT_WIDTH)
+      setAgentOpen(false)
+    })
+    vi.unstubAllGlobals()
+  }
 })
 
 it('shows the places as icons beside a wide chat, and still names them (LAY-13)', () => {

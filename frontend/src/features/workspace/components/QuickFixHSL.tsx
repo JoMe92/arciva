@@ -72,7 +72,7 @@ export function QuickFixHSL({ state, onChange, disabled, sliderEvents }: QuickFi
         </div>
 
         {/* Sliders for active channel */}
-        <div className="space-y-4 rounded bg-[var(--surface-muted,#F3EBDD)] p-3">
+        <div className="space-y-4 rounded bg-surface-muted p-3">
           <h4 className="text-xs font-semibold text-text">
             {CHANNELS.find(({ key }) => key === activeChannel)?.label}
           </h4>

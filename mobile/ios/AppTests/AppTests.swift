@@ -26,6 +26,8 @@ final class AppTests: XCTestCase {
             switch request.path.components(separatedBy: "?nonce=")[0] {
             case "/health":
                 answer.body = health(request.path)
+            case "/auth/signup" where request.method == "GET":
+                answer.body = Data(#"{"open": false, "needs_code": false}"#.utf8)
             case "/v1/login":
                 answer.headers["Set-Cookie"] = "session=secret; HttpOnly; SameSite=Lax; Path=/"
             case "/v1/echo":
@@ -135,7 +137,8 @@ final class AppTests: XCTestCase {
 
     func testInterfaceComesFromTheAppAndDataFromTheServer() async throws {
         open(server.origin)
-        try await wait(for: "login", "document.querySelector('input[type=password]')")
+        try await wait(for: "login", "document.querySelector('input[autocomplete=current-password]')")
+        XCTAssertTrue(server.requests.contains { $0.method == "GET" && $0.path == "/auth/signup" })
         try await photograph("login")
         let shown = try await run("return document.body.innerText") as? String ?? ""
         XCTAssertTrue(shown.contains(server.origin.replacingOccurrences(of: "http://", with: "")), shown)

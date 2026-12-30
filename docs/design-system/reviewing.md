@@ -4,6 +4,10 @@ A review answers two questions. **What did we actually check? Which problems hav
 
 Start with the [report template](review-report.md) and the [ten review rules](rules.md#ux-and-ui-reviews). See [sharing a gallery](review-sharing.md) for a task with dependent fields, a scrolling dialog and a second person affected by the result.
 
+Use the [change brief](development.md#change-brief) to identify what must remain unchanged. For each affected platform, report [what you actually tried](inclusion.md#evidence-by-platform), including any [interruption](platforms.md#interruptions-and-return) or [change of account](trust.md#review-with-two-accounts) that could change the result.
+
+See the [application review](review-2026-12-30.md) for a worked example. Generate the [interaction inventory](../../tools/ux-audit/README.md#inventory) before choosing journeys. Pair each entry with its opening task, the last point at which the person can change their mind, and the result they can verify. Include hardware and service boundaries. Mark evidence as observation, controlled test or trace and record any step still waiting for a device.
+
 ## Two kinds
 
 | | Short review | Full review |
@@ -38,13 +42,17 @@ pnpm --filter ./frontend test --run
 node tools/ux-audit/audit.js ux-audit-output
 ```
 
+The audit runs at seven viewport sizes. Check the expected view, role and state before each picture. For example, the library and project grid must show a photo, and the Color tab and tool must both be active in Edit (KEY-12). Count only the paths and sizes the audit reaches. If a step fails, mark that step and its dependent checks blocked. Repeat them at the same size after the fix and cover missing paths and sizes separately.
+
+Check horizontal overflow and controls outside the screen at each width, including 1024 px (LAY-14). Check what a fixed footer can hide inside a dialog. For a single [social media image](screens.md#social-media-image), open the dialog on a phone in both orientations. At the usual text size the preview, five formats, background colours and the primary action must be in sight before scrolling (SCREEN-11). At 200 % check that every control can be reached and retains visible focus. On touch screens examine every target reported below 44 px in either direction (SPACE-2). Check the whole area that accepts a tap, including any label or invisible extension.
+
+Open the [component gallery](README.md#seeing-it) at `/design-system.html` beside the app. Compare the same state and [try the way back](recovery.md#try-both-sides-of-the-action) in the running application. Check the result and where focus lands after a control disappears.
+
 For a [first visit to a shared gallery](../../tools/ux-audit/README.md#first-visit-to-a-shared-gallery), start the local development server and run the visitor audit with synthetic photos (PHOTO-12).
 
 ```bash
 ARCIVA_URL=http://127.0.0.1:5173 node tools/ux-audit/visitor.js
 ```
-
-Check the expected view, role and state at every step. Count only the paths and sizes the audit reaches. If a step fails, mark the dependent checks blocked until repeated. Cover missing paths and sizes separately. The audit checks overflow, controls beyond the viewport and touch targets. A screenshot from the [component gallery](README.md#seeing-it) can help compare a control, but only the running application shows how it behaves in a task.
 
 ## Where to look
 
@@ -58,6 +66,8 @@ Check the expected view, role and state at every step. Count only the paths and 
 | Available room | Try 200% browser text on narrow and wide screens, the assistant alongside the task (LAY-13) and the on-screen keyboard where applicable. Check what fixed bars can cover. |
 
 **How to set 200 %:** with the size of letters of the browser itself: in Chrome under **Settings → Appearance → Font size → Customize**, 32 instead of 16. A script with Playwright does it through the DevTools of Chromium, before the page is opened: `Page.setFontSizes` with `{ fontSizes: { standard: 32, fixed: 32 } }`. The headless browser does not read the setting from its profile. A style on the page, such as `html { font-size: 200% }`, is not the same: `@media` with `rem` does not notice it, and you review a layout that nobody ever gets. The zoom of the browser is another thing as well.
+
+Repeat the change with **Projects** and **Library** already open at 1440 px (LAY-1, LAY-14). Check the navigation immediately, then shrink the window to 360 px and widen it again. It stays at the bottom at 200 % and returns to the header at 1440 px when the text returns to 100 %. At 1024 px with normal text, check the last menu button in German with **Assistenten einrichten** available.
 
 **Fonts:** look with a normal font for texts. A small server such as a Raspberry Pi has none and takes a wide one instead, so that words seem to be cut that fit everywhere else. Install Liberation Sans (`fonts-liberation`), and check with `fc-match sans-serif`.
 
@@ -101,6 +111,15 @@ Examples for a full review include these tasks.
 - Edit one photo with sliders, a crop and a layer, and take a step back
 - Find a photo from last year in the library
 - Change a setting and come back
+- Open a photo book with at least three pages, go to the last one and back, choose a small photo by name and return to the page
+
+Repeat each task offline, on a slow connection and with an unreadable file. Leave midway and return to check what the app kept.
+
+On a [first visit](screens.md#logging-in), delay the account check. No password field should appear. Interrupt it, try again and verify the first form on a new server and one with an account. Check the password manager hint and whether the keyboard opens on a phone (SCREEN-13).
+
+In a project, select two photos and tab to each divider. Resize it, collapse it, try the arrow towards the closed side, then reopen it. The focus, photo and selection stay put (SCREEN-9). With a brush active, check the bracket keys on a layout that uses AltGr. Only the brush size should change (LAYER-5).
+
+In the [draft editor](screens.md#draft-editor), leave a page notice open at 360 × 640. Repeat at 200 % with German text. Check that the page has a visible preview and that Undo, Redo and all three page controls fit. Choose a tiny or covered photo and check that **Done** brings the page back into view. Open the page overview and export dialog in both orientations (SCREEN-12).
 
 Repeat the critical step using only [roles, names and states](agents.md#reading-the-screen). Try it in English and German. If the task is available through chat, compare the target, the decision and the result with the direct route. For example, [moving two photos](designing.md#two-photos-in-the-library) requires a question only on the chat route.
 
@@ -111,7 +130,7 @@ The rules with **Eye** as their check need a person. These questions lead throug
 | Question | Rules |
 | --- | --- |
 | Do I know where I am, how to get back and which photo I was looking at? | P8, LAY-4, LAY-5, NAV-2, NAV-8 |
-| Is everything where the [screen](screens.md) says it is, and at the same place as on the other screens? | SCREEN-1 to SCREEN-10, LAY-9, LAY-11, LAY-12 |
+| Is everything where the [screen](screens.md) says it is, and at the same place as on the other screens? | SCREEN-1 to SCREEN-14, LAY-9, LAY-11, LAY-12 |
 | Does something move away while I press it, or after it? | LAY-17, FB-4 |
 | Is there a second button or a second value for the same thing, and how many levels lead to it? | LAY-18, LAY-19, FORM-17, FORM-18 |
 | What is the one main thing I can do here? | P2, BTN-1, BTN-3, LAY-8 |

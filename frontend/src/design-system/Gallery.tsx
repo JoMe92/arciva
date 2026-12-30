@@ -1,20 +1,20 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import ActionBar from '../components/ActionBar'
 import { MASK_NAMES } from '../features/workspace/layers/layerState'
 import { LineIcon, MASK_PATHS } from '../features/workspace/components/maskIcons'
 import ActionList from '../components/ActionList'
+import ThumbnailSize from '../components/ThumbnailSize'
 import ActiveFilters from '../components/ActiveFilters'
 import CommandToCopy from '../components/CommandToCopy'
 import Disclosure from '../components/Disclosure'
 import DeleteQuestion from '../components/DeleteQuestion'
-import EmptyState from '../components/EmptyState'
+import RecoveryExample from './RecoveryExample'
 import Field from '../components/Field'
 import CopyButton from '../components/CopyButton'
 import HelpLink from '../components/HelpLink'
 import List, { ListRow } from '../components/List'
 import Loading from '../components/Loading'
-import LoadFailed from '../components/LoadFailed'
-import NoResults from '../components/NoResults'
+import NoConnection from '../components/NoConnection'
 import NoticeBar from '../components/NoticeBar'
 import OptionCards from '../components/OptionCards'
 import { OverflowMenu } from '../components/OverflowMenu'
@@ -25,12 +25,16 @@ import Section from '../components/Section'
 import SectionNav from '../components/SectionNav'
 import SegmentedChoice from '../components/SegmentedChoice'
 import ViewSegments from '../components/ViewSegments'
+import PhotoSteps from '../components/PhotoSteps'
 import StateSign from '../components/StateSign'
-import { SelectMark } from '../components/SelectMark'
+import { SelectButton } from '../components/SelectMark'
+import { SelectedCount } from '../components/SelectedPhotos'
 import Tabs from '../components/Tabs'
 import { WorkFailed, WorkMessage } from '../components/WorkMessage'
 import StoneTrailLogo from '../components/StoneTrailLogo'
 import SwitchRow from '../components/SwitchRow'
+import TurnIcon from '../components/TurnIcon'
+import UprightIcon from '../components/UprightIcon'
 import ModalShell from '../components/modals/ModalShell'
 import { DiscardBadge } from '../features/ai/discard'
 import { SuggestionBadge } from '../features/ai/suggestions'
@@ -38,7 +42,8 @@ import ProgressButton, { type ProgressSign } from '../features/hub/components/Pr
 import ImportBar from '../features/hub/components/ImportBar'
 import ScrollTimeline from '../features/hub/components/ScrollTimeline'
 import { AiMark } from '../features/ai/AiMark'
-import { CountBadge, OverlayDialog } from '../features/workspace/components/Common'
+import FilterDialog from '../components/FilterDialog'
+import { CountBadge } from '../features/workspace/components/Common'
 import KeyDataGrid from '../features/workspace/components/KeyDataGrid'
 import { CullingBar } from '../features/workspace/components/MobileComponents'
 import { PanelSection } from '../features/workspace/components/PanelSection'
@@ -70,7 +75,9 @@ import {
   timeLeft,
 } from '../shared/format'
 import { nameDate } from '../shared/dateScale'
+import { t } from '../shared/i18n'
 import LibraryIcon from '../shared/icons/LibraryIcon'
+import LinkIcon from '../shared/icons/LinkIcon'
 import PhotosIcon from '../shared/icons/PhotosIcon'
 import TrashIcon from '../shared/icons/TrashIcon'
 import { useTheme, type ThemePreference } from '../shared/theme'
@@ -125,8 +132,12 @@ const FORMATS: [string, string][] = [
 
 const nothing = () => {}
 
-const colorOf = (name: string) =>
-  getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+// ThemeProvider applies data-theme after rendering. Measure the colors once it is on the page.
+const watchTheme = (changed: () => void) => {
+  const observer = new MutationObserver(changed)
+  observer.observe(document.documentElement, { attributeFilter: ['data-theme'] })
+  return () => observer.disconnect()
+}
 
 /** A part of the gallery, with the numbers of its rules in docs/design-system/rules.md. */
 function Part({ title, rules, children }: { title: string; rules: string; children: ReactNode }) {
@@ -159,16 +170,24 @@ function Row({ children }: { children: ReactNode }) {
 }
 
 function Colors() {
-  // Drawn again with every theme, so the measured values belong to it.
-  const { mode } = useTheme()
+  const mode = useSyncExternalStore(watchTheme, () => document.documentElement.dataset.theme)
+  const style = getComputedStyle(document.documentElement)
+  const colorOf = (name: string) => style.getPropertyValue(name).trim()
   return (
     <ul key={mode} className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
       {COLOR_PAIRS.map(({ on, below, min, use }) => (
         <li
           key={on + below}
           className="rounded-item border border-border px-3 py-2"
-          style={{ color: `var(${on})`, backgroundColor: `var(${below})` }}
+          style={
+            min === 4.5 ? { color: `var(${on})`, backgroundColor: `var(${below})` } : undefined
+          }
         >
+          {min === 3 && (
+            <div className="mb-2 rounded-item p-2" style={{ backgroundColor: `var(${below})` }}>
+              <div className="h-1.5 rounded-full" style={{ backgroundColor: `var(${on})` }} />
+            </div>
+          )}
           <span className="block text-body font-semibold">{use}</span>
           <span className="block text-caption">
             {on} on {below}
@@ -188,11 +207,11 @@ function Buttons() {
       <Case when="On a page, fill the main action. Keep the others outlined or plain.">
         <Row>
           <button type="button" className="btn btn--primary">
-            Create project…
+            Create project
           </button>
           <button type="button" className="btn btn--secondary">
             <ImportIcon className="h-4 w-4" aria-hidden="true" />
-            Import photos…
+            Import photos into the library
           </button>
           <button type="button" className="btn btn--plain">
             Select all
@@ -239,7 +258,7 @@ function Buttons() {
           />
         </div>
       </Case>
-      <Case when="On a photo or the dark ground around it: back at the top left, and what plays ends with “Close”">
+      <Case when="On the dark viewer bar, back at the top left. A presentation ends with “Close”">
         <div className="flex w-fit max-w-full flex-wrap items-center gap-3 rounded-card bg-photo-backdrop p-3">
           <button
             type="button"
@@ -344,6 +363,8 @@ function Choices() {
   const [size, setSize] = useState('medium')
   const panels = { light: 'Exposure', color: 'White balance', crop: 'Aspect ratio' }
   const [part, setPart] = useState<keyof typeof panels>('color')
+  const [width, setWidth] = useState(220)
+  const firstTag = useRef<HTMLButtonElement>(null)
   const [tags, setTags] = useState(['Family'])
   const [on, setOn] = useState(true)
   return (
@@ -360,6 +381,7 @@ function Choices() {
         value={size}
         onChange={setSize}
       />
+      <ThumbnailSize value={width} min={220} max={380} initial={220} onChange={setWidth} />
       <Tabs
         label="Parts"
         panelId="gallery-tabs"
@@ -378,6 +400,7 @@ function Choices() {
         {['Family', 'Travel', 'Black and white'].map((tag) => (
           <button
             key={tag}
+            ref={tag === 'Family' ? firstTag : undefined}
             type="button"
             className="chip"
             aria-pressed={tags.includes(tag)}
@@ -390,12 +413,12 @@ function Choices() {
         ))}
       </div>
       <ActiveFilters
-        className="flex-wrap [&>div]:min-w-20"
+        triggerRef={firstTag}
         filters={tags.map((tag) => ({
           label: tag,
           onRemove: () => setTags(tags.filter((one) => one !== tag)),
         }))}
-        summary="4 of 23 photos"
+        summary={`${[23, 8, 4, 1][tags.length]} of 23 photos`}
         onClear={() => setTags([])}
       />
       <SwitchRow
@@ -481,23 +504,28 @@ const PURPOSES = [
 /** One of several: the same choice never has two forms. */
 function OneOfSeveral() {
   const [view, setView] = useState('grid')
+  const [defaultView, setDefaultView] = useState('grid')
+  const views = [
+    { value: 'grid', label: 'Grid' },
+    { value: 'list', label: 'List' },
+  ]
   const [purpose, setPurpose] = useState('web')
   const [seconds, setSeconds] = useState('5 s')
   const [format, setFormat] = useState('4:5')
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-6 large-letters:[&_fieldset>div]:grid-cols-1 lg:grid-cols-3">
       <Case when="Another view of the same, in a bar">
-        <ViewSegments
-          label="View"
-          options={[
-            { value: 'grid', label: 'Grid' },
-            { value: 'list', label: 'List' },
-          ]}
-          value={view}
-          onChange={setView}
-        />
+        <ViewSegments label="View" options={views} value={view} onChange={setView} />
       </Case>
       <Case when="2 to 4 with short names: segments">
+        <SegmentedChoice
+          label="Default view"
+          labelled
+          name="gallery-default-view"
+          options={views}
+          value={defaultView}
+          onChange={setDefaultView}
+        />
         <SegmentedChoice
           label="With a label above, and one that is not possible now"
           labelled
@@ -523,7 +551,7 @@ function OneOfSeveral() {
           disabled
           onChange={() => {}}
         />
-        <div className="rounded-card bg-photo-backdrop p-3">
+        <div className="rounded-card bg-photo-fullscreen p-3 large-letters:[&>div]:grid-flow-row large-letters:[&>div]:grid-cols-2 large-letters:[&>div]:rounded-card">
           <SegmentedChoice
             label="Time for each photo"
             name="gallery-seconds"
@@ -614,7 +642,10 @@ function Sections() {
           </Section>
         </div>
       </div>
-      <div id="gallery-part-account" className="space-y-3">
+      <div
+        id="gallery-part-account"
+        className="space-y-3 large-letters:[&_li>div]:flex-col large-letters:[&_li>div]:items-stretch"
+      >
         <List label="Devices">
           <ListRow
             title="Firefox on Linux"
@@ -691,11 +722,6 @@ function Messages({ onNotice }: { onNotice: () => void }) {
       <Case when="A command for a terminal">
         <Command />
       </Case>
-      <Case when="Content that could not be loaded">
-        <LoadFailed onRetry={() => {}}>
-          Could not load the photos. The server does not answer.
-        </LoadFailed>
-      </Case>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Case when="Known length: a bar, with the numbers in words">
           <p className="text-body font-semibold">Importing the photos…</p>
@@ -745,6 +771,9 @@ function Messages({ onNotice }: { onNotice: () => void }) {
         <Case when="A page or list loads: one sentence where the content will be">
           <Loading>Loading the galleries…</Loading>
         </Case>
+        <Case when="Only part of a panel needs the connection">
+          <NoConnection inlineHint="Your looks will load automatically when you are back online." />
+        </Case>
         <Case when="Selected: border and tick. Its number is always in sight">
           <Row>
             {[true, false].map((selected) => (
@@ -752,12 +781,15 @@ function Messages({ onNotice }: { onNotice: () => void }) {
                 key={String(selected)}
                 className={`relative h-20 w-20 rounded-tile bg-[var(--accent)] ${selected ? 'ring-2 ring-primary' : ''}`}
               >
-                <span className="absolute right-1.5 top-1.5">
-                  <SelectMark selected={selected} />
-                </span>
+                <SelectButton
+                  name={selected ? 'a.jpg' : 'b.jpg'}
+                  selected={selected}
+                  alwaysVisible
+                  onClick={nothing}
+                />
               </span>
             ))}
-            <p className="text-body font-semibold">1 selected</p>
+            <SelectedCount count={1} />
           </Row>
         </Case>
       </div>
@@ -789,15 +821,6 @@ function Messages({ onNotice }: { onNotice: () => void }) {
           Show a notice
         </button>
       </Row>
-      <EmptyState
-        icon={<FolderIcon />}
-        title="No projects yet"
-        action={{ label: 'Create project', onSelect: nothing }}
-        secondAction={{ label: 'Import photos', onSelect: nothing }}
-      >
-        A project holds the photos of one occasion.
-      </EmptyState>
-      <NoResults onReset={nothing} />
     </>
   )
 }
@@ -810,7 +833,7 @@ const AUGUST = Array.from({ length: 31 }, (_, day) =>
 function DatedList() {
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
   return (
-    <div className="relative col-span-2 h-44 overflow-hidden rounded-card border border-border bg-surface">
+    <div className="relative col-span-full h-44 overflow-hidden rounded-card border border-border bg-surface">
       <div ref={setScroller} className="h-full overflow-y-auto">
         {AUGUST.map((day) => (
           <p key={day} className="flex h-control items-center px-4 text-body">
@@ -828,10 +851,21 @@ function DatedList() {
   )
 }
 
+// Both slider examples share the narrow card. Leave room for the reset and value buttons
+// on touch screens and put the track below them when the letters fill the row.
+const SLIDER_EXAMPLES = [
+  'pointer-coarse:[&_.touch-compact]:min-h-control pointer-coarse:[&_.touch-compact]:min-w-control',
+  'pointer-coarse:[&_.touch-compact]:justify-center',
+  'pointer-coarse:[&>div>div:first-child]:h-auto [&>div>div:first-child]:flex-wrap',
+  '[&_.slider-line]:grid-cols-[auto_minmax(0,1fr)_auto]',
+  'large-letters:[&_.slider-line]:block large-letters:[&_.slider-line]:h-auto',
+].join(' ')
+
 function Photos() {
+  const [index, setIndex] = useState(3)
   const [culling, setCulling] = useState({
-    rating: 3 as 0 | 1 | 2 | 3 | 4 | 5,
-    picked: true,
+    rating: 0 as 0 | 1 | 2 | 3 | 4 | 5,
+    picked: false,
     rejected: false,
     tag: 'Green' as ColorTag,
   })
@@ -841,7 +875,7 @@ function Photos() {
   const [open, setOpen] = useState(true)
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-      <div className="grid grid-cols-2 gap-3 self-start">
+      <div className="grid grid-cols-2 gap-3 self-start large-letters:grid-cols-1">
         <ProjectTile
           project={{ id: '1', title: 'Summer 2026', client: 'Family', assetCount: 128 } as Project}
           onOpen={nothing}
@@ -853,14 +887,22 @@ function Photos() {
             <PhotoArea ratio={ratio} />
           </div>
         ))}
-        <div className="col-span-2 overflow-hidden rounded-card border border-border">
+        <div className="col-span-full overflow-hidden rounded-card border border-border">
           <CullingBar
             value={culling}
+            suggestion={
+              culling.rating || culling.picked || culling.rejected
+                ? null
+                : { rating: 4, pick: true }
+            }
+            onUseSuggestion={() => setCulling({ ...culling, rating: 4, picked: true })}
+            position={t('{value} of {value2}', { value: index + 1, value2: 23 })}
+            photoSteps={<PhotoSteps index={index} count={23} onChange={setIndex} />}
             onChange={(patch) => setCulling({ ...culling, ...patch } as typeof culling)}
           />
         </div>
         <DatedList />
-        <div className="col-span-2 flex flex-wrap justify-end gap-2 rounded-tile bg-[var(--accent)] p-3">
+        <div className="col-span-full flex flex-wrap justify-end gap-2 rounded-tile bg-photo-ground p-3">
           <button type="button" className="btn btn--photo">
             Add to project
           </button>
@@ -874,7 +916,7 @@ function Photos() {
           </button>
         </div>
       </div>
-      <div className="@container self-start overflow-hidden rounded-card border border-border">
+      <div className="touch-panel @container self-start overflow-hidden rounded-card border border-border large-letters:[&_dt]:w-auto">
         <PanelSection
           id="gallery-exposure"
           icon={<FilterIcon className="h-4 w-4" />}
@@ -882,23 +924,25 @@ function Photos() {
           open={open}
           onToggle={() => setOpen(!open)}
         >
-          <SliderControl
-            label="Exposure"
-            value={exposure}
-            min={-2}
-            max={2}
-            disabled={false}
-            onChange={setExposure}
-          />
-          <SliderControl
-            inline
-            label="In one line"
-            value={exposure}
-            min={-2}
-            max={2}
-            disabled={false}
-            onChange={setExposure}
-          />
+          <div className={SLIDER_EXAMPLES}>
+            <SliderControl
+              label="Exposure"
+              value={exposure}
+              min={-2}
+              max={2}
+              disabled={false}
+              onChange={setExposure}
+            />
+            <SliderControl
+              inline
+              label="In one line"
+              value={exposure}
+              min={-2}
+              max={2}
+              disabled={false}
+              onChange={setExposure}
+            />
+          </div>
           <div className="grid grid-cols-2 gap-0.5 @min-[16rem]:grid-cols-4">
             {(['brush', 'linear', 'radial', 'color'] as const).map((type) => (
               <button
@@ -1014,13 +1058,14 @@ export default function Gallery() {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 wrap-anywhere lg:space-y-8 lg:p-6">
+      <main className="touch-panel mx-auto max-w-6xl space-y-6 px-4 py-6 wrap-anywhere large-letters:px-1 lg:space-y-8 lg:p-6">
         <div className="space-y-3">
           <h1 className="text-title">Design system</h1>
           <RuleFinder />
           <nav aria-label="Examples" className="flex flex-wrap gap-x-4">
             {[
               'Choose a control',
+              'Finding missing content',
               'Buttons',
               'Fields',
               'One of several',
@@ -1042,6 +1087,14 @@ export default function Gallery() {
         <Part title="Choose a control" rules="BTN-9, MENU-5, MENU-12, LIST-3, FORM-20">
           <ControlExample />
         </Part>
+        <div id="recovery">
+          <Part
+            title="Finding missing content"
+            rules="BUILD-6, FB-12, FB-16, FB-18 to FB-20, KEY-13"
+          >
+            <RecoveryExample />
+          </Part>
+        </div>
         <Part title="Text" rules="TEXT-1 to TEXT-4">
           <ul className="space-y-2">
             {TEXT_STYLES.map(([style, name, use]) => (
@@ -1067,13 +1120,13 @@ export default function Gallery() {
         <Part title="Buttons" rules="BTN-1 to BTN-13, MENU-1 to MENU-12">
           <Buttons />
         </Part>
-        <Part title="Fields" rules="FORM-1 to FORM-4, FORM-15, FORM-16">
+        <Part title="Fields" rules="FORM-1 to FORM-4, FORM-15, FORM-16, SHAPE-1, KEY-8, COL-4">
           <Fields />
         </Part>
-        <Part title="One of several" rules="FORM-4, FORM-5, FORM-9">
+        <Part title="One of several" rules="FORM-4 to FORM-6, FORM-9, SPACE-2">
           <OneOfSeveral />
         </Part>
-        <Part title="Choices" rules="FORM-5 to FORM-10, FORM-13">
+        <Part title="Choices" rules="FORM-5 to FORM-10, FORM-13, SPACE-2, KEY-13">
           <Choices />
         </Part>
         <Part title="Ways to go on" rules="BUILD-1">
@@ -1085,7 +1138,10 @@ export default function Gallery() {
         <Part title="Messages and states" rules="FB-2 to FB-17, SEL-4, SEL-8">
           <Messages onNotice={() => setNotice({ message: '3 photos moved to the trash.' })} />
         </Part>
-        <Part title="Photos and editing" rules="PHOTO-6, PHOTO-8, EDIT-1 to EDIT-4, FORM-14">
+        <Part
+          title="Photos and editing"
+          rules="PHOTO-6, PHOTO-8, PHOTO-9, EDIT-1 to EDIT-4, FORM-14, KEY-8, COL-4"
+        >
           <Photos />
         </Part>
         <Part title="Visitor gallery" rules="PHOTO-12, P1, BTN-1, FB-12">
@@ -1135,6 +1191,15 @@ export default function Gallery() {
           <ActionBar
             rail={false}
             disabled={false}
+            menu={{
+              label: 'Turn',
+              icon: <TurnIcon className="h-5 w-5" />,
+              items: [
+                { key: 'left', label: 'Turn left', icon: <TurnIcon left />, onSelect: nothing },
+                { key: 'right', label: 'Turn right', icon: <TurnIcon />, onSelect: nothing },
+                { key: 'upright', label: 'Turn upright', icon: <UprightIcon />, onSelect: nothing },
+              ],
+            }}
             actions={[
               {
                 key: 'add',
@@ -1148,6 +1213,13 @@ export default function Gallery() {
                 label: 'Export',
                 icon: <ExportIcon className="h-5 w-5" />,
                 onSelect: nothing,
+              },
+              {
+                key: 'share-gallery',
+                label: 'Share gallery',
+                icon: <LinkIcon className="h-5 w-5" />,
+                onSelect: nothing,
+                more: true,
               },
               {
                 key: 'trash',
@@ -1186,9 +1258,9 @@ export default function Gallery() {
         </ModalShell>
       ) : null}
       {dialog === 'overlay' ? (
-        <OverlayDialog title="Filters" onClose={close}>
+        <FilterDialog showLabel="Show 23 photos" onClose={close}>
           <p className="text-body">Closes with Escape and with a tap beside it.</p>
-        </OverlayDialog>
+        </FilterDialog>
       ) : null}
       {notice ? (
         <NoticeBar notice={notice} onUndo={nothing} onClose={() => setNotice(null)} />

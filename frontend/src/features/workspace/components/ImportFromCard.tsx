@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import Field from '../../../components/Field'
 import ModalShell from '../../../components/modals/ModalShell'
 import { askForCard, CARD_KEY, startCardImport, type Card } from '../../../shared/card'
 import { needsServer } from '../../../shared/native'
@@ -101,20 +102,23 @@ export default function ImportFromCard({
           </p>
         )}
         {projectId ? null : (
-          <label className="block">
-            <span className="field-label">{t('New project')}</span>
-            <input
-              className="field mt-1"
-              value={title}
-              maxLength={200}
-              onChange={(event) => setTitle(event.target.value)}
-            />
-            <span className="field-hint mt-1 block">
-              {alone
+          <Field
+            label={t('New project')}
+            hint={
+              alone
                 ? t('Leave it empty to put the photos into “{name}”.', { name: t('Phone photos') })
-                : t('Leave it empty to add the photos to the library only.')}
-            </span>
-          </label>
+                : t('Leave it empty to add the photos to the library only.')
+            }
+          >
+            {(field) => (
+              <input
+                {...field}
+                value={title}
+                maxLength={200}
+                onChange={(event) => setTitle(event.target.value)}
+              />
+            )}
+          </Field>
         )}
         {hindered ? <p className="message message--warning">{hindered}</p> : null}
         {alone && !hindered ? (

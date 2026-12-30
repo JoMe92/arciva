@@ -28,7 +28,7 @@ export default function SaveStatus({ compact = false }: { compact?: boolean }) {
           '{why}. {what}. Arciva keeps the changes on this device and tries again by itself.',
           { why, what }
         )}
-        className={`inline-flex flex-shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-[var(--danger-border,#F7C9C9)] bg-[var(--danger-surface,#FDF2F2)] font-semibold text-[var(--danger,#C73A37)] ${compact ? 'h-11 px-3 text-[13px]' : 'h-9 px-3 text-[13px]'}`}
+        className={`btn btn--secondary whitespace-nowrap border-danger-border bg-danger-surface px-3 text-footnote text-danger ${compact ? '' : 'btn--compact'}`}
       >
         <span aria-hidden="true" className="h-2 w-2 rounded-full bg-current" />
         <span role="status">
@@ -43,7 +43,7 @@ export default function SaveStatus({ compact = false }: { compact?: boolean }) {
   return (
     <span
       role="status"
-      className="w-14 flex-shrink-0 text-right text-[12px] text-[var(--text-muted,#6B645B)]"
+      className="w-14 flex-shrink-0 text-right text-[12px] text-text-muted"
     >
       {waiting ? t('Saving…') : savedAt ? t('Saved') : ''}
     </span>

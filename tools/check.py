@@ -50,6 +50,8 @@ def external_tests(paths: set[str], modified: set[str]) -> set[str]:
     """Vitest also reads a few files outside frontend/."""
     tests: set[str] = set()
     for path in paths:
+        if path == "docs/user-guide/shortcuts.md":
+            tests.add("src/shared/__tests__/shortcuts.test.ts")
         if path.startswith("docs/design-system/"):
             tests.update(RULES | {DESIGN + "designSystem.test.ts"})
         # Both rules only check that a test named in the guide exists.
@@ -134,7 +136,14 @@ def plan(paths: set[str], modified: set[str], selected: set[str]) -> list[list[s
     if any("/__tests__/" not in p for p in scripts):
         texts.append(CONTROLS)
     if any(
-        p.startswith(("frontend/src/locales/", "mobile/android/app/src/main/kotlin/"))
+        p.startswith(
+            (
+                "frontend/src/locales/",
+                "mobile/android/app/src/main/kotlin/",
+                "mobile/android/app/src/main/res/values",
+                "mobile/ios/App/",
+            )
+        )
         or p in {"native/src/profiles.json", "backend/app/knowledge/film_profiles.json"}
         for p in paths
     ):

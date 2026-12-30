@@ -31,6 +31,15 @@ Every text of the interface SHALL have a translation, also names for screen read
 - **WHEN** a server sends a message that the interface does not know
 - **THEN** it is shown as it is
 
+#### Scenario: Connecting the phone to a server
+- **WHEN** Android or iOS rejects a server address before login or in Settings because it is invalid, no server answers, Arciva is missing or the certificate is not trusted
+- **THEN** the app keeps and focuses the address and describes the problem and next step below it in the chosen language
+- **AND** the error is linked to the field until the address is edited or submitted again
+
+#### Scenario: The phone cannot connect regardless of the address
+- **WHEN** the app only works on this phone or changes still need saving before it can connect
+- **THEN** the message appears in the chosen language above the buttons and the address stays valid
+
 #### Scenario: Assistant
 - **WHEN** the interface is in German and the assistant explains something
 - **THEN** controls have the names they have on the page, and the control to press is highlighted
@@ -38,6 +47,10 @@ Every text of the interface SHALL have a translation, also names for screen read
 #### Scenario: Screen reader
 - **WHEN** the interface is in German
 - **THEN** the language of the page is announced as German, so that it is read with the right voice
+
+#### Scenario: System prompts on a phone
+- **WHEN** the operating system uses German for Arciva
+- **THEN** native lock prompts, permission explanations and download messages are available in German, including before the web interface opens
 
 ### Requirement: One and many
 Numbers in sentences SHALL be written like the language does it, with the right form for one and for many.

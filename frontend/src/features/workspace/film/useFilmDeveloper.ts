@@ -2,6 +2,7 @@ import { useCallback, useRef, useState, type RefObject } from 'react'
 import { EditBatch, type EditSource } from '../edits/projectEdits'
 import { countLabel } from '../../hub/utils'
 import type { FilmAnalysis } from '../../../shared/api/assets'
+import { analyzePhotos, type EditNotice } from '../analyzePhotos'
 import { hasStraightLines, isUncropped, straightAlready } from '../autoActions'
 import {
   areQuickFixStatesEqual,
@@ -51,7 +52,7 @@ export function useFilmDeveloper({
   apply: (states: EditBatch) => void
   /** Runs a change after the ones that were asked for before it. */
   inOrder: (task: () => void | Promise<void>) => void
-  notify: (notice: { message: string; step?: Step }) => void
+  notify: (notice: EditNotice) => void
   pushStep: (step: Step) => void
 }) {
   const busyRef = useRef(false)
@@ -59,18 +60,18 @@ export function useFilmDeveloper({
   const [progress, setProgress] = useState<{ done: number; all: number } | null>(null)
 
   const run = useCallback(
-    async (ids: string[], kind: FilmKind | null, part: FilmPart) => {
-      const found: Record<string, FilmAnalysis> = {}
-      let failed = false
-      try {
-        for (let start = 0; start < ids.length; start += BATCH) {
-          setProgress({ done: start, all: ids.length })
-          Object.assign(found, await analyze(ids.slice(start, start + BATCH), kind))
-        }
-      } catch (error) {
-        console.error('Failed to analyse scans', error)
-        failed = true
-      }
+    async (
+      ids: string[],
+      kind: FilmKind | null,
+      part: FilmPart,
+      retry: (ids: string[]) => void
+    ) => {
+      const { found, failure } = await analyzePhotos(ids, {
+        batchSize: BATCH,
+        request: (batch) => analyze(batch, kind),
+        progress: (done) => setProgress({ done, all: ids.length }),
+        retry,
+      })
 
       const before = new EditBatch()
       const after = new EditBatch()
@@ -92,18 +93,15 @@ export function useFilmDeveloper({
         apply(after)
       }
 
-      const missed = ids.length - Object.keys(found).length
       const one = ids.length === 1
-      if (missed) {
-        const reason = failed
-          ? ` ${t('Please check your connection and try again.')}`
-          : ` ${t('The preview may not be ready yet.')}`
-        notify({
-          message: one
-            ? t('The photo could not be analysed.{reason}', { reason })
-            : t('{missed} could not be analysed.{reason}', { missed: countLabel(missed), reason }),
-          step: count ? step : undefined,
-        })
+      const summary = () => {
+        const value = countLabel(count)
+        return part === 'all'
+          ? t('{value} developed.', { value })
+          : t('{value} cropped to the picture.', { value })
+      }
+      if (failure) {
+        notify(count ? { ...failure, message: `${summary()} ${failure.message}`, step } : failure)
       } else if (part === 'frame' && !count) {
         const fits = Object.values(found).some(({ crop }) => crop)
         notify({
@@ -125,26 +123,20 @@ export function useFilmDeveloper({
           step,
         })
       } else if (!one) {
-        const value = countLabel(count)
-        notify({
-          message:
-            part === 'all'
-              ? t('{value} developed.', { value })
-              : t('{value} cropped to the picture.', { value }),
-          step,
-        })
+        notify({ message: summary(), step: count ? step : undefined })
       }
     },
     [analyze, apply, inOrder, notify, pushStep, statesRef]
   )
 
   const develop = useCallback(
-    (ids: string[], kind: FilmKind | null = null, part: FilmPart = 'all') => {
+    function develop(ids: string[], kind: FilmKind | null = null, part: FilmPart = 'all') {
       if (!ids.length || busyRef.current) return
       busyRef.current = true
       setProgress({ done: 0, all: ids.length })
+      const retry = (missing: string[]) => develop(missing, kind, part)
       inOrder(() =>
-        run(ids, kind, part).finally(() => {
+        run(ids, kind, part, retry).finally(() => {
           busyRef.current = false
           setProgress(null)
         })

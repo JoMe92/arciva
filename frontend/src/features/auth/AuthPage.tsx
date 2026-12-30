@@ -5,7 +5,7 @@ import { t } from '../../shared/i18n'
 /** The pages before somebody is logged in: one card in front of the picture. */
 export default function AuthPage({ children }: { children: ReactNode }) {
   return (
-    <div className="relative min-h-dvh overflow-hidden bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
+    <div className="relative min-h-dvh overflow-hidden bg-surface-subtle text-text">
       <div className="auth-visual" aria-hidden />
       <div className="auth-visual-veil" aria-hidden />
       <div className="safe-top safe-bottom safe-x relative flex min-h-dvh flex-col">

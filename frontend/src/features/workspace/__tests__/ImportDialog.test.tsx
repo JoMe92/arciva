@@ -188,6 +188,55 @@ it('shows how far it is while it reads a folder, and then the folders', async ()
   )
 })
 
+it('keeps every unreadable path available before importing the readable files', async () => {
+  const locked = Array.from({ length: 5 }, (_, i) => ({
+    kind: 'file',
+    name: `locked-${i}.jpg`,
+    getFile: async () => {
+      throw new Error('Access denied')
+    },
+  }))
+  const picker = vi
+    .fn()
+    .mockResolvedValueOnce(folder('May', [inFolder('1.jpg'), ...locked]))
+    .mockResolvedValueOnce(folder('June', [inFolder('2.jpg')]))
+  await withPicker(picker, async () => {
+    const { onFiles } = setup()
+    fireEvent.click(screen.getByText('A whole folder'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('May/locked-0.jpg')
+    fireEvent.click(button('Add more'))
+    await screen.findByRole('button', { name: 'Import 2 photos' })
+    fireEvent.click(button('Show more names (2 left)'))
+    const warning = screen.getByRole('alert')
+    for (const { name } of locked) expect(warning).toHaveTextContent(`May/${name}`)
+    fireEvent.click(button('Import 2 photos'))
+    expect(onFiles.mock.lastCall?.[0].map(pathOf)).toEqual(['May/1.jpg', 'June/2.jpg'])
+  })
+})
+
+it('clears the warning when a previously unreadable folder can be opened', async () => {
+  const locked = {
+    kind: 'directory',
+    name: 'May',
+    values: () => {
+      throw new Error('Access denied')
+    },
+  }
+  const picker = vi
+    .fn()
+    .mockResolvedValueOnce(folder('Year', [locked]))
+    .mockResolvedValueOnce(folder('Year', [folder('May', [inFolder('1.jpg')])]))
+  await withPicker(picker, async () => {
+    setup()
+    fireEvent.click(screen.getByText('A whole folder'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Year/May')
+    expect(screen.queryByText(/There are no photos or videos/)).toBeNull()
+    fireEvent.click(screen.getByText('A whole folder'))
+    expect(await screen.findByRole('button', { name: 'Import 1 photo' })).toBeEnabled()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
 it('begins with a folder that was dropped on the page', async () => {
   const photo = {
     isFile: true,

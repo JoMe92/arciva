@@ -73,6 +73,11 @@ The agent SHALL carry out only a fixed set of orders, and only within its folder
 ### Requirement: Connecting the storage
 The agent SHALL be connected with a code that is valid once and for ten minutes. It SHALL create its own key, whose private part never leaves it. Agent and server SHALL each prove who they are. An order or a request SHALL NOT be usable a second time, and everything that moves a file at home SHALL be signed by the server.
 
+#### Scenario: Address for the storage
+- **WHEN** the owner connects or replaces storage from a phone, browser or desktop application
+- **THEN** the displayed and copied command uses the chosen server address, or the address offered to other devices when the window uses loopback
+- **AND** if there is no such address, the dialog explains where to check access or how to reopen Arciva at its network address, without issuing a code or changing access
+
 #### Scenario: Another server answers
 - **WHEN** a server with another identity answers at the known address
 - **THEN** the agent sends nothing and carries out nothing

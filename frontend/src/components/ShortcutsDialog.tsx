@@ -1,5 +1,7 @@
 import { useLocation } from 'react-router-dom'
-import { useAnalogTools } from '../features/auth/useAnalogTools'
+import { pageShortcuts } from './pageMenu'
+import { useAi } from '../features/ai/useAi'
+import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { OverlayDialog } from '../features/workspace/components/Common'
 import { keyLabel } from '../shared/keyboard'
 import { shortcutsOf } from '../shared/shortcuts'
@@ -8,11 +10,13 @@ import { t } from '../shared/i18n'
 /** The shortcuts of the page that is open, and those that work everywhere. */
 export default function ShortcutsDialog({ onClose }: { onClose: () => void }) {
   const { pathname } = useLocation()
-  const { analogTools } = useAnalogTools()
+  const { compact } = useCompactLayout()
+  const assistant = useAi().data?.enabled
+  const sections = shortcutsOf(pathname, { ...pageShortcuts(), compact, assistant })
   return (
     <OverlayDialog title={t('Keyboard shortcuts')} onClose={onClose} maxWidthClass="max-w-3xl">
       <div className="gap-x-8 sm:columns-2">
-        {shortcutsOf(pathname, analogTools).map(({ title, keys }) => (
+        {sections.map(({ title, keys }) => (
           <section key={title} className="mb-5 break-inside-avoid">
             <h3 className="mb-1 text-label font-semibold">{title}</h3>
             <dl>

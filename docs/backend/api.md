@@ -31,7 +31,8 @@ Values outside of what a list or text can have get 422: a `cursor` or `limit` ab
 | `GET /auth/me` | The current account, how many new devices it has, and whether it shows the tools for film |
 | `PATCH /auth/me` | Show or hide the tools for film, with `analog_tools` |
 | `GET /auth/devices`, `DELETE /auth/devices/{id}` | Where the account is logged in, and log out one of them |
-| `POST /auth/devices:seen`, `/auth/devices:log-out-others` | New devices were looked at, log out all others |
+| `POST /auth/devices:seen` | With `ids` of the new devices seen in the list, confirms them only if they still match and there are no other login changes (otherwise 409). Without a body, confirms the whole message. |
+| `POST /auth/devices:log-out-others` | Log out all other devices |
 | `POST /auth/second-factor`, `PUT /auth/second-factor` | A secret for the authenticator app, then turn it on with the first code |
 | `POST /auth/second-factor:remove` | Turn it off |
 | `GET /auth/events` | What happened to the account. The owner sees all accounts with `everybody=true`. |

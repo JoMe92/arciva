@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../features/auth/AuthContext'
 import { changeNetworkAccess, fetchNetworkAccess, type NetworkScope } from '../shared/api/network'
@@ -28,6 +29,7 @@ const CHOICES: OptionCard<NetworkScope | typeof OFF>[] = [
 
 /** Opens the desktop application to phones and other computers. */
 export default function NetworkSettings() {
+  const warningId = useId()
   const queryClient = useQueryClient()
   const { user } = useAuth()
   const { data } = useQuery({ queryKey: KEY, queryFn: fetchNetworkAccess })
@@ -51,27 +53,40 @@ export default function NetworkSettings() {
         disabled={change.isPending}
         onChange={(scope) => change.mutate(scope === OFF ? null : scope)}
       />
-      {data.enabled ? (
-        data.urls.length ? (
-          <div className="space-y-1">
-            <p className="text-footnote text-text-muted">
-              {t('Open this address in the browser of the other device, and log in:')}
-            </p>
-            {data.urls.map((url) => (
-              <p key={url} className="select-all break-all font-mono text-body">
-                {url}
-              </p>
-            ))}
-          </div>
-        ) : (
-          <p className="message message--warning">
-            {data.scope === 'tailscale'
-              ? t('Tailscale does not run on this computer at the moment.')
-              : t(
-                  'This computer is not in the home network that you chose. To use another one, choose it again there.'
-                )}
+      {data.enabled && data.urls.length > 0 ? (
+        <div role="status" className="space-y-1">
+          <p className="text-footnote text-text-muted">
+            {t('Open this address in the browser of the other device, and log in:')}
           </p>
-        )
+          {data.urls.map((url) => (
+            <p key={url} className="select-all break-all font-mono text-body">
+              {url}
+            </p>
+          ))}
+        </div>
+      ) : chosen === 'home' ? (
+        <div className="message message--warning space-y-2">
+          <p id={warningId}>
+            {t(
+              'Other devices cannot reach Arciva. Connect to your home network or allow access here if you trust everyone on this network.'
+            )}
+          </p>
+          <button
+            type="button"
+            className="btn btn--secondary"
+            aria-describedby={warningId}
+            disabled={change.isPending}
+            onClick={() => change.mutate('home')}
+          >
+            {change.isPending && change.variables === 'home'
+              ? t('Allowing access…')
+              : t('Allow access on this network')}
+          </button>
+        </div>
+      ) : chosen === 'tailscale' ? (
+        <p className="message message--warning">
+          {t('Tailscale does not run on this computer at the moment.')}
+        </p>
       ) : null}
       {change.error ? (
         <p role="alert" className="field-error">

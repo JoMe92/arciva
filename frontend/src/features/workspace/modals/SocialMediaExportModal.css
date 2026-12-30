@@ -1,0 +1,30 @@
+/* With large text the title and buttons alone can fill a phone. Keep one scroll area. */
+@media (max-width: 17rem), (max-height: 22rem) {
+  .dialog-panel:has(.social-export) {
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+  }
+
+  .dialog-panel > :has(> .social-export) {
+    flex: none;
+    overflow: visible;
+  }
+}
+
+/* The label, value and reset need the full row before the track. */
+@media (max-width: 17rem) {
+  .social-export .slider-line {
+    display: flex;
+    height: auto;
+    flex-wrap: wrap;
+  }
+
+  .social-export .slider-values {
+    min-height: var(--spacing-control);
+    margin-inline-start: auto;
+  }
+
+  .social-export .slider-line > :last-child {
+    width: 100%;
+  }
+}

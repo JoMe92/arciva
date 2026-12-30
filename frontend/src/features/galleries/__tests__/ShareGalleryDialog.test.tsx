@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ShareGalleryDialog } from '../ShareGalleryDialog'
+import { GalleryLink } from '../GalleryLink'
 import { MemoryRouter } from 'react-router-dom'
 import * as api from '../../../shared/api/galleries'
 import {
@@ -50,20 +51,31 @@ const CREATED = {
   selection_new: false,
   chosen: 0,
 }
-const open = (count = 2, title = 'Norway') =>
-  render(
-    <QueryClientProvider client={new QueryClient()}>
+const open = (count = 2, title = 'Norway', delivers?: string) => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const onClose = vi.fn()
+  const view = render(
+    <QueryClientProvider client={client}>
       <MemoryRouter>
         <ShareGalleryDialog
           photoIds={Array.from({ length: count }, (_, index) => `p${index}`)}
           projectId="project"
           title={title}
-          onClose={vi.fn()}
+          delivers={delivers}
+          onClose={onClose}
         />
       </MemoryRouter>
     </QueryClientProvider>
   )
+  return { ...view, client, onClose }
+}
 const create = () => screen.getByRole('button', { name: 'Create link' })
+const add = () => screen.getByRole('button', { name: 'Add to the gallery' })
+const chooseExisting = async () => {
+  const gallery = await screen.findByRole('combobox', { name: 'Gallery' })
+  fireEvent.change(gallery, { target: { value: 'one' } })
+  return gallery
+}
 const here = async (name = /^Only on this computer/) =>
   fireEvent.click(await screen.findByRole('radio', { name }))
 const submit = async () => {
@@ -86,6 +98,8 @@ const ONLINE = {
 }
 
 describe('ShareGalleryDialog', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
   beforeEach(() => {
     vi.clearAllMocks()
     auth.is_owner = true
@@ -269,6 +283,67 @@ describe('ShareGalleryDialog', () => {
     expect(screen.queryByRole('button', { name: 'Send to…' })).toBeNull()
   })
 
+  it.each(['dialog', 'menu'])(
+    'keeps the link after a failed share from the %s and treats cancellation quietly',
+    async (source) => {
+      server.origin = 'http://192.168.1.5:8000'
+      const url = `${server.origin}/g/secret`
+      const share = vi
+        .fn()
+        .mockRejectedValueOnce(new Error('private details'))
+        .mockRejectedValueOnce(new DOMException('', 'AbortError'))
+        .mockRejectedValueOnce(new Error())
+      const writeText = vi.fn()
+      vi.stubGlobal('matchMedia', () => ({
+        matches: true,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }))
+      vi.stubGlobal(
+        'navigator',
+        Object.assign(Object.create(navigator), { share, clipboard: { writeText } })
+      )
+      if (source === 'dialog') {
+        open()
+        await submit()
+      } else {
+        render(
+          <QueryClientProvider client={new QueryClient()}>
+            <MemoryRouter>
+              <GalleryLink gallery={CREATED} menu={[]} onPublish={vi.fn()} />
+            </MemoryRouter>
+          </QueryClientProvider>
+        )
+      }
+      const send = async () => {
+        if (source === 'menu')
+          fireEvent.click(screen.getByRole('button', { name: 'Actions for Norway' }))
+        const action = await screen.findByRole(source === 'menu' ? 'menuitem' : 'button', {
+          name: 'Send to…',
+        })
+        await act(async () => {
+          fireEvent.click(action)
+        })
+      }
+      await send()
+      expect(screen.getByRole('alert')).toHaveTextContent(/could not share the link/i)
+      expect(screen.getByRole('alert')).not.toHaveTextContent('private details')
+      expect(screen.getByLabelText('Link')).toHaveValue(url)
+      expect(writeText).not.toHaveBeenCalled()
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      })
+      expect(share).toHaveBeenNthCalledWith(2, { title: 'Norway', url })
+      expect(screen.queryByRole('alert')).toBeNull()
+      await send()
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Copy link' }))
+      })
+      expect(writeText).toHaveBeenCalledWith(url)
+      expect(screen.queryByRole('alert')).toBeNull()
+    }
+  )
+
   it('selects the link if the browser does not offer the clipboard', async () => {
     server.origin = 'http://192.168.1.5:8000'
     open()
@@ -296,10 +371,123 @@ describe('ShareGalleryDialog', () => {
 
   it('adds the photos to a gallery that exists', async () => {
     open(2, '')
-    await waitFor(() => expect(screen.getByLabelText('Gallery')).toBeInTheDocument())
-    fireEvent.change(screen.getByLabelText('Gallery'), { target: { value: 'one' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Add to the gallery' }))
+    await chooseExisting()
+    fireEvent.click(add())
     await waitFor(() => expect(api.addToGallery).toHaveBeenCalledWith('one', ['p0', 'p1']))
+    expect(api.createGallery).not.toHaveBeenCalled()
+  })
+
+  it('never creates a link when the selected gallery disappears on refresh', async () => {
+    host(true)
+    const { client } = open()
+    const gallery = await chooseExisting()
+    client.setQueryData(['galleries'], [{ ...CREATED, id: 'two', title: 'Sweden' }])
+    await screen.findByRole('option', { name: 'Sweden' })
+
+    await act(async () => {
+      fireEvent.click(add())
+    })
+    expect(api.createGallery).not.toHaveBeenCalled()
+    expect(api.addToGallery).not.toHaveBeenCalled()
+    expect(add()).toBeDisabled()
+    expect(gallery).toHaveDisplayValue('Norway')
+    expect(gallery).toHaveAccessibleDescription(/no longer available/)
+    expect(gallery).toBeInvalid()
+
+    fireEvent.change(gallery, { target: { value: 'two' } })
+    fireEvent.click(add())
+    await waitFor(() => expect(api.addToGallery).toHaveBeenCalledWith('two', ['p0', 'p1']))
+    expect(api.createGallery).not.toHaveBeenCalled()
+  })
+
+  it('requires an explicit choice to create a link when the last gallery disappears', async () => {
+    host(true)
+    const { client } = open(2, 'Wedding')
+    fireEvent.change(screen.getByLabelText('The link works'), { target: { value: '7' } })
+    const gallery = await chooseExisting()
+    client.setQueryData(['galleries'], [])
+    expect(await screen.findByRole('alert')).toHaveTextContent(/no longer available/)
+    expect(gallery).toHaveDisplayValue('Norway')
+    await act(async () => {
+      fireEvent.submit(gallery.closest('form')!)
+    })
+    expect(api.addToGallery).not.toHaveBeenCalled()
+    expect(api.createGallery).not.toHaveBeenCalled()
+
+    fireEvent.change(gallery, { target: { value: '' } })
+    expect(screen.getByLabelText('The link works')).toHaveValue('7')
+    await submit()
+    await waitFor(() => expect(api.createGallery).toHaveBeenCalledOnce())
+    expect(sent()).toMatchObject({ title: 'Wedding', on_host: true })
+  })
+
+  it('offers to retry a failed list without losing a choice or sending photos', async () => {
+    const { client } = open()
+    const gallery = await chooseExisting()
+    vi.mocked(api.fetchGalleries).mockRejectedValueOnce(new Error('No connection.'))
+    void client.refetchQueries({ queryKey: ['galleries'] })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the galleries')
+    expect(gallery).toHaveValue('one')
+    expect(add()).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(add()).toBeEnabled())
+    expect(gallery).toHaveValue('one')
+    expect(api.addToGallery).not.toHaveBeenCalled()
+    expect(api.createGallery).not.toHaveBeenCalled()
+  })
+
+  it('distinguishes an initial failure from an empty list', async () => {
+    host(true)
+    vi.mocked(api.fetchGalleries).mockRejectedValueOnce(new Error('No connection.'))
+    vi.mocked(api.fetchGalleries).mockResolvedValue([])
+    open()
+    expect(screen.getByText('Loading the galleries…')).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the galleries')
+    expect(create()).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(create()).toBeEnabled())
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(api.createGallery).not.toHaveBeenCalled()
+  })
+
+  it('does not need the list when delivering a selection as a new gallery', async () => {
+    host(true)
+    open(2, 'Finished photos', 'original')
+    await waitFor(() => expect(create()).toBeEnabled())
+    expect(api.fetchGalleries).not.toHaveBeenCalled()
+    fireEvent.click(create())
+    await waitFor(() => expect(api.createGallery).toHaveBeenCalledOnce())
+    expect(sent()).toMatchObject({ delivers_id: 'original', downloads: true })
+  })
+
+  it('holds the target during submission and checks the list if the server lost it', async () => {
+    let reject!: (error: Error) => void
+    vi.mocked(api.addToGallery).mockImplementationOnce(
+      () =>
+        new Promise<void>((_, fail) => {
+          reject = fail
+        })
+    )
+    const { onClose } = open()
+    const gallery = await chooseExisting()
+    const form = gallery.closest('form')!
+    fireEvent.click(add())
+    fireEvent.submit(form)
+    expect(await screen.findByRole('button', { name: 'Adding…' })).toBeDisabled()
+    expect(gallery).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Close Share 2 photos' })).toBeDisabled()
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    fireEvent.submit(form)
+    expect(onClose).not.toHaveBeenCalled()
+
+    vi.mocked(api.fetchGalleries).mockResolvedValue([])
+    reject(Object.assign(new Error('Gallery not found'), { status: 404 }))
+    await waitFor(() => expect(gallery).toBeInvalid())
+    expect(gallery).toBeEnabled()
+    expect(add()).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled()
+    expect(api.addToGallery).toHaveBeenCalledOnce()
     expect(api.createGallery).not.toHaveBeenCalled()
   })
 

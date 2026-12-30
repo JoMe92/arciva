@@ -90,7 +90,7 @@ export default function Devices() {
           {invited ? (
             <p role="status" className="message">
               {t(
-                'This link connects a computer. Paste it into the desktop application of Arciva there, under Settings → Devices → Show devices → Help another Arciva.'
+                'This link connects a computer. Paste it into the desktop application of Arciva there, under Settings → Server → Devices → Show devices → Help another Arciva.'
               )}
             </p>
           ) : null}

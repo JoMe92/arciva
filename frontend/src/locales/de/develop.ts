@@ -31,8 +31,16 @@ const texts: Texts = {
   '{completed} of {total} photos': '{completed} von {total} Fotos',
   'Not all photos are loaded yet. The export can start as soon as they are.':
     'Es sind noch nicht alle Fotos geladen. Sobald sie da sind, kann der Export beginnen.',
-  'Without a connection, this phone makes JPEG files with your edits: from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Watermarks and contact sheets need the server.':
-    'Ohne Verbindung erstellt dieses Handy JPEG-Dateien mit deinen Bearbeitungen: von seinen eigenen Fotos mit bis zu {DEVICE_MEGAPIXELS} Megapixeln, von allen anderen mit bis zu {DEVICE_EDGE} Pixeln. Wasserzeichen und Kontaktabzüge brauchen den Server.',
+  'Export as JPEG': 'Als JPEG exportieren',
+  'Without a connection, this phone exports JPEG files with your edits.':
+    'Ohne Verbindung exportiert dieses Handy JPEG-Dateien mit deinen Bearbeitungen.',
+  'Only settings and presets for quality and size are available. Videos, location, watermarks and contact sheets need a server.':
+    'Du kannst nur Qualität und Größe einstellen und passende Vorgaben wählen. Videos, Aufnahmeort, Wasserzeichen und Kontaktabzüge brauchen einen Server.',
+  'The server will export the photos with the settings below.':
+    'Der Server exportiert die Fotos mit den folgenden Einstellungen.',
+  'Largest available size': 'Maximale Auflösung',
+  'Up to {DEVICE_MEGAPIXELS} megapixels from originals on this phone or {DEVICE_EDGE} px from previews.':
+    'Bis zu {DEVICE_MEGAPIXELS} Megapixel bei Originalen auf diesem Handy oder {DEVICE_EDGE} px bei Vorschaubildern.',
   Purpose: 'Zweck',
   'With a frame or filled, for posts and stories: 4:5, 3:4, 1:1, 9:16':
     'Mit Rahmen oder formatfüllend, für Beiträge und Storys: 4:5, 3:4, 1:1, 9:16',
@@ -46,6 +54,8 @@ const texts: Texts = {
     'Auf dem Speicher zu Hause ablegen<0>Im Ordner arciva-exports, statt als Download</0>',
   'Own settings': 'Eigene Einstellungen',
   'Name of the preset': 'Name der Vorgabe',
+  'A server preset has this name. Choose another name.':
+    'Eine Vorgabe für den Server hat schon diesen Namen. Wähle einen anderen.',
   'Delete preset “{name}”…': 'Vorgabe „{name}“ löschen…',
   'Delete the preset': 'Vorgabe löschen',
   'The preset “{name}” will be deleted for good.': 'Die Vorgabe „{name}“ wird endgültig gelöscht.',
@@ -107,7 +117,7 @@ const texts: Texts = {
   'For wide panoramas.': 'Für breite Panoramen.',
   Sphere: 'Kugel',
   'For several rows.': 'Für mehrere Reihen.',
-  'The photos could not be merged.': 'Die Fotos konnten nicht zusammengefügt werden.',
+  'Could not show the preview.': 'Die Vorschau konnte nicht angezeigt werden.',
   'The photo could not be made.': 'Das Foto konnte nicht erstellt werden.',
   'Merging…': 'Wird zusammengefügt…',
   Merge: 'Zusammenfügen',
@@ -398,9 +408,6 @@ const texts: Texts = {
   // features/workspace/film/useFilmDeveloper.ts
   '{value} cropped to the picture.': '{value} auf das Bild zugeschnitten.',
   '{value} developed.': '{value} entwickelt.',
-  'The preview may not be ready yet.': 'Vielleicht ist die Vorschau noch nicht fertig.',
-  'The photo could not be analysed.{reason}': 'Das Foto konnte nicht analysiert werden.{reason}',
-  '{missed} could not be analysed.{reason}': 'Für {missed} war keine Analyse möglich.{reason}',
   'No edge was found around the picture.': 'Um das Bild herum wurde kein Rand gefunden.',
   'No edges were found.': 'Es wurden keine Ränder gefunden.',
   'The crop fits already.': 'Der Zuschnitt passt schon.',
@@ -465,6 +472,8 @@ const texts: Texts = {
   'Change mask of “{name}”': 'Maske von „{name}“ ändern',
   'Move layer': 'Ebene verschieben',
   'Copy mask': 'Maske kopieren',
+  'Reset values of layer “{name}”': 'Werte der Ebene „{name}“ zurücksetzen',
+  'Values of layer “{name}” reset.': 'Werte der Ebene „{name}“ zurückgesetzt.',
   'Layer “{name}” deleted.': 'Ebene „{name}“ gelöscht.',
   'No room for more areas in this mask. Delete one under “More”, or add a layer.':
     'In dieser Maske ist kein Platz für weitere Bereiche. Lösche einen unter „Mehr“ oder lege eine Ebene an.',
@@ -580,15 +589,17 @@ const texts: Texts = {
   Square: 'Quadrat',
   Wide: 'Breit',
   Story: 'Story',
+  // features/workspace/analyzePhotos.ts
+  'The preview may not be ready yet.': 'Vielleicht ist die Vorschau noch nicht fertig.',
+  'The photo could not be analysed.': 'Das Foto konnte nicht analysiert werden.',
+  '{missed} could not be analysed.': 'Für {missed} war keine Analyse möglich.',
+  'Please check your connection and try again.':
+    'Bitte prüfe deine Verbindung und versuche es erneut.',
   // features/workspace/useAutoAdjust.ts
   'Correcting photos: {start} of {length}…': 'Fotos werden korrigiert: {start} von {length}…',
   'Automatic correction': 'Automatische Korrektur',
   'They are not saved yet, Arciva tries again.':
     'Noch nicht gespeichert, Arciva versucht es erneut.',
-  'Please check your connection and try again.':
-    'Bitte prüfe deine Verbindung und versuche es erneut.',
-  'The photo': 'dieses Foto',
-  '{which} could not be analysed.{reason}': 'Für {which} war keine Analyse möglich.{reason}',
   'There is nothing to correct in this photo.': 'An diesem Foto gibt es nichts zu korrigieren.',
   'There is nothing to correct in these photos.': 'An diesen Fotos gibt es nichts zu korrigieren.',
   '{rest} did not need it.': 'Bei {rest} war das nicht nötig.',

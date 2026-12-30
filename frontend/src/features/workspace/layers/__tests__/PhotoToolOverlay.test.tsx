@@ -23,12 +23,13 @@ const dust = (x: number, radius: number): Repair => ({
   dust: true,
 })
 
-describe('marks of dust', () => {
-  const open = () => {
+describe('marks of repairs', () => {
+  const open = (type = 'dust', step: number | null = null) => {
     const local = {
-      tool: { type: 'dust' },
+      tool: { type },
       brush: { size: 0.5, softness: 0.5, opacity: 1 },
-      step: null,
+      step,
+      changeStep: vi.fn(),
       layer: null,
       works: [],
       failure: null,
@@ -37,7 +38,10 @@ describe('marks of dust', () => {
       addRepair: vi.fn(),
     }
     const touched = vi.fn()
-    const state = { ...createDefaultQuickFixState(), retouch: [dust(0.2, 0.01), dust(0.6, 0.1)] }
+    const state = {
+      ...createDefaultQuickFixState(),
+      retouch: [dust(0.2, 0.01), dust(0.6, 0.1), { ...dust(0.9, 0.01), dust: undefined }],
+    }
     render(
       <div onPointerDown={touched}>
         <PhotoToolOverlay
@@ -55,10 +59,25 @@ describe('marks of dust', () => {
     return { local, touched }
   }
 
-  it('are not larger than what is seen, so that dust beside them can be painted over', () => {
-    open()
-    expect(screen.getByRole('button', { name: 'Dust 1' })).toHaveStyle({ width: '18px' })
-    expect(screen.getByRole('button', { name: 'Dust 2' })).toHaveStyle({ width: '86px' })
+  it.each(['dust', 'heal'])('offers at least 44 px for every mark with %s', (type) => {
+    open(type)
+    for (const name of ['Dust 1', 'Repair 3'])
+      expect(screen.getByRole('button', { name })).toHaveStyle({ width: '44px', height: '44px' })
+    if (type === 'dust')
+      expect(screen.getByRole('button', { name: 'Dust 2' })).toHaveStyle({ width: '86px' })
+  })
+
+  it('moves the source of the chosen repair with the arrow keys', () => {
+    const { local } = open('heal', 0)
+    const source = screen.getByRole('button', { name: 'Move the source' })
+    expect(source).toHaveStyle({ width: '44px', height: '44px' })
+    source.focus()
+    fireEvent.keyDown(source, { key: 'ArrowRight' })
+    expect(local.changeStep).toHaveBeenCalledWith(
+      0,
+      expect.objectContaining({ offset: [expect.closeTo(0.11), 0] }),
+      true
+    )
   })
 
   it('choose the repair, but only once the finger is lifted', () => {
@@ -271,10 +290,10 @@ describe('what to do on the photo', () => {
     show([{ ...image, op: 'subtract' }], { points })
     expect(screen.getByText('−')).toBeInTheDocument()
   })
-  it('shows the brush while its size changes, as a finger has no cursor', () => {
+  it('shows the brush while its size or soft edge changes, as a finger has no cursor', () => {
     const mask = [createMaskPart('brush')]
     const layer = { id: 'l', name: 'l', enabled: true, opacity: 1, look: createLayerLook(), mask }
-    const at = (size: number) => (
+    const at = (size: number, softness = 0.5) => (
       <PhotoToolOverlay
         map={map}
         state={{ ...createDefaultQuickFixState(), layers: [layer] }}
@@ -285,7 +304,7 @@ describe('what to do on the photo', () => {
         local={
           {
             ...{ tool: { type: 'mask', part: 0 }, layer, part: mask[0], limit: null, works: [] },
-            brush: { size, softness: 0.5, opacity: 1 },
+            brush: { size, softness, opacity: 1 },
           } as unknown as LocalEdits
         }
         viewer={{ left: 0, top: 0, right: 400, bottom: 300 }}
@@ -299,6 +318,9 @@ describe('what to do on the photo', () => {
     expect(screen.getByTestId('brush-preview')).toHaveStyle({ left: '200px', top: '150px' })
     act(() => void vi.runAllTimers())
     expect(screen.queryByTestId('brush-preview')).toBeNull()
+    rerender(at(0.6, 0.7))
+    expect(screen.getByTestId('brush-preview')).toBeInTheDocument()
+    act(() => void vi.runAllTimers())
     vi.useRealTimers()
   })
 })

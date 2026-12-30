@@ -1,7 +1,8 @@
+import { newId } from '../newId'
 import type { Entry } from './outbox'
 
 export const STORAGE_KEY = 'arciva:unsaved:'
-export const PAGE = Math.random().toString(36).slice(2)
+export const PAGE = newId()
 let sequence = 0
 
 export const keyOf = (kind: Entry['kind'], projectId: string, assetId: string) =>

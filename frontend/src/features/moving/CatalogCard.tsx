@@ -72,7 +72,7 @@ export default function CatalogCard({
       <dl className="grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-3">
         {facts.map(([label, value]) => (
           <div key={label} className="flex justify-between gap-2">
-            <dt className="text-[var(--text-muted,#6B645B)]">{label}</dt>
+            <dt className="text-text-muted">{label}</dt>
             <dd className="font-semibold">{formatNumber(value)}</dd>
           </div>
         ))}

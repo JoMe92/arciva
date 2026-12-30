@@ -3,7 +3,6 @@ import { useMutation } from '@tanstack/react-query'
 import { useLargeFiles } from '../hooks/useLargeFiles'
 import { requireBase } from '../api/base'
 import { openPhotoInGallery } from '../phone'
-import { ChevronLeftIcon, ChevronRightIcon } from '../../features/workspace/components/icons'
 import { t } from '../i18n'
 
 type VideoPlayerProps = {
@@ -12,12 +11,7 @@ type VideoPlayerProps = {
   poster?: string | null
   /** No server has it, so the gallery of the phone plays it. */
   onPhone?: boolean
-  /** On phones, where a swipe would move the position in the video. */
-  onPrevious?: () => void
-  onNext?: () => void
 }
-
-const step = 'icon-button icon-button--photo absolute top-1/2 -translate-y-1/2'
 
 /** The app only gives a picture of a film of the phone. */
 function PhoneFilm({ id, name, poster }: { id: string; name: string; poster?: string | null }) {
@@ -45,8 +39,6 @@ export default function VideoPlayer({
   name,
   poster,
   onPhone = false,
-  onPrevious,
-  onNext,
 }: VideoPlayerProps) {
   const [failed, setFailed] = useState(false)
   const src = requireBase(`/v1/assets/${assetId}/video`)
@@ -92,28 +84,6 @@ export default function VideoPlayer({
           className="h-full w-full object-contain"
         />
       )}
-      {onPrevious ? (
-        <button
-          type="button"
-          aria-label={t('Previous photo')}
-          title={t('Previous photo')}
-          onClick={onPrevious}
-          className={`${step} left-2`}
-        >
-          <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
-        </button>
-      ) : null}
-      {onNext ? (
-        <button
-          type="button"
-          aria-label={t('Next photo')}
-          title={t('Next photo')}
-          onClick={onNext}
-          className={`${step} right-2`}
-        >
-          <ChevronRightIcon className="h-5 w-5" aria-hidden="true" />
-        </button>
-      ) : null}
     </div>
   )
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import Field from '../../components/Field'
 import ModalShell from '../../components/modals/ModalShell'
 import {
   addColorProfile,
@@ -207,44 +208,47 @@ export function ChartDialog({
             {calibrates ? (
               <>
                 {own.length ? (
-                  <label className="field-label">
-                    {t('Calibration')}
-                    <select
-                      className="field"
-                      value={target?.id ?? NEW}
-                      onChange={(event) => setChosen(event.target.value)}
-                    >
-                      {own.map((profile) => (
-                        <option key={profile.id} value={profile.id}>
-                          {t('Add to {name}', { name: profile.name })}
-                        </option>
-                      ))}
-                      <option value={NEW}>{t('New calibration')}</option>
-                    </select>
-                  </label>
+                  <Field label={t('Calibration')}>
+                    {(field) => (
+                      <select
+                        {...field}
+                        value={target?.id ?? NEW}
+                        onChange={(event) => setChosen(event.target.value)}
+                      >
+                        {own.map((profile) => (
+                          <option key={profile.id} value={profile.id}>
+                            {t('Add to {name}', { name: profile.name })}
+                          </option>
+                        ))}
+                        <option value={NEW}>{t('New calibration')}</option>
+                      </select>
+                    )}
+                  </Field>
                 ) : null}
                 {target ? null : (
-                  <label className="field-label">
-                    {t('Name')}
-                    <input
-                      className="field"
-                      value={wantedName}
-                      maxLength={80}
-                      autoComplete="off"
-                      onChange={(event) => setName(event.target.value)}
-                    />
-                  </label>
+                  <Field label={t('Name')}>
+                    {(field) => (
+                      <input
+                        {...field}
+                        value={wantedName}
+                        maxLength={80}
+                        autoComplete="off"
+                        onChange={(event) => setName(event.target.value)}
+                      />
+                    )}
+                  </Field>
                 )}
-                <label className="field-label">
-                  {t('Light', undefined, 'that shines')}
-                  <input
-                    className="field"
-                    value={wantedLabel}
-                    maxLength={60}
-                    autoComplete="off"
-                    onChange={(event) => setLabel(event.target.value)}
-                  />
-                </label>
+                <Field label={t('Light', undefined, 'that shines')}>
+                  {(field) => (
+                    <input
+                      {...field}
+                      value={wantedLabel}
+                      maxLength={60}
+                      autoComplete="off"
+                      onChange={(event) => setLabel(event.target.value)}
+                    />
+                  )}
+                </Field>
                 <p className="field-hint">
                   {chart.kelvin
                     ? target?.calibration?.lights.some(
@@ -270,20 +274,23 @@ export function ChartDialog({
                 </p>
               </>
             ) : null}
-            <label className="field-label" hidden={!applies}>
-              {t('Apply to')}
-              <select
-                className="field"
-                value={scope}
-                onChange={(event) => setScope(event.target.value as ChartScope)}
-              >
-                {scopes.map(({ value, label: text }) => (
-                  <option key={value} value={value}>
-                    {text}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {applies ? (
+              <Field label={t('Apply to')}>
+                {(field) => (
+                  <select
+                    {...field}
+                    value={scope}
+                    onChange={(event) => setScope(event.target.value as ChartScope)}
+                  >
+                    {scopes.map(({ value, label: text }) => (
+                      <option key={value} value={value}>
+                        {text}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+            ) : null}
             {error ? (
               <p role="alert" className="field-error">
                 {error}

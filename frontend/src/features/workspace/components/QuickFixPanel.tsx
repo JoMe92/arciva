@@ -63,6 +63,7 @@ import type { Look } from '../lookSteps'
 import { useServerIsOld } from '../../../shared/hooks/useServerIsOld'
 import { keyLabel } from '../../../shared/keyboard'
 import { t } from '../../../shared/i18n'
+import { scrollBehavior } from '../../../shared/showOpened'
 
 const TOOLS_ID = 'workspace-edit-tools'
 
@@ -219,7 +220,9 @@ function QuickFixPanelComponent({
   const hasMask = onLayer || lookingFor
   const [maskWanted, setMaskWanted] = useState(false)
   const maskTool =
-    local?.tool?.type === 'mask' || local?.tool?.type === 'object' ? local.tool : null
+    local?.tool?.type === 'mask' || local?.tool?.type === 'object' || local?.tool?.type === 'place'
+      ? local.tool
+      : null
   const [seenMaskTool, setSeenMaskTool] = useState(maskTool)
   // Whoever takes a tool for the mask, also with a key, wants to see what it can.
   if (maskTool !== seenMaskTool) {
@@ -253,7 +256,9 @@ function QuickFixPanelComponent({
   const changeTab = (next: ToolTab | 'mask') => {
     // Whoever goes on is done, and one step brings the earlier crop back.
     if (inCrop && next !== 'crop') crop?.onDone()
-    if (lines?.active && next !== 'crop') lines.close()
+    // The brush stays ready while adjusting the same layer.
+    if (showsMask && next !== 'mask' && maskTool && local?.part?.type !== 'brush')
+      local?.endTool()
     setMaskWanted(next === 'mask')
     if (next !== 'mask') setTab(next)
   }
@@ -289,11 +294,10 @@ function QuickFixPanelComponent({
   const onAuto = onLayer ? undefined : onAutoPhoto
   const chooseTool = (title: string, button: HTMLElement) => {
     if (inCrop && title !== tool) crop?.onDone()
-    if (lines?.active && title !== tool) lines.close()
     if (title === tool) showToolRow()
     rememberTool(tab, title)
     setTools(lastTools())
-    button.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: 'smooth' })
+    button.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: scrollBehavior() })
   }
 
   const controlsDisabled = !hasSelection || !quickFixState
@@ -325,6 +329,8 @@ function QuickFixPanelComponent({
       }
     return {
       onReset: () => {
+        // Like "None", remove each photo's own look, including its profile and layers.
+        if (group === 'look' && onApplyLook) return onApplyLook(null)
         if (onLayer)
           change(
             (prev) => withoutTool(prev, group),
@@ -460,7 +466,7 @@ function QuickFixPanelComponent({
         <div className={compact ? 'px-1' : 'px-4 py-2'}>{note}</div>
       ) : null}
       {disableMessage ? (
-        <div className="px-4 py-3 text-xs text-[var(--text-muted,#6B645B)]">{disableMessage}</div>
+        <div className="px-4 py-3 text-xs text-text-muted">{disableMessage}</div>
       ) : null}
 
       {!disableMessage && selectionCount > 1 ? (
@@ -635,7 +641,7 @@ function QuickFixPanelComponent({
                 type="button"
                 aria-pressed={tool === title}
                 onClick={(event) => chooseTool(title, event.currentTarget)}
-                className={`relative h-11 flex-shrink-0 px-2 text-[0.8125rem] font-semibold ${
+                className={`relative h-control min-w-control flex-shrink-0 px-2 text-[0.8125rem] font-semibold ${
                   tool === title
                     ? 'text-text shadow-[inset_0_-2px_0_var(--primary)]'
                     : 'text-text-muted'

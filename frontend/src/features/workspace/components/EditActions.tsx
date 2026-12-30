@@ -49,7 +49,7 @@ export function EditActions({
   reset: { label: string; hint: string; onReset?: () => void }
   busy: boolean
 }) {
-  const actions = [
+  const history = [
     {
       label: t('Undo'),
       title: keyLabel(t('Undo (Ctrl+Z)')),
@@ -62,20 +62,24 @@ export function EditActions({
       icon: <UndoIcon className="h-4 w-4 -scale-x-100" />,
       onSelect: canRedo ? onRedo : undefined,
     },
+  ]
+  const transfer = [
     {
       label: t('Copy edits'),
+      verb: t('Copy'),
       title: onCopy
         ? t('Copy edits (C)')
         : painted
           ? t('Painted layers cannot be copied.')
           : t('There are no edits to copy.'),
-      icon: <CopyIcon className="h-4 w-4" />,
+      Icon: CopyIcon,
       onSelect: onCopy,
     },
     {
       label: t('Paste edits'),
+      verb: t('Paste'),
       title: onPaste ? t('Paste edits (V)') : t('Copy the edits of a photo first.'),
-      icon: <PasteIcon className="h-4 w-4" />,
+      Icon: PasteIcon,
       onSelect: onPaste,
     },
   ]
@@ -85,9 +89,8 @@ export function EditActions({
       aria-label={t('All edits')}
       className="wide-bar @container relative flex-shrink-0 border-b border-border px-3 py-1.5"
     >
-      {/* One line at every width: the button that resets loses its word first. */}
       <div className="flex items-center gap-1">
-        {actions.map(({ label, title, icon, onSelect }) => (
+        {history.map(({ label, title, icon, onSelect }) => (
           <button
             key={label}
             type="button"
@@ -100,7 +103,27 @@ export function EditActions({
             {icon}
           </button>
         ))}
-        <div className="ml-auto flex min-w-0 items-center gap-1">
+        {/* Versions and the reset count can leave different amounts of room in the same panel. */}
+        <div className="@container/transfer flex min-w-[4.75rem] flex-1 gap-1 pointer-coarse:min-w-[5.75rem]">
+          {transfer.map(({ label, verb, title, Icon, onSelect }) => (
+            <button
+              key={label}
+              type="button"
+              disabled={!onSelect}
+              onClick={onSelect}
+              aria-label={label}
+              title={title}
+              className="icon-button gap-1 text-footnote font-semibold @min-[10.5rem]/transfer:w-auto @min-[10.5rem]/transfer:px-2"
+            >
+              <Icon
+                aria-hidden="true"
+                className="size-5 @min-[10.5rem]/transfer:hidden @min-[13.5rem]/transfer:block @min-[13.5rem]/transfer:size-4"
+              />
+              <span className="hidden @min-[10.5rem]/transfer:inline">{verb}</span>
+            </button>
+          ))}
+        </div>
+        <div className="flex min-w-0 items-center gap-1">
           {versions}
           <button
             type="button"

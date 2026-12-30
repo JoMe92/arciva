@@ -45,6 +45,7 @@ export type PhotoActions = {
   onPasteChosen?: () => void
   /** Quarters of a full turn, clockwise. */
   onTurn?: (quarters: 1 | 3) => void
+  turnInEditor?: boolean
   onUpright?: () => void
   onChangeDate?: () => void
   onChangePlace?: () => void
@@ -142,8 +143,8 @@ export function shareItems({
     {
       key: 'share-gallery',
       label: shared
-        ? count(shared, 'Share gallery of {n} photo', 'Share gallery of {n} photos')
-        : t('Share gallery'),
+        ? count(shared, 'Share gallery of {n} photo…', 'Share gallery of {n} photos…')
+        : t('Share gallery…'),
       icon: <LinkIcon className="h-5 w-5" />,
       onSelect: () => onShareGallery?.(),
       disabled: !onShareGallery,
@@ -152,12 +153,19 @@ export function shareItems({
 }
 
 /** Changes the photos themselves. */
-export function photoItems({
+export function photoItems(actions: PhotoActions): MenuItem[] {
+  const { edits, info, organize, remove } = photoItemGroups(actions)
+  return usableMenuItems([...edits, ...info, ...organize, ...remove])
+}
+
+/** The open photo on a phone shows these groups on separate tabs. */
+export function photoItemGroups({
   selectedCount,
   onCopyEdits,
   onPasteEdits,
   onPasteChosen,
   onTurn,
+  turnInEditor,
   onUpright,
   onChangeDate,
   onChangePlace,
@@ -172,8 +180,8 @@ export function photoItems({
   stack,
   onToProject,
   onRemove,
-}: PhotoActions): MenuItem[] {
-  return usableMenuItems([
+}: PhotoActions) {
+  const edits: MenuItem[] = [
     {
       key: 'copy-edits',
       shortcut: 'C',
@@ -203,7 +211,7 @@ export function photoItems({
     },
     ...([3, 1] as const).map((quarters) => ({
       key: `turn-${quarters}`,
-      shortcut: quarters === 1 ? 'R' : t('Shift + R'),
+      shortcut: turnInEditor ? undefined : quarters === 1 ? 'R' : t('Shift + R'),
       separated: quarters === 3,
       label: quarters === 1 ? t('Turn right') : t('Turn left'),
       icon: <TurnIcon left={quarters === 3} className="h-5 w-5" />,
@@ -217,6 +225,8 @@ export function photoItems({
       onSelect: () => onUpright?.(),
       disabled: !onUpright,
     },
+  ]
+  const info: MenuItem[] = [
     {
       key: 'date',
       label: t('Change capture date…'),
@@ -275,6 +285,8 @@ export function photoItems({
       onSelect: () => onChangeFilmData?.(),
       disabled: !onChangeFilmData,
     },
+  ]
+  const organize: MenuItem[] = [
     {
       key: 'compare',
       shortcut: t('Shift + C'),
@@ -345,6 +357,8 @@ export function photoItems({
       onSelect: () => onToProject?.(true),
       disabled: !onToProject,
     },
+  ]
+  const remove: MenuItem[] = [
     {
       key: 'remove',
       danger: true,
@@ -368,5 +382,6 @@ export function photoItems({
           },
         ]
       : []),
-  ])
+  ]
+  return { edits, info, organize, remove }
 }

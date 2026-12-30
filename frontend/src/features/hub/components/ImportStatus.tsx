@@ -21,7 +21,7 @@ const READY_VISIBLE_MS = 8000
 type Phase = 'sending' | 'preparing' | 'failed' | 'done' | 'ready'
 
 /** The ring in the header, and what opens from it. */
-function ImportRing() {
+function ImportRing({ queueOpen }: { queueOpen: boolean }) {
   const queryClient = useQueryClient()
   const state = useImport()
   const uploading = state?.running ?? false
@@ -56,15 +56,16 @@ function ImportRing() {
   }, [queryClient, ready])
   // Nothing disappears while somebody reads it.
   const [open, setOpen] = useState(false)
+  const reading = open || queueOpen
   useEffect(() => {
-    if (!ready || open) return
+    if (!ready || reading) return
     const timer = setTimeout(() => setReady(false), READY_VISIBLE_MS)
     return () => clearTimeout(timer)
-  }, [open, ready])
+  }, [reading, ready])
   useEffect(() => {
-    holdResult(open)
+    holdResult(reading)
     return () => holdResult(false)
-  }, [open])
+  }, [reading])
 
   // It stays after the import is forgotten, as the time is measured for each one.
   const [round, setRound] = useState(0)
@@ -291,7 +292,7 @@ export default function ImportStatus() {
   useEffect(() => () => showQueue(false), [])
   return (
     <>
-      <ImportRing />
+      <ImportRing queueOpen={queueOpen} />
       {queueOpen ? <ImportQueueDialog onClose={() => showQueue(false)} /> : null}
     </>
   )

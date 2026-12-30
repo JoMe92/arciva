@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import Field from '../../components/Field'
+import LoadFailed from '../../components/LoadFailed'
+import Loading from '../../components/Loading'
 import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import ModalShell from '../../components/modals/ModalShell'
@@ -11,6 +13,7 @@ import {
   type Gallery,
   type GalleryOptions,
 } from '../../shared/api/galleries'
+import type { RequestError } from '../../shared/api/request'
 import { GalleryFields, inDays, USUAL_DAYS } from './GalleryFields'
 import GalleryHostSettings from './GalleryHostSettings'
 import { onlyHere, serverHost, serverReach, useInternet } from './reach'
@@ -23,6 +26,7 @@ import { countPhotos } from '../../shared/countPhotos'
 const MAX_PHOTOS = 500
 
 type Purpose = 'select' | 'deliver' | 'show'
+type Destination = 'new' | Gallery
 
 const NOTHING = {
   downloads: false,
@@ -97,13 +101,14 @@ export function ShareGalleryDialog({
     if (settingUp !== wasSettingUp.current) bodyRef.current?.focus()
     wasSettingUp.current = settingUp
   }, [settingUp])
-  /** The gallery that gets the photos, or empty for a new one. */
-  const [existing, setExisting] = useState('')
-  const create = useMutation({
-    mutationFn: async (before: Gallery | undefined) => {
-      if (before) {
-        await addToGallery(before.id, photoIds)
-        return { ...before, status: 'rendering' as const }
+  const [choice, setChoice] = useState<Destination>('new')
+  const list = useQuery({ queryKey: ['galleries'], queryFn: fetchGalleries, enabled: !delivers })
+  const submitting = useRef(false)
+  const share = useMutation({
+    mutationFn: async (destination: Destination) => {
+      if (destination !== 'new') {
+        await addToGallery(destination.id, photoIds)
+        return { ...destination, status: 'rendering' as const }
       }
       return createGallery({
         ...options,
@@ -115,15 +120,37 @@ export function ShareGalleryDialog({
       })
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['galleries'] }),
+    onError: (error, destination) => {
+      // The gallery may have been deleted between choosing it and sending the photos.
+      if (destination !== 'new' && (error as RequestError).status === 404) void list.refetch()
+    },
+    onSettled: () => {
+      submitting.current = false
+    },
   })
-  const list = useQuery({ queryKey: ['galleries'], queryFn: fetchGalleries })
   const count = countPhotos(photoIds.length)
 
-  if (create.data) return <SharedGalleryDialog gallery={create.data} onClose={onClose} />
+  if (share.data) return <SharedGalleryDialog gallery={share.data} onClose={onClose} />
 
   const tooMany = photoIds.length > MAX_PHOTOS
   const before = delivers ? [] : (list.data ?? [])
+  const existing = choice !== 'new'
+  // Keep the choice visible, but only send to a gallery still in the latest list.
+  const destination = existing ? before.find(({ id }) => id === choice.id) : 'new'
+  const missing = !destination && list.isSuccess && !share.isPending
+  const loading =
+    !delivers && !share.isPending && (list.isPending || (existing && list.fetchStatus !== 'idle'))
+  const listError = !delivers && list.error
   const missingHost = !existing && place === 'host' && !connected
+  const disabled =
+    settingUp ||
+    share.isPending ||
+    tooMany ||
+    !photoIds.length ||
+    loading ||
+    !!listError ||
+    !destination ||
+    (!existing && (!options.title.trim() || host.isPending || missingHost))
   const hereTitle = {
     computer: t('Only on this computer'),
     network: t('In your own network'),
@@ -135,25 +162,18 @@ export function ShareGalleryDialog({
       title={settingUp ? t('Set up galleries on the internet') : t('Share {count}', { count })}
       // What was entered is still there, one step back.
       onClose={settingUp ? back : onClose}
+      closeDisabled={share.isPending}
       formId={formId}
       primaryLabel={
         existing
-          ? create.isPending
+          ? share.isPending
             ? t('Adding…')
             : t('Add to the gallery')
-          : create.isPending
+          : share.isPending
             ? t('Creating…')
             : t('Create link')
       }
-      primaryDisabled={
-        create.isPending ||
-        tooMany ||
-        !photoIds.length ||
-        (!existing && !options.title.trim()) ||
-        // Until then, it is not known where the gallery can be.
-        host.isPending ||
-        missingHost
-      }
+      primaryDisabled={disabled}
       footerRight={
         settingUp ? (
           <button type="button" onClick={back} className="btn btn--secondary">
@@ -168,41 +188,71 @@ export function ShareGalleryDialog({
         <form
           id={formId}
           hidden={settingUp}
+          aria-busy={share.isPending}
           onSubmit={(event) => {
             event.preventDefault()
-            create.mutate(before.find(({ id }) => id === existing))
+            // A second submit can arrive before the pending state is rendered.
+            if (disabled || !destination || submitting.current) return
+            submitting.current = true
+            share.mutate(destination)
           }}
-          className="space-y-4"
         >
-          <LeftOutNote number={leftOut} />
-          {before.length ? (
-            <Field label={t('Gallery')}>
-              {(field) => (
-                <select
-                  value={existing}
-                  onChange={({ target }) => setExisting(target.value)}
-                  {...field}
-                >
-                  <option value="">{t('New gallery')}</option>
-                  {before.map(({ id, title: name }) => (
-                    <option key={id} value={id}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
-          ) : null}
-          {existing ? (
-            <p className="field-hint">
-              {before.some((gallery) => gallery.id === existing && onlyHere(gallery))
-                ? t(
-                    'This gallery only opens on this computer. You can put it on the internet next.'
-                  )
-                : t('Visitors see the photos with the link they have already.')}
-            </p>
-          ) : (
-            <>
+          <fieldset disabled={share.isPending} className="min-w-0 space-y-4">
+            <LeftOutNote number={leftOut} />
+            {listError ? (
+              <LoadFailed onRetry={() => list.refetch()} busy={list.isFetching}>
+                {t('Could not load the galleries. {message}', { message: listError.message })}
+              </LoadFailed>
+            ) : loading ? (
+              <Loading>{t('Loading the galleries…')}</Loading>
+            ) : null}
+            {before.length || existing ? (
+              <Field
+                label={t('Gallery')}
+                error={
+                  missing
+                    ? t(
+                        'This gallery is no longer available. Choose another gallery or “New gallery”.'
+                      )
+                    : undefined
+                }
+                hint={
+                  destination && destination !== 'new'
+                    ? onlyHere(destination)
+                      ? t(
+                          'This gallery only opens on this computer. You can put it on the internet next.'
+                        )
+                      : t('Visitors see the photos with the link they have already.')
+                    : undefined
+                }
+              >
+                {(field) => (
+                  <select
+                    value={existing ? choice.id : ''}
+                    onChange={({ target: { value } }) => {
+                      const next = value ? before.find(({ id }) => id === value) : 'new'
+                      if (!next || submitting.current) return
+                      share.reset()
+                      setChoice(next)
+                    }}
+                    {...field}
+                  >
+                    <option value="">{t('New gallery')}</option>
+                    {existing && !destination ? (
+                      <option value={choice.id} disabled>
+                        {choice.title}
+                      </option>
+                    ) : null}
+                    {before.map(({ id, title: name }) => (
+                      <option key={id} value={id}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+            ) : null}
+            <fieldset hidden={existing} disabled={existing} className="min-w-0 space-y-4">
               <OptionCards
                 legend={t('What is the gallery for?')}
                 name="gallery-purpose"
@@ -281,7 +331,7 @@ export function ShareGalleryDialog({
               <GalleryFields
                 options={options}
                 onHost={place === 'host'}
-                photoIds={tooMany || !connected ? undefined : photoIds}
+                photoIds={existing || tooMany || !connected ? undefined : photoIds}
                 onChange={setOptions}
               />
               <p className="field-hint">
@@ -293,18 +343,18 @@ export function ShareGalleryDialog({
                       'Visitors need no account. They get copies with your edits, 2048 pixels wide or high, without place and camera data. Your originals and all other photos stay private.'
                     )}
               </p>
-            </>
-          )}
-          {tooMany ? (
-            <p role="alert" className="message message--danger">
-              {t('A gallery can have up to {MAX_PHOTOS} photos. Select fewer.', { MAX_PHOTOS })}
-            </p>
-          ) : null}
-          {create.error ? (
-            <p role="alert" className="message message--danger">
-              {create.error.message}
-            </p>
-          ) : null}
+            </fieldset>
+            {tooMany ? (
+              <p role="alert" className="message message--danger">
+                {t('A gallery can have up to {MAX_PHOTOS} photos. Select fewer.', { MAX_PHOTOS })}
+              </p>
+            ) : null}
+            {share.error && !missing ? (
+              <p role="alert" className="message message--danger">
+                {share.error.message}
+              </p>
+            ) : null}
+          </fieldset>
         </form>
       </div>
     </ModalShell>,

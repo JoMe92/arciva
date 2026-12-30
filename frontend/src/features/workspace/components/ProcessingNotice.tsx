@@ -12,7 +12,7 @@ export function ProcessingNotice() {
   return (
     <div
       role="status"
-      className="safe-x flex shrink-0 items-center border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-sm text-[var(--text,#1F1E1B)]"
+      className="safe-x flex shrink-0 items-center border-b border-border bg-surface text-sm text-text"
     >
       <p className="px-4 py-2">
         <span className="font-semibold">{t('Photos are not being processed.')}</span>{' '}

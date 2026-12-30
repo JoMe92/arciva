@@ -1,4 +1,5 @@
 import type React from 'react'
+import { useId } from 'react'
 import type { Project } from '../features/projects/types'
 import { placeholderRatioForAspect } from '../features/projects/utils'
 import CoverPicture from './CoverPicture'
@@ -29,13 +30,14 @@ export default function ProjectTile({
   menuItems: MenuItem[]
   onContextMenu?: (project: Project, event: React.MouseEvent) => void
 }) {
+  const details = useId()
   const cover = project.previewImages?.[0]?.url ?? project.image
   const count = project.assetCount ?? 0
   const client = project.client && project.client !== 'Unassigned' ? project.client : null
   return (
     <article
       onContextMenu={(event) => onContextMenu?.(project, event)}
-      className="relative overflow-hidden rounded-card border border-[var(--border,#E1D3B9)] transition-colors hover:border-[var(--text-muted,#6B645B)] bg-[var(--surface,#FFFFFF)]"
+      className="relative overflow-hidden rounded-card border border-border transition-colors hover:border-text-muted bg-surface"
     >
       <button
         type="button"
@@ -43,10 +45,11 @@ export default function ProjectTile({
         aria-label={[t('Open {title}', { title: project.title }), placeText(place)]
           .filter(Boolean)
           .join(', ')}
+        aria-describedby={details}
         data-testid={`project-card-open-${project.id}`}
-        className="block w-full rounded-card text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus,#6B7C7A)]"
+        className="block w-full rounded-card text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
       >
-        <span className="relative block aspect-[4/3] overflow-hidden bg-[var(--placeholder-bg-beige,#F3EBDD)]">
+        <span className="relative block aspect-[4/3] overflow-hidden bg-(--placeholder-bg-beige)">
           {cover ? (
             <CoverPicture
               src={cover}
@@ -70,8 +73,9 @@ export default function ProjectTile({
         <span className="block py-2.5 pl-3 pr-11">
           <span className="block truncate text-sm font-semibold">{project.title}</span>
           <span
+            id={details}
             // Cut off, a number of only some photos would look like that of all.
-            className={`block text-xs text-[var(--text-muted,#6B645B)] ${project.serverMissing ? '' : 'truncate'}`}
+            className={`block text-xs text-text-muted ${project.serverMissing ? '' : 'truncate'}`}
           >
             {[
               knownCountLabel(count, project.serverMissing),
@@ -98,11 +102,11 @@ export default function ProjectTile({
 
 export function ProjectTileSkeleton() {
   return (
-    <div className="animate-pulse overflow-hidden rounded-card border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
-      <div className="aspect-[4/3] bg-[var(--placeholder-bg-beige,#F3EBDD)]" />
+    <div className="animate-pulse overflow-hidden rounded-card border border-border bg-surface">
+      <div className="aspect-[4/3] bg-(--placeholder-bg-beige)" />
       <div className="space-y-2 px-3 py-3.5">
-        <div className="h-3 w-2/3 rounded-full bg-[var(--placeholder-motif-bar,#4A463F)]/20" />
-        <div className="h-2 w-1/3 rounded-full bg-[var(--placeholder-motif-bar,#4A463F)]/15" />
+        <div className="h-3 w-2/3 rounded-full bg-(--placeholder-motif-bar)/20" />
+        <div className="h-2 w-1/3 rounded-full bg-(--placeholder-motif-bar)/15" />
       </div>
     </div>
   )

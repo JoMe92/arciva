@@ -3,6 +3,10 @@ import { useSyncExternalStore } from 'react'
 /** What lies around an open photo. By itself, it follows the theme. See `index.css`. */
 export type PhotoGround = 'auto' | 'light' | 'medium' | 'dark'
 
+/** A working view can fill the window. Only hiding its controls switches to black. */
+export const photoGroundClass = (photoOnly = false) =>
+  photoOnly ? 'bg-photo-fullscreen' : 'bg-photo-ground'
+
 const KEY = 'arciva-photo-ground'
 const listeners = new Set<() => void>()
 /** Without storage, the choice lasts until the page is closed. */

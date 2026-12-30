@@ -3,7 +3,7 @@
 An export creates new files with your edits. It works in a project and in the library.
 
 1. Select photos. On a phone, all shown photos are exported if you select none.
-2. Choose **Export**.
+2. Choose **Export** in the bar or **Export…** in the menu of a photo.
 3. Choose a purpose and start.
 
 ![The export window with three purposes](images/export.webp "Most exports need only a purpose.")
@@ -19,6 +19,14 @@ One photo is delivered as an image file, several as a ZIP archive. On phones, up
 If the [originals are at home](devices.md#originals-at-home), you can also choose **Store on the storage at home**. The files then go to the folder `arciva-exports` there, instead of a download.
 
 If the file of a photo is damaged or missing, it is left out, and Arciva names it at the end. All other photos are exported.
+
+## When the phone exports
+
+In a project, the app offers **Export as JPEG** if there is no connection or if at least one selected photo is [only on the phone](phone.md#photos-that-only-the-phone-has). The phone makes a separate JPEG with your edits for each photo it can read. It leaves out videos and the location.
+
+Choose **To share** or **Largest available size**. The phone can use up to 24 megapixels from originals on the phone or up to 2048 pixels on the longest side from previews. Under **Settings** you can change JPEG quality and the longest side. Only presets that work with these choices appear.
+
+For other formats, watermarks or contact sheets, wait until the server has all the photos and the connection is back. The dialog then shows your server settings again. Arciva remembers your last choices for the phone and the server separately.
 
 ## All settings
 
@@ -47,7 +55,7 @@ Unless you choose other names, exported files keep their name. They also keep da
 
 ## Print
 
-In a project, choose **Share** at the top and then **Print…**. On a phone, it is in the menu **⋮**. Arciva arranges the selected photos on pages and makes a PDF of them, which you open and print on any device.
+In a project, choose **Share** at the top and then **Print…**. With a photo open on a phone, choose **⋮ → Share → Print…**. In the grid, look under **More** for selected photos or **⋮** for all the photos shown. Arciva arranges the photos on pages and makes a PDF of them, which you open and print on any device.
 
 ![The window Print with a preview of the page](images/print.webp "Print")
 
@@ -64,7 +72,7 @@ In the print window of your device, choose **Actual size** or 100 %. The PDF has
 Show photos to others by passing on a link. They need no account and no app, only a browser.
 
 1. Select photos in a project, or in the library. In a project, all shown photos are shared unless you select several. A gallery can have up to 500 photos.
-2. Choose **Share gallery**: in a project under **Share** at the top, in the library above the photos, on a phone under **More**.
+2. In a project, open **Share** and choose **Share gallery…**. The entry says how many photos you will share. In the library, choose **Share gallery** above the photos. On a phone or if space is tight, look under **More** for **Share gallery…**. For an open project photo on a phone, choose **⋮ → Share**.
 3. Say what the gallery is for. This turns on what visitors need, and you can still change every option below:
 
    | Purpose | What is turned on |
@@ -77,6 +85,8 @@ Show photos to others by passing on a link. They need no account and no app, onl
 5. Check the title. You can add your name and a message for visitors. Choose how long the link works (30 days by default) and whether it needs a password.
 6. Choose **Create link**. Then **Copy link**, or **Copy message** for a text with the link and its end. The message only says that there is a password: send it separately. On a phone or tablet, **Send to…** passes the link to another app.
 
+If your device cannot send the link, choose **Try again** or **Copy link** and paste it into a message.
+
 You need not wait until all photos are ready. On the internet, the dialog counts the uploaded photos, and the link works after that.
 
 **Everybody with the link can see the photos,** also people it was passed on to. They see nothing else:
@@ -87,6 +97,8 @@ You need not wait until all photos are ready. On the internet, the dialog counts
 - With a password, visitors see nothing before they enter it. It needs at least 8 characters and must not be easy to guess. Send it in another way than the link, for example by phone.
 
 ![The cover and title of a shared gallery](images/gallery.webp "What a visitor sees") ![An open photo with five stars and a comment](images/gallery-photo.webp "Stars and comments of a visitor")
+
+Visitors can open a photo and use the arrows on either side, swipe or press **←** and **→** to move through the photos shown. The name above the photo is the one you entered for visitors, if any. Tap the photo, choose **Only the photo** or press **F** to hide the controls. Tap or click the photo, or press **F** or **Escape**, to bring them back.
 
 ### Who can open it
 
@@ -127,11 +139,15 @@ Choose **Put on the internet…** at a gallery that is only on your computer or 
 - **Update photos**, which shows the photos with the edits they have now. Link and comments stay
 - **Delete gallery**. The link stops working at once, on the internet within a minute if the gallery host can be reached
 
+In **Change gallery**, **Password for visitors** starts on **Keep** if the gallery has a password. Choose **Replace** and enter a new password of at least 8 characters to change it. Visitors will need the new password even if they opened the gallery before. Choose **Remove** and then **Save and remove password** to let anyone who can open the link see the photos without a password.
+
 ![The shared photos with numbers of selections, stars and comments, and the visitor beside them](images/gallery-feedback.webp "What visitors have said")
 
 Tap a photo to see it as visitors do, with everything they said. There you can answer, mark a comment as done, choose **Use as cover**, or remove the photo from the gallery. It stays in your library.
 
-To add photos, select them in the project or the library, choose **Share gallery**, and then this gallery instead of a new one.
+On a photo or under **About the whole gallery**, choose **Delete…** beneath a comment or reply. Visitors can choose **Take back…** on their own comments until you mark them as done. Choose **Keep** to leave the message in place. If you confirm, the message and any mark on the photo are gone for good.
+
+To add photos, select them in the project or the library, choose **Share gallery**, select the gallery under **Gallery** and choose **Add to the gallery**. Visitors use the same link. If the list fails to load, choose **Try again**. If the gallery is gone, choose another one. To make a separate link, choose **New gallery** and then **Create link**.
 
 ### What visitors can say
 
@@ -140,6 +156,10 @@ Turn on what you want when you share the gallery, or later with **Change gallery
 - **Let visitors choose photos:** for example for prints or a photo book. You can enter how many photos you expect. Visitors see the number, but can choose more. When visitors tap **Send selection**, they see who will receive it and what sending means before they confirm. Afterwards they see the date and can change the selection only if you reopen it. Visitors who only wrote comments or gave stars can also send to say they are done.
 - **Let visitors give stars:** one to five for each photo.
 - **Let visitors write comments and mark places:** on a photo or on the whole gallery. Visitors can mark the place they mean.
+
+Visitors can close a photo or its comments and return to the same unfinished comment and mark. Closing the dialog for sending the selection also keeps the message. These drafts stay private and are lost when the gallery page is reloaded or closed.
+
+Visitors can keep choosing while the gallery saves their selection and stars. **Send selection** becomes available once the changes are saved. If the connection breaks, **Try again** works in the open photo and in the grid.
 
 Before they say anything, visitors enter a name, and **each has a selection of their own**. Galleries on your own server from version 0.54 or earlier had one selection for all, without names. It is still there: whoever enters a name first goes on with it, and notes have become comments.
 
@@ -173,12 +193,16 @@ Visitors can tap a photo to open it. A single photo fills the available space wi
 
 ## Social media image
 
-In a project, choose **Share** at the top and then **Social media image**, or find it in the window **Export**. On a phone, it is also in the menu **⋮**. Choose 4:5, 3:4, 1:1, 1.91:1 or 9:16. **Whole photo** places the photo on a background without cutting it off, in white, black, charcoal, sand or your own colour. **Fill** cuts off what does not fit: drag the photo to choose the section. The size of the image in pixels is shown below it. **Border** leaves more space around the photo. Videos cannot be used.
+In a project, choose **Share** at the top and then **Social media image**, or find it in the window **Export**. With a photo open on a phone, choose **⋮ → Share → Social media image**. Choose 4:5, 3:4, 1:1, 1.91:1 or 9:16. **Whole photo** places the photo on a background without cutting it off, in white, black, charcoal, sand or your own colour. **Fill** cuts off what does not fit: drag the photo to choose the section. The size of the image in pixels is shown below it. **Border** leaves more space around the photo. Videos cannot be used.
+
+On a phone, tap a ratio under **Format** to see how the photo fits. Turn the phone sideways to see the preview beside the settings. The chosen format and colour stay the same. With large text, scroll to reach all the settings and the buttons.
 
 If several photos are selected, choose between:
 
 - **One image each**, all in the same format, for example for a post with several pages. The files are numbered in the order of the photos.
 - **All in one image**, with up to 9 photos. Arciva arranges them in rows so that they are as large as possible. **Fill** makes them all fill their places, and cuts their edges off. To place them yourself, make a [collage](#collages-books-and-films).
+
+If **Share or save** fails, Arciva keeps the finished images in the window. Choose **Try again** or **Download**. This also works for an exported [draft](#collages-books-and-films). Closing the share sheet downloads nothing.
 
 ![The window Social media image](images/social.webp "The photo stays complete.")
 
@@ -189,13 +213,19 @@ A collage, a book or a film is a draft: Arciva keeps it, and you change it later
 1. Select photos in a project or in the library.
 2. Choose **New collage, book or film**: in a project under **Share** at the top or in the menu of a photo, in the library under **More**.
 3. Choose the format, and how many photos are on a page. With one photo on each page, you get a post with several images.
-4. Arrange the page, and choose **Export**.
+4. Arrange the page and choose **Export** in the header. On a phone, choose **⋮ → Export…**. This is the first entry once the draft contains a photo or video. Choose the file format and press **Export**. If the device supports sharing, press **Share or save** when the files are ready.
+
+On a phone, the curved arrows under the preview undo and redo changes. For several pages, use the arrows beside the page number or tap the number to see **All pages**. With large text or a notice above the editor, scroll vertically to reach the settings.
+
+If a photo or text is tiny or covered, choose its name under **Edit on this page**. You can enter the exact size and position. A very small item has a single handle at the bottom right. Choose **Done** to return to the preview and the page settings.
+
+During an [import](importing.md#from-your-device), press the ring in the header to check how many photos are left without leaving the draft.
 
 ![A collage of several photos with its settings](images/collage.webp "A collage")
 
 **Where your drafts are.** A draft belongs to the project it was started in. Open the project, and find it on the left under **Collages, books and films**, on a phone under **Project**. **New…** there starts one with the selected photos, or with an empty page. From the draft, the arrow at the top leads back to the project.
 
-**Projects → Collages, books and films** lists the drafts of all projects, and those you started in the library.
+**Projects → Collages, books and films** lists the drafts of all projects, and those you started in the library. On a phone with large text, the drafts appear in one column with larger previews. Tap a tile to open the draft or use its **⋮** menu for more actions.
 
 - **Formats:** 4:5, 3:4, 1:1, 1.91:1 and 9:16 for social media, and 10 × 15 cm to A3 for print. **Own size** takes any width and height.
 - **White space:** the two sliders set the space around the photos and between them, and put all photos of the page in rows.
@@ -204,7 +234,9 @@ A collage, a book or a film is a draft: Arciva keeps it, and you change it later
 - **Text:** lines break only where you press Enter. There is one font, with Latin, Greek and Cyrillic letters. Emoji are not possible.
 - **Show what the apps cover** marks the areas of a 9:16 page where Instagram and TikTok put their own buttons. They are approximate, and change with the apps.
 
-The draft saves itself. If you changed it on two devices at the same time, Arciva tells you and offers to keep yours as a copy.
+The draft saves itself. The header shows **Not saved** as soon as you make a change and **Saved** when it reaches Arciva. If saving fails when you go back, **Try again** saves the draft before you leave. **Cancel** keeps you in the editor. **Discard changes** leaves without the unsaved changes.
+
+If you changed the draft on two devices at the same time, Arciva tells you and offers to keep yours as a copy.
 
 **Export** makes JPEG or PNG files, or one PDF with all pages. Pages in centimetres have 300 dpi. The files have the current edits of the photos: those of the project the draft was started in, or in the library those of the project a photo was added to last. The small pictures in the list of drafts show the photos without edits. Videos cannot be used.
 
@@ -216,7 +248,7 @@ If a photo of a draft is moved to the trash, its place stays empty until you res
 2. Choose **Photo book** and a format. The title you enter goes on the cover.
 3. Arciva puts your photos on the pages in their order, one to four on each. **Photos per page** sets the same number for all.
 4. Change what you want: a page works as in a collage. Choose the page number to see **all pages**. There you open a page, or move it.
-5. Choose **Export**, then **PDF**.
+5. Choose **Export** (on a phone **⋮ → Export…**), then **PDF**.
 
 ![The pages of a photo book](images/book.webp "A photo book")
 
@@ -234,7 +266,7 @@ A film shows your photos and videos one after another, as a video for phones, te
 2. Choose **Film** and a format: 16:9 for televisions and YouTube, 9:16 for stories and reels.
 3. Every photo and every video becomes a page. On a page you can add text and more photos, as in a collage.
 4. **Play** shows the film in the browser.
-5. Choose **Export**, then **Film (MP4)**.
+5. Choose **Export** (on a phone **⋮ → Export…**), then **Film (MP4)**.
 
 - **Seconds for each page** counts for all pages. **Another time for this page** makes one longer or shorter. A film can have 100 pages and 15 minutes.
 - **Transition** lets the pages fade into each other, or changes them at once.

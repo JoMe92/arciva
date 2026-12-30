@@ -1,0 +1,6 @@
+"NSLocalNetworkUsageDescription" = "Arciva verbindet sich mit deinem Server im Heimnetz.";
+"NSPhotoLibraryUsageDescription" = "Arciva sichert deine Fotos auf deinem eigenen Server und zeigt an, welche dort noch fehlen.";
+"NSFaceIDUsageDescription" = "Damit kannst du Arciva entsperren, wenn du die App-Sperre einschaltest.";
+"NSPhotoLibraryAddUsageDescription" = "Arciva speichert exportierte Fotos und Filme in deiner Fotomediathek.";
+"NSCameraUsageDescription" = "Nimm ein Foto auf, um es zu importieren.";
+"NSMicrophoneUsageDescription" = "Nimm ein Video mit Ton auf, um es zu importieren.";

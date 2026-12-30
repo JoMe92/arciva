@@ -18,18 +18,21 @@ export function SelectMark({ selected }: { selected: boolean }) {
 
 /**
  * The same circle as a button, for photos that do something else when they are clicked.
- * Appears below the mouse. The parent has the classes `group` and `relative`.
+ * The parent has the classes `group` and `relative`.
  */
 export function SelectButton({
   name,
   selected,
   row = false,
+  alwaysVisible = false,
   onClick,
 }: {
   name: string
   selected: boolean
   /** At the end of a row of a list, instead of the corner of a photo. */
   row?: boolean
+  /** Where there is no separate Select button, show how to add a photo before hover. */
+  alwaysVisible?: boolean
   onClick: (event: React.MouseEvent) => void
 }) {
   return (
@@ -43,7 +46,7 @@ export function SelectButton({
       onClick={onClick}
       className={`absolute right-0 top-0 flex min-w-control justify-end transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 ${
         row ? 'h-full items-center px-3' : 'h-control items-start p-1.5'
-      } ${selected ? '' : 'opacity-0'}`}
+      } ${selected || alwaysVisible ? '' : 'opacity-0'}`}
     >
       <SelectMark selected={selected} />
     </button>

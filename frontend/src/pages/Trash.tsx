@@ -74,26 +74,31 @@ export default function Trash() {
     else navigate(-1)
   }
 
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query
+  const { hasNextPage, isFetchingNextPage, fetchNextPage, isError } = query
   const handleScrollMetrics = useCallback(
     ({ scrollTop, scrollHeight, clientHeight }: VirtualMetrics) => {
-      if (scrollTop + 2 * clientHeight >= scrollHeight && hasNextPage && !isFetchingNextPage)
+      if (
+        scrollTop + 2 * clientHeight >= scrollHeight &&
+        hasNextPage &&
+        !isFetchingNextPage &&
+        !isError
+      )
         void fetchNextPage()
     },
-    [fetchNextPage, hasNextPage, isFetchingNextPage]
+    [fetchNextPage, hasNextPage, isFetchingNextPage, isError]
   )
 
   const run = async (
-    action: () => Promise<unknown>,
-    done: typeof notice,
+    action: () => Promise<{ changed: number }>,
+    done: (changed: number) => typeof notice,
     failed: string,
     ids: string[] = []
   ) => {
     setBusy(true)
     try {
-      await action()
+      const { changed } = await action()
       setPicked(null)
-      setNotice(done)
+      setNotice(done(changed))
       leaveOpen(ids)
     } catch (error) {
       setNotice({
@@ -111,7 +116,16 @@ export default function Trash() {
   const restore = (ids: string[]) =>
     run(
       () => restoreFromTrash(ids),
-      { message: t('{value} restored.', { value: countLabel(ids.length) }), undoIds: ids },
+      (changed) => {
+        const message = t('{value} restored.', { value: countLabel(changed) })
+        // A count cannot tell us which subset it would be safe to send back to the trash.
+        return changed === ids.length
+          ? { message, undoIds: ids }
+          : {
+              message: `${message} ${t('The list changed. Check the library and trash.')}`,
+              failed: true,
+            }
+      },
       t('Could not restore the photos.'),
       ids
     )
@@ -149,14 +163,8 @@ export default function Trash() {
   const closeNotice = useCallback(() => setNotice(null), [])
   const undoIds = notice?.undoIds
 
-  const message = (content: React.ReactNode) => (
-    <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-[var(--text-muted,#6B645B)]">
-      {content}
-    </div>
-  )
-
   return (
-    <div className="app-screen flex flex-col bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
+    <div className="app-screen flex flex-col bg-surface-subtle text-text">
       <AppHeader title={t('Trash')} />
       <main className="safe-x flex min-h-0 flex-1 flex-col">
         <div className="page flex min-h-0 flex-1 flex-col gap-3 pb-0!">
@@ -210,14 +218,15 @@ export default function Trash() {
               </button>
             ) : null}
           </div>
+          {query.error ? (
+            <LoadFailed
+              onRetry={() => (query.isFetchNextPageError ? fetchNextPage() : query.refetch())}
+            >
+              {t('Could not load the trash. {message}', { message: query.error.message })}
+            </LoadFailed>
+          ) : null}
           <section aria-label={t('Photos')} className="min-h-0 flex-1">
-            {query.error ? (
-              message(
-                <LoadFailed onRetry={() => query.refetch()}>
-                  {t('Could not load the trash. {message}', { message: query.error.message })}
-                </LoadFailed>
-              )
-            ) : query.isPending ? (
+            {query.isPending ? (
               <div className="flex h-full">
                 <Loading>{t('Loading photos…')}</Loading>
               </div>
@@ -258,7 +267,7 @@ export default function Trash() {
                   />
                 )}
               />
-            ) : (
+            ) : query.error ? null : (
               <div className="flex h-full items-center justify-center overflow-auto">
                 <EmptyState icon={<TrashIcon />} title={t('The trash is empty')}>
                   {days
@@ -304,7 +313,7 @@ export default function Trash() {
           backLabel={t('Back to the trash')}
           onIndexChange={(index) => {
             show(tiles[index], true)
-            if (index >= tiles.length - 5 && hasNextPage && !isFetchingNextPage)
+            if (index >= tiles.length - 5 && hasNextPage && !isFetchingNextPage && !isError)
               void fetchNextPage()
           }}
           onRestore={() => {
@@ -349,11 +358,7 @@ export default function Trash() {
           onPrimary={() =>
             void run(
               () => deleteForGood(confirming),
-              {
-                message: t('{value} deleted.', {
-                  value: countLabel(confirming === 'all' ? total : confirming.length),
-                }),
-              },
+              (changed) => ({ message: t('{value} deleted.', { value: countLabel(changed) }) }),
               t('Could not delete the photos.'),
               confirming === 'all' ? [] : confirming
             )
@@ -379,11 +384,9 @@ export default function Trash() {
               ? () =>
                   void run(
                     () => moveToTrash(undoIds),
-                    {
-                      message: t('{value} moved to the trash.', {
-                        value: countLabel(undoIds.length),
-                      }),
-                    },
+                    (changed) => ({
+                      message: t('{value} moved to the trash.', { value: countLabel(changed) }),
+                    }),
                     t('Could not move the photos.')
                   )
               : undefined

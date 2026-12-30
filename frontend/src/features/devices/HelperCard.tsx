@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import Field from '../../components/Field'
 import ModalShell from '../../components/modals/ModalShell'
 import SwitchRow from '../../components/SwitchRow'
 import { OverflowMenu } from '../../components/OverflowMenu'
@@ -159,17 +160,18 @@ export default function HelperCard({
               change.mutate({ name }, { onSuccess: () => setDialog(null) })
             }}
           >
-            <label className="field-label">
-              {t('Name')}
-              <input
-                name="name"
-                required
-                autoFocus
-                maxLength={50}
-                defaultValue={helper.name}
-                className="field"
-              />
-            </label>
+            <Field label={t('Name')}>
+              {(field) => (
+                <input
+                  {...field}
+                  name="name"
+                  required
+                  autoFocus
+                  maxLength={50}
+                  defaultValue={helper.name}
+                />
+              )}
+            </Field>
             {change.error ? (
               <p role="alert" className="field-error">
                 {change.error.message}

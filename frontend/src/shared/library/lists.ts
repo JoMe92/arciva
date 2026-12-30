@@ -477,9 +477,9 @@ export async function assetsPage(
       if (before.length) server.assets = [...before, ...server.assets]
       break
     }
-    const last = start
     start = await findStart()
-    if (start === last) break
+    // Behind photos that waited, this answer begins too late, and those are outdated as well.
+    if (offset - start === cursor) break
   }
   const listed = new Set(server.assets.map(({ asset_id }) => asset_id))
   const rows = ids
@@ -755,9 +755,9 @@ async function compactAnswer(
       server = withBefore(server, before, member)
       break
     }
-    const last = start
     start = await findStart()
-    if (start === last) break
+    // Behind photos that waited, this answer begins too late, and those are outdated as well.
+    if (offset - start === cursor) break
   }
   check()
   if (without) {

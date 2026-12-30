@@ -120,10 +120,15 @@ export function groupAssetsByPair(assets: ImageHubAsset[]): HubTile[] {
  * Keep the positions we need to recognise duplicates across pages. Both files of a
  * pair lead to its tile, even when the second arrives with a later page.
  */
-export function groupLibraryPages(pages: Pick<ImageHubAssetsPage, 'assets'>[], serverOnly = false) {
+export function groupLibraryPages(
+  pages: (Pick<ImageHubAssetsPage, 'assets'> &
+    Partial<Pick<ImageHubAssetsPage, 'total' | 'next_cursor'>>)[],
+  serverOnly = false
+) {
   const tiles: HubTile[] = []
   const positions = new Map<string, number>()
   let leftOut = 0
+  let files = 0
   for (const { assets } of pages) {
     for (const asset of assets) {
       if (serverOnly && asset.on_phone) {
@@ -132,6 +137,7 @@ export function groupLibraryPages(pages: Pick<ImageHubAssetsPage, 'assets'>[], s
       }
       const id = asset.asset_id
       if (positions.has(id)) continue
+      files++
       if (!asset.is_paired || !asset.pair_id) {
         positions.set(id, tiles.length)
         tiles.push(new SingleTile(asset))
@@ -157,7 +163,10 @@ export function groupLibraryPages(pages: Pick<ImageHubAssetsPage, 'assets'>[], s
       }
     }
   }
-  return { tiles, positions, leftOut }
+  // Uploads can make the first page count a file on both sides. Once all pages
+  // are here, count unique IDs before pairing RAW and JPEG into a single tile.
+  const total = pages.at(-1)?.next_cursor ? Math.max(files, (pages[0].total ?? 0) - leftOut) : files
+  return { tiles, positions, leftOut, total }
 }
 
 /** Filtering out server photos changes the positions in the viewer as well. */

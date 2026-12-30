@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { unpackPhotos } from '../../../features/hub/lightPhotos'
 import { wallTime } from '../photos'
 import { FakePhone, idOf } from './fakePhone'
@@ -148,6 +148,63 @@ it('knows in the short list what the first page had no room for', async () => {
   // As the server writes it: what the clock showed.
   expect(photos[0].taken_at).toBe(wallTime(JUNE - 11 * 3_600_000))
 })
+
+describe.each(['short list', 'pages'])(
+  'loses no photo that waited for the next page: %s',
+  (kind) => {
+    /** The upload of a photo of the phone ends. */
+    const send = (n: number) => {
+      onServer(n)
+      phone.uploaded(id(n))
+    }
+    it.each<[string, () => void, string[]]>([
+      ['an older one is added', () => onServer(50), [...range(1, 5), ...range(10, 30), id(50)]],
+      [
+        'one is added between them',
+        () => server.photo(id(60), JUNE - 12.5 * 3_600_000, { project: P }),
+        [...range(1, 5), ...range(10, 13), id(60), ...range(13, 30)],
+      ],
+      [
+        'one of them is deleted',
+        () => (server.photos.get(id(12))!.state = 'deleted'),
+        [...range(1, 5), ...numbers(10, 11), ...range(13, 30)],
+      ],
+      ['one of the first page is sent', () => send(3), [...range(1, 5), ...range(10, 30)]],
+      [
+        'all of the phone are sent',
+        () => [1, 2, 3, 4].forEach(send),
+        [...range(1, 5), ...range(10, 30)],
+      ],
+      ['a later one is sent', () => send(20), [...range(1, 5), ...range(10, 30)]],
+      [
+        'the phone does not know yet that one is sent',
+        () => onServer(3),
+        [...range(1, 5), ...range(10, 30)],
+      ],
+    ])('%s', async (_, change, expected) => {
+      for (let n = 10; n < 30; n++) if (n !== 20) onServer(n)
+      for (const n of [1, 2, 3, 4, 20]) onPhone(n)
+      const { ask } = await start(phone, server)
+      const { body } = await ask(LIST)
+      const found = body.assets.map((asset: { asset_id: string }) => asset.asset_id)
+      expect(found).toEqual([...range(1, 5), id(10)])
+
+      change()
+      let cursor = body.next_cursor
+      while (cursor && found.length < 200) {
+        const path = `${kind === 'pages' ? LIST : SHORT}&cursor=${cursor}`
+        const { status, body: next } = await ask(path)
+        expect(status).toBe(200)
+        const photos = kind === 'pages' ? next.assets : await unpackPhotos(next)
+        found.push(...photos.map((asset: { asset_id: string }) => asset.asset_id))
+        cursor = next.next_cursor
+      }
+      // The interface shows each photo once.
+      const all = [...new Set<string>(found)].sort()
+      expect(all).toEqual(expected.sort())
+    })
+  }
+)
 
 it('finds the kept rest after photos of the phone have been sent', async () => {
   for (let n = 10; n < 30; n++) onServer(n)

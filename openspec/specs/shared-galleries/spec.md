@@ -129,6 +129,29 @@ A gallery SHALL be open to everybody who has its link, without a login. The link
 - **WHEN** a visitor submits a name or the owner changes download rights
 - **THEN** the form keeps the submitted values until the reply and a failed request allows correction
 
+### Requirement: First view of a gallery
+After any password check, a gallery with photos SHALL show a photo that visitors can open without scrolling, even on their first visit with the instructions open.
+
+#### Scenario: One photo
+- **WHEN** a visitor opens a gallery with one photo
+- **THEN** the whole photo fits in the window at its own aspect ratio, appears only once and can be selected if the owner asks for a selection. The page has no filters or group actions
+
+#### Scenario: The first photo is the cover
+- **WHEN** a visitor opens a series that starts with its cover photo
+- **THEN** the visitor can open the cover directly and the series continues with the second photo
+
+#### Scenario: Another photo is the cover
+- **WHEN** the owner chooses a later photo as the cover
+- **THEN** the visitor can open that cover directly and the grid below it keeps all photos in the shared order
+
+#### Scenario: Empty filter
+- **WHEN** a visitor filters the grid and no photos match
+- **THEN** the empty result offers a way to show all photos again and the visitor cannot start selecting an empty set
+
+#### Scenario: Preview unavailable
+- **WHEN** the opening photo fails to load
+- **THEN** the page explains the failure and offers a retry
+
 ### Requirement: Open photo for visitors
 On phones and computers the viewer SHALL show the position in the filtered photos and only the sender name entered for visitors, if any. It SHALL offer a button for each available direction as well as swiping and the arrow keys. Each star SHALL have a touch target of at least 44 × 44 CSS pixels.
 
@@ -303,7 +326,7 @@ The page SHALL say in a few steps what a visitor can do, only for what the owner
 - **THEN** the page says that they arrive at once, and offers nothing to send
 
 ### Requirement: Selecting many photos
-Visitors SHALL be able to select photos by tapping anywhere on them, to select all shown photos and to take that back. On a computer, Shift SHALL select a range, and the space bar SHALL select the open photo. Many photos SHALL be one request, which changes all of them or none, and SHALL keep their stars.
+In a gallery with several photos, visitors SHALL be able to enter a mode where tapping anywhere on a photo selects it, to select all shown photos and to take that back. On a computer, Shift SHALL select a range, and the space bar SHALL select the open photo. Many photos SHALL be one request, which changes all of them or none, and SHALL keep their stars.
 
 #### Scenario: All photos with comments
 - **WHEN** a visitor shows only photos with comments and selects all
@@ -315,6 +338,10 @@ Visitors SHALL be able to select photos by tapping anywhere on them, to select a
 
 ### Requirement: Downloads for visitors
 If the owner offers downloads, visitors SHALL be able to download a photo, all photos, or only the selected ones, several as one ZIP file. The page SHALL say how many photos and how many bytes this is, SHALL keep downloading apart from sending, and SHALL say on a phone where the file goes. Selecting for a download SHALL need no name and SHALL tell the owner nothing, if no selection is asked for.
+
+#### Scenario: One finished photo
+- **WHEN** the owner offers a download of the only photo and asks for no selection
+- **THEN** the visitor can download that file directly without making a selection or opening a ZIP file
 
 #### Scenario: Some of the photos
 - **WHEN** a visitor selects three photos and downloads the selected ones

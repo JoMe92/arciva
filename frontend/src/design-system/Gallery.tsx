@@ -81,6 +81,8 @@ import LinkIcon from '../shared/icons/LinkIcon'
 import PhotosIcon from '../shared/icons/PhotosIcon'
 import TrashIcon from '../shared/icons/TrashIcon'
 import { useTheme, type ThemePreference } from '../shared/theme'
+import { GalleryIntro, GalleryPhoto } from '../visitor/GalleryIntro'
+import coast from './coast.svg'
 import { COLOR_PAIRS, contrast } from './colors'
 import ControlExample from './ControlExample'
 import RuleFinder, { ExampleRules } from './RuleFinder'
@@ -975,7 +977,51 @@ function Photos() {
   )
 }
 
-/** Every element of the design system, drawn by the code of the application. */
+/** Local illustration and local state, so this example needs no gallery link. */
+function VisitorExample() {
+  const [chosen, setChosen] = useState(false)
+  const [open, setOpen] = useState(false)
+  const photo = { number: 1, version: 1, width: 1000, height: 1500, stars: 0, chosen }
+  return (
+    <GalleryIntro
+      heading="h3"
+      gallery={{
+        title: 'The coast',
+        sender: 'Studio',
+        ends_at: null,
+        text: 'Thank you for the evening by the sea.',
+        photos: [photo],
+      }}
+      photo={
+        <GalleryPhoto
+          src={coast}
+          photo={photo}
+          featured
+          comments={0}
+          selectable
+          locked={false}
+          selecting={false}
+          onToggle={() => setChosen(!chosen)}
+          onOpen={() => setOpen(true)}
+        />
+      }
+    >
+      <p className="text-body" role="status">
+        {chosen ? '1 of 1 selected' : '0 of 1 selected'}
+      </p>
+      {open ? (
+        <ModalShell title="The coast" onClose={() => setOpen(false)} done>
+          <img
+            src={coast}
+            alt="Sunset on the coast"
+            className="max-h-[70dvh] w-full object-contain"
+          />
+        </ModalShell>
+      ) : null}
+    </GalleryIntro>
+  )
+}
+
 function Command() {
   const shown = useRef<HTMLElement>(null)
   const text = 'fly tokens create org --org personal --expiry 1h'
@@ -989,6 +1035,7 @@ function Command() {
   )
 }
 
+/** Every element of the design system, drawn by the code of the application. */
 export default function Gallery() {
   const { preference, setPreference } = useTheme()
   const [dialog, setDialog] = useState<'modal' | 'overlay' | 'done' | null>(null)
@@ -1023,6 +1070,7 @@ export default function Gallery() {
               'Fields',
               'One of several',
               'Sections and lists',
+              'Visitor gallery',
               'Dialogs and bars',
               'Colors',
             ].map((title) => (
@@ -1095,6 +1143,9 @@ export default function Gallery() {
           rules="PHOTO-6, PHOTO-8, PHOTO-9, EDIT-1 to EDIT-4, FORM-14, KEY-8, COL-4"
         >
           <Photos />
+        </Part>
+        <Part title="Visitor gallery" rules="PHOTO-12, P1, BTN-1, FB-12">
+          <VisitorExample />
         </Part>
         <Part title="Dialogs and bars" rules="DLG-5 to DLG-8, DLG-10, SEL-7">
           <Row>

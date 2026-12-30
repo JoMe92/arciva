@@ -143,6 +143,8 @@ export function Viewer({
   }, [visit.asksName])
 
   const canTalk = gallery.comments_allowed
+  const hasTools =
+    gallery.selection || canSelect(gallery) || gallery.stars || canTalk || comments.length > 0
   const showsPanel = !compact || talking
   const chooseButton = (dark: boolean) =>
     gallery.selection || canSelect(gallery) ? (
@@ -315,8 +317,8 @@ export function Viewer({
         ) : null}
       </div>
 
-      {compact ? <SaveStatus visit={visit} /> : null}
-      {showsPanel ? (
+      {compact && !photoOnly ? <SaveStatus visit={visit} /> : null}
+      {!hasTools ? null : showsPanel ? (
         <aside
           hidden={photoOnly}
           inert={photoOnly}
@@ -373,6 +375,7 @@ export function Viewer({
           {canTalk ? (
             <div className={`border-t border-border px-4 ${compact ? 'py-3' : 'py-4'}`}>
               <Composer
+                filled={false}
                 key={photo.number}
                 label={t('Comment on this photo')}
                 tool={tool}

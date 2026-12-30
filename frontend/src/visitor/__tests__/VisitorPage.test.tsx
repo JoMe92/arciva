@@ -94,6 +94,9 @@ it('asks for a name once, and only when it is needed', async () => {
   await screen.findByText('1 of 1')
   fireEvent.click(screen.getByRole('button', { name: 'Select photo 2' }))
   await screen.findByText(/1 more than agreed/)
+  // The counter changes before the queued selection has been saved.
+  const send = screen.getByRole('button', { name: 'Send selection' })
+  await waitFor(() => expect(send).toBeEnabled())
   expect(calls.slice(1)).toEqual([
     ['PUT', '/me', { name: 'Jana' }],
     ['PUT', '/marks/1', { chosen: true, stars: 0 }],
@@ -146,7 +149,6 @@ function markPoint(x = 50) {
   fireEvent.pointerDown(shapes, at)
   fireEvent.pointerUp(shapes, at)
 }
-
 
 it('keeps the compact controls below the photo on a wide, short screen (LAY-1)', async () => {
   vi.stubGlobal('innerWidth', 1100)
@@ -295,7 +297,8 @@ it('keeps a newer draft about the whole gallery when a comment arrives', async (
   answers['GET '] = () => json(named())
   const finish = delayPost('/comments')
   render(<VisitorPage token="secret" />)
-  const field = await screen.findByRole('textbox', { name: 'Write to the photographer' })
+  fireEvent.click(await screen.findByText('About the whole gallery'))
+  const field = screen.getByRole('textbox', { name: 'Write to the photographer' })
   fireEvent.change(field, { target: { value: 'First' } })
   fireEvent.click(screen.getByRole('button', { name: 'Send comment' }))
   fireEvent.change(field, { target: { value: 'Second' } })
@@ -308,7 +311,7 @@ it('keeps the selection message on closing and protects it during a slow send', 
   answers['GET '] = () => json(named({ photos: [{ ...photo(1), chosen: true }] }))
   const finish = delayPost('/send')
   render(<VisitorPage token="secret" />)
-  const send = await screen.findByRole('button', { name: 'Send selection to Studio' })
+  const send = await screen.findByRole('button', { name: 'Send selection' })
   fireEvent.click(send)
   fireEvent.change(screen.getByLabelText(/^Message/), { target: { value: 'Thanks' } })
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
@@ -322,7 +325,6 @@ it('keeps the selection message on closing and protects it during a slow send', 
   expect(message).toHaveValue('Thanks')
   expect(message).toHaveProperty('readOnly', false)
 })
-
 
 it('asks before taking back an open comment of this visitor and allows a retry', async () => {
   const other = GALLERY.comments[0]
@@ -398,7 +400,7 @@ it('cannot send the first photo alone while saving the second one', async () => 
   render(<VisitorPage token="secret" />)
   fireEvent.click(await screen.findByRole('button', { name: 'Select photo 2' }))
   await screen.findByText('2 of 1')
-  const send = screen.getByRole('button', { name: 'Send selection to Studio' })
+  const send = screen.getByRole('button', { name: 'Send selection' })
   expect(send).toBeDisabled()
   expect(screen.getByText('Saving changes…')).toBeInTheDocument()
   fireEvent.click(send)
@@ -516,15 +518,20 @@ it('keeps an unconfirmed selection and its retry visible on a phone and back in 
   answers['PUT /marks/1'] = () => Promise.reject(new TypeError())
   render(<VisitorPage token="secret" />)
   fireEvent.click(await screen.findByRole('button', { name: 'Foto 1 öffnen' }))
-  const viewer = within(screen.getByRole('dialog'))
+  const dialog = screen.getByRole('dialog')
+  const viewer = within(dialog)
   fireEvent.click(viewer.getByRole('button', { name: 'Auswählen' }))
   expect(await viewer.findByRole('alert')).toHaveTextContent('Keine Verbindung')
   expect(viewer.getByRole('button', { name: 'Ausgewählt' })).toHaveAttribute('aria-pressed', 'true')
+  fireEvent.keyDown(dialog, { key: 'f' })
+  expect(viewer.queryByRole('button', { name: 'Erneut versuchen' })).toBeNull()
+  fireEvent.keyDown(dialog, { key: 'f' })
+  expect(viewer.getByRole('button', { name: 'Erneut versuchen' })).toBeVisible()
   fireEvent.click(viewer.getByRole('button', { name: 'Kommentar zu diesem Foto' }))
   expect(viewer.getByRole('button', { name: 'Erneut versuchen' })).toBeInTheDocument()
   fireEvent.click(viewer.getByRole('button', { name: 'Schließen' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-  const send = screen.getByRole('button', { name: 'Auswahl an Studio senden' })
+  const send = screen.getByRole('button', { name: 'Auswahl senden' })
   expect(send).toBeDisabled()
   answers['PUT /marks/1'] = done
   fireEvent.click(
@@ -532,6 +539,141 @@ it('keeps an unconfirmed selection and its retry visible on a phone and back in 
   )
   await waitFor(() => expect(send).toBeEnabled())
   expect(screen.getByText('1 von 1')).toBeInTheDocument()
+})
+
+const portrait = {
+  cover: 1,
+  photos: [{ ...photo(1), height: 450, bytes: 515072 }],
+  comments: [],
+  text: 'Thank you!',
+  ends_at: '2030-01-29T12:00:00Z',
+}
+
+it('opens and selects the only photo right on its preview, without group actions (PHOTO-12)', async () => {
+  const sender = 'A studio with a name too long for a narrow screen'
+  answers['GET '] = () => json(named({ ...portrait, sender }))
+  const { container } = render(<VisitorPage token="secret" />)
+  const open = await screen.findByRole('button', { name: 'Open photo 1' })
+  expect(container.querySelectorAll('img')).toHaveLength(1)
+  const image = open.querySelector('img')
+  expect(image).toHaveAttribute('src', '/v1/shared/secret/photos/1/preview?v=1')
+  expect(image).toHaveClass('object-contain')
+  expect(screen.getByRole('heading', { name: 'Coast' }).closest('header')).toHaveTextContent(sender)
+  expect(screen.getByText('Thank you!')).toBeVisible()
+  expect(screen.getAllByText(/available until/i)).toHaveLength(1)
+  expect(screen.queryByRole('group', { name: 'Which photos' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Select' })).toBeNull()
+  expect(screen.getByRole('link')).toHaveClass('btn--secondary')
+  const send = screen.getByRole('button', { name: 'Send selection' })
+  expect(send).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Select photo 1' }))
+  await waitFor(() => expect(send).toBeEnabled())
+  fireEvent.click(send)
+  expect(screen.getByRole('dialog')).toHaveAccessibleName(`Send selection to ${sender}`)
+})
+
+it('offers a direct file and a full viewer for a one-photo delivery', async () => {
+  answers['GET '] = () =>
+    json(named({ ...portrait, selection: false, stars: false, comments_allowed: false }))
+  render(<VisitorPage token="secret" />)
+  const link = await screen.findByRole('link', { name: 'Download photo (503 KB)' })
+  expect(link).toHaveClass('btn--primary')
+  expect(link).toHaveAttribute('href', '/v1/shared/secret/photos/1/download?v=1')
+  expect(screen.queryByRole('button', { name: /Select/ })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Open photo 1' }))
+  const viewer = screen.getByRole('dialog')
+  expect(viewer.querySelector('aside')).toBeNull()
+  fireEvent.keyDown(viewer, { key: ' ' })
+  expect(screen.queryByText(/Download selected/)).toBeNull()
+})
+
+it('keeps the series in order below a different cover and opens it at its position', async () => {
+  answers['GET '] = () => json(named({ cover: 3 }))
+  render(<VisitorPage token="secret" />)
+  const cover = await screen.findByRole('button', { name: 'Open cover photo' })
+  expect(
+    screen
+      .getAllByRole('button', { name: /^Open photo/ })
+      .map((button) => button.getAttribute('aria-label'))
+  ).toEqual([1, 2, 3, 4].map((number) => `Open photo ${number}`))
+  fireEvent.click(cover)
+  expect(screen.getByRole('dialog')).toHaveAccessibleName('Photo 3 of 4')
+})
+
+it('retries a failed opening photo without duplicating the first thumbnail (PHOTO-7)', async () => {
+  answers['GET '] = () => json(named({ cover: 1 }))
+  const { container } = render(<VisitorPage token="secret" />)
+  const open = await screen.findByRole('button', { name: 'Open photo 1' })
+  expect(container.querySelectorAll('img')).toHaveLength(4)
+  fireEvent.error(open.querySelector('img')!)
+  expect(screen.getByRole('alert')).toHaveTextContent('Could not load photo 1.')
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(screen.getByRole('button', { name: 'Open photo 1' }).querySelector('img')).toHaveAttribute(
+    'src',
+    '/v1/shared/secret/photos/1/preview?v=1'
+  )
+})
+
+it.each(['Selected 0', 'With comments 0'])(
+  'returns from %s without trying to select hidden photos (FB-12)',
+  async (filter) => {
+    answers['GET '] = () => json(named({ comments: [] }))
+    render(<VisitorPage token="secret" />)
+    fireEvent.click(await screen.findByText(filter))
+    const message =
+      filter === 'Selected 0' ? 'Nothing selected yet.' : 'No photo has a comment yet.'
+    expect(screen.getByRole('heading', { name: message }).closest('[role="status"]')).not.toBeNull()
+    expect(screen.queryByRole('button', { name: 'Select' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Open photo/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
+    expect(screen.getAllByRole('button', { name: /Open photo/ })).toHaveLength(4)
+  }
+)
+
+it('leaves selection mode when the last matching photo is deselected', async () => {
+  answers['GET '] = () => json(named({ photos: [{ ...photo(1), chosen: true }, photo(2)] }))
+  render(<VisitorPage token="secret" />)
+  fireEvent.click(await screen.findByText('Selected 1'))
+  fireEvent.click(screen.getByRole('button', { name: 'Select' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Select photo 1' }))
+  await screen.findByRole('button', { name: 'Clear filters' })
+  fireEvent.click(screen.getByText('All 2'))
+  expect(screen.getByRole('button', { name: 'Open photo 1' })).toBeInTheDocument()
+})
+
+it('preserves a draft and focus when the next photo arrives', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  try {
+    answers['GET '] = () => json(named({ ...portrait, complete: false }))
+    await act(async () => {
+      render(<VisitorPage token="secret" />)
+    })
+    fireEvent.click(screen.getByText('About the whole gallery'))
+    const field = screen.getByRole('textbox', { name: 'Write to the photographer' })
+    field.focus()
+    fireEvent.change(field, { target: { value: 'My draft' } })
+    answers['GET '] = () => json(named())
+    await act(async () => {
+      await vi.advanceTimersToNextTimerAsync()
+    })
+    expect(screen.getByText('All 4')).toBeInTheDocument()
+    expect(field).toHaveFocus()
+    expect(field).toHaveValue('My draft')
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('keeps the comment label and one main action even while selecting (FORM-1, BTN-1)', async () => {
+  const { container } = render(<VisitorPage token="secret" />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Select' }))
+  fireEvent.click(screen.getByText('About the whole gallery'))
+  const field = screen.getByRole('textbox', { name: 'Write to the photographer' })
+  fireEvent.change(field, { target: { value: 'A note' } })
+  expect(screen.getByText('Write to the photographer')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Send comment' })).toHaveClass('btn--secondary')
+  expect(screen.getByRole('button', { name: 'Done' })).toHaveClass('btn--secondary')
+  expect(container.querySelectorAll('.btn--primary')).toHaveLength(1)
 })
 
 it('selects by tapping the photos, and many with one request', async () => {
@@ -734,15 +876,18 @@ it('says what to do, until it is closed', async () => {
   const { unmount } = render(<VisitorPage token="secret" />)
   const guide = within(await screen.findByRole('region', { name: 'How to select' }))
   expect(guide.getAllByRole('listitem').map((step) => step.textContent)).toEqual([
-    'Tap the circle on each photo that you like. 1 photo is agreed.',
+    'Tap the circle to select a photo. 1 photo is agreed.',
     'Open a photo to give it stars, write a wish or mark a place.',
-    'Tap Send selection to Studio at the bottom.',
+    'Tap Send selection at the bottom.',
   ])
-  fireEvent.click(guide.getByRole('button', { name: 'Close How to select' }))
+  fireEvent.click(guide.getByText('How to select'))
+  await waitFor(() => expect(localStorage.getItem('arciva-visitor-knows-selection')).toBe('1'))
   unmount()
   render(<VisitorPage token="secret" />)
-  fireEvent.click(await screen.findByRole('button', { name: 'How it works' }))
-  expect(screen.getByRole('region', { name: 'How to select' })).toBeInTheDocument()
+  const summary = await screen.findByText('How to select')
+  expect(summary.closest('details')).not.toHaveAttribute('open')
+  fireEvent.click(summary)
+  expect(summary.closest('details')).toHaveAttribute('open')
 })
 
 it('has other words where nothing can be selected', async () => {
@@ -758,13 +903,13 @@ it('has other words where nothing can be selected', async () => {
     json(named({ selection: false, downloads: null, stars: false, comments_allowed: false }))
   render(<VisitorPage token="secret" />)
   await screen.findByRole('heading', { name: 'Coast' })
-  expect(screen.queryByRole('button', { name: 'How it works' })).toBeNull()
+  expect(screen.queryByRole('region', { name: /^How to/ })).toBeNull()
 })
 
 it('says what sending means, and that it has worked', async () => {
   answers['GET '] = () => json(named({ photos: [{ ...photo(1), chosen: true }, photo(2)] }))
   render(<VisitorPage token="secret" />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Send selection to Studio' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Send selection' }))
   const dialog = within(screen.getByRole('dialog'))
   expect(dialog.getByText(/^Studio then sees your 1 photo and your comments/)).toBeInTheDocument()
   expect(dialog.getByText(/cannot change the selection any more/)).toBeInTheDocument()

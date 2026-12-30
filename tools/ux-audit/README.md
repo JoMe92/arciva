@@ -84,3 +84,30 @@ tabs and the thumbnail size independently.
   still have layout findings.
 - Check `PAGEERROR` and `HTTP` lines for page and request errors. A 401 for
   the list of projects before login is expected.
+
+## First visit to a shared gallery
+
+Run `pnpm --filter ./frontend dev` and use the Playwright installation above.
+In a second terminal at the repository root, run
+
+```bash
+node tools/ux-audit/visitor.js
+```
+
+The check opens `/g/layout-example` on the local Vite server and supplies
+synthetic photos and gallery data in the browser. No API, login or private
+link is needed. The default `ARCIVA_URL` is `http://127.0.0.1:5173`.
+Only loopback addresses are accepted.
+
+The portrait selection includes a cover, message, expiry, downloads, stars and
+comments. It runs in German and English, light and dark, at all five sizes
+from [LAY-14](../../docs/design-system/reviewing.md#where-to-look). At 390
+and 1440 px the check also tries double text size, delivery of one landscape
+photo, feedback only, viewing only and a grid with twelve photos.
+
+The check measures the first photo before any click can scroll it into view,
+then opens it. Inspect the sun and the white frame in the screenshots for
+[PHOTO-12](../../docs/design-system/screens.md#shared-gallery-for-visitors).
+The report and screenshots go to `ux-audit-output/visitor/` by default.
+A failure sets a nonzero exit code. For a single case, use a name from
+`report.txt`, for example `VISITOR_CASE=grid-390-de-light node tools/ux-audit/visitor.js`.

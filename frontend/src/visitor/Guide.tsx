@@ -1,7 +1,6 @@
-import type { ReactNode } from 'react'
-import { CloseIcon } from '../features/workspace/components/icons'
+import { useState, type ReactNode } from 'react'
+import Disclosure from '../components/Disclosure'
 import { count, rich, t } from '../shared/i18n'
-import { formatDate } from '../shared/format'
 import { canDownload, type Gallery } from './api'
 
 /** What the owner expects of a visitor, most important first. Null: only to look. */
@@ -12,7 +11,7 @@ export const purposeOf = (gallery: Gallery): Purpose =>
     ? 'selection'
     : gallery.comments_allowed || gallery.stars
       ? 'feedback'
-      : canDownload(gallery)
+      : canDownload(gallery) && gallery.photos.length > 1
         ? 'downloads'
         : null
 
@@ -28,22 +27,25 @@ function openPhoto({ comments_allowed, stars }: Gallery): string | null {
 }
 
 /** Says in a few steps what to do here. */
-export function Guide({ gallery, onClose }: { gallery: Gallery; onClose: () => void }) {
+export function Guide({ gallery }: { gallery: Gallery }) {
   const { sender, selection_limit: limit } = gallery
   const purpose = purposeOf(gallery)
+  const [open, setOpen] = useState(() => !wasClosed(purpose))
   const steps: ReactNode[] = []
   let title = ''
   if (purpose === 'selection') {
     title = t('How to select')
     steps.push(
       [
-        t('Tap the circle on each photo that you like.'),
-        limit ? count(limit, '{n} photo is agreed.', '{n} photos are agreed.') : null,
+        t('Tap the circle to select a photo.'),
+        limit && gallery.photos.length > 1
+          ? count(limit, '{n} photo is agreed.', '{n} photos are agreed.')
+          : null,
       ]
         .filter(Boolean)
         .join(' '),
       openPhoto(gallery),
-      rich('Tap <0>{button}</0> at the bottom.', [<strong />], { button: sendLabel(sender) })
+      rich('Tap <0>{button}</0> at the bottom.', [<strong />], { button: t('Send selection') })
     )
   } else if (purpose === 'feedback') {
     title = t('How to give feedback')
@@ -55,41 +57,29 @@ export function Guide({ gallery, onClose }: { gallery: Gallery; onClose: () => v
     )
   } else title = t('Your photos are ready')
   return (
-    <section
-      aria-labelledby="guide-title"
-      className="mx-auto mb-4 max-w-xl rounded-card border border-border bg-surface p-4"
-    >
-      <div className="flex items-start justify-between gap-2">
-        <h2 id="guide-title" className="text-headline">
-          {title}
-        </h2>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t('Close {title}', { title })}
-          title={t('Close')}
-          className="btn btn--plain -mr-2 -mt-2 w-control px-0"
-        >
-          <CloseIcon className="h-5 w-5" aria-hidden="true" />
-        </button>
-      </div>
-      {steps.length ? (
-        <ol className="list-decimal space-y-1 pl-5 text-body">
-          {steps.filter(Boolean).map((step, index) => (
-            <li key={index}>{step}</li>
-          ))}
-        </ol>
-      ) : null}
-      {canDownload(gallery) ? (
-        <p className={`text-body ${steps.length ? 'mt-3' : ''}`}>
-          {purpose === 'downloads'
-            ? t('Download all at once, or select only some of them.')
-            : t('You can also download the photos, above. That sends nothing.')}
-          {gallery.ends_at
-            ? ` ${t('Available until {date}.', { date: formatDate(gallery.ends_at) })}`
-            : null}
-        </p>
-      ) : null}
+    <section aria-label={title} className="border-t border-border pt-1">
+      <Disclosure
+        bare
+        title={title}
+        open={open}
+        onToggle={(next) => {
+          setOpen(next)
+          if (!next) rememberClosed(purpose)
+        }}
+      >
+        {steps.length ? (
+          <ol className="list-decimal space-y-1 pl-5 text-footnote">
+            {steps.filter(Boolean).map((step, index) => (
+              <li key={index}>{step}</li>
+            ))}
+          </ol>
+        ) : null}
+        {purpose === 'downloads' ? (
+          <p className="text-footnote">{t('Download all at once, or select only some of them.')}</p>
+        ) : purpose === 'selection' && canDownload(gallery) ? (
+          <p className="field-hint">{t('Downloading does not send your selection.')}</p>
+        ) : null}
+      </Disclosure>
     </section>
   )
 }
@@ -97,7 +87,7 @@ export function Guide({ gallery, onClose }: { gallery: Gallery; onClose: () => v
 /** Without the link in it, because that is a secret. */
 const key = (purpose: Purpose) => `arciva-visitor-knows-${purpose}`
 
-export function wasClosed(purpose: Purpose): boolean {
+function wasClosed(purpose: Purpose): boolean {
   try {
     return localStorage.getItem(key(purpose)) !== null
   } catch {
@@ -105,7 +95,7 @@ export function wasClosed(purpose: Purpose): boolean {
   }
 }
 
-export function rememberClosed(purpose: Purpose) {
+function rememberClosed(purpose: Purpose) {
   try {
     localStorage.setItem(key(purpose), '1')
   } catch {

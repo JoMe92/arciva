@@ -8,6 +8,7 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 - **Rule:** the number of the [rule](rules.md) that is broken, and the place where it is explained.
 - D60 to D81 came from a comparison of all screens in the code in December 2026. That review did not include a visual check.
 - D186 to D201 and D205 to D209 come from a look at all screens outside of the edit panel on 27 December 2026, on six sizes, with the running application. Shared galleries, the page for visitors, the assistant and people were left out. D202 to D204 and D210 to D218 come from the reviews after it.
+- D280 to D285 come from the visitor review on 30 December 2026 at `9b7ddb3e5`. It used a test gallery on the development server and compared the first view at five sizes.
 
 ## Open
 
@@ -27,6 +28,19 @@ All six findings are open. The linked [cases](review-sharing.md#required-cases) 
 | D296 | Medium | When the list of existing galleries arrives, the gallery selector moves the first question by 82 px. | FB-4, LAY-17 · [T08a](review-sharing.md#required-cases) |
 | D297 | Medium | When the storage estimate arrives, it moves the photo selection row by 28 px. | FB-4, LAY-17 · [T08b](review-sharing.md#required-cases) |
 | D298 | Medium | From Title onwards the message, access settings, permissions and storage information run together at the same spacing without section headings. Reviewing the visitor permissions requires scanning unrelated fields. | LAY-15 · [T09](review-sharing.md#required-cases) |
+
+### Shared gallery for visitors
+
+[PR #690](https://github.com/JoMe92/arciva/pull/690) implements the fixes and regression checks for D280–D285. The [visitor audit](../../tools/ux-audit/README.md#first-visit-to-a-shared-gallery) uses simulated responses. Independent verification on the integrated revision is pending. A reviewer and target date have yet to be assigned.
+
+| No. | Weight | Finding | Rule | Checks | Acceptance criteria |
+| --- | --- | --- | --- | --- | --- |
+| D280 | Medium | A gallery banner showed only 20% of a portrait at 1440 × 900. Visitors had to scroll past the instructions to open the photo | P1, PHOTO-12 · [Shared gallery for visitors](screens.md#shared-gallery-for-visitors) | `VisitorPage.test.tsx`, Audit, Eye | Open the full portrait without scrolling at all five widths. |
+| D281 | High | “Selected 0” told visitors to tap a circle on a photo when all photos were hidden. They could start selecting with no photos in sight | FB-12 · [Empty page](components.md#empty-page) | `VisitorPage.test.tsx` | Clear the empty filter and open a photo directly. |
+| D282 | Medium | “Send comment”, “Send selection” and “Done” could all be filled on the visitor page | P2, BTN-1, BTN-11 · [Button](components.md#button) | `VisitorPage.test.tsx`, Audit, Eye | Check that only one main action is filled while selecting and writing. |
+| D283 | Medium | At 360 px a long studio name cut off the verb on the German button for sending a selection | WORD-8 · [Text](foundations.md#text) | `VisitorPage.test.tsx`, Eye | Read the complete action at 360 px and the full recipient in the confirmation. |
+| D284 | Medium | When the cover failed to load, visitors saw a blank area with a broken image symbol and no way to retry | PHOTO-7 · [Cards and tiles](components.md#cards-and-tiles) | `VisitorPage.test.tsx` | Retry the failed preview and open the photo. |
+| D285 | Low | The visible label of the gallery comment field disappeared as soon as the visitor started typing | FORM-1, FORM-15 · [Fields](components.md#fields) | `VisitorPage.test.tsx`, Eye | Read the field label while typing. |
 
 ## Repaired
 
@@ -87,9 +101,9 @@ All six findings are open. The linked [cases](review-sharing.md#required-cases) 
 
 | No. | Weight | What changed | Rule | Guard |
 | --- | --- | --- | --- | --- |
-| D283 | High | People and things could invite someone to start recognition or name a person when all entries were hidden. The temporary switch explains the scope and the names of revealed links include their hidden state. | FB-19, KEY-12 · [Hidden and archived items](screens.md#hidden-and-archived-items) | `things.test.tsx` |
-| D284 | Medium | With every project archived, the page suggested creating a project. It now leads to the archive and explains how to bring one back. | FB-19 · [Hidden and archived items](screens.md#hidden-and-archived-items) | `ProjectIndex.test.tsx` |
-| D285 | High | At 360 × 640 with 200 % text the library hid the way out of a search behind navigation. The column can scroll past the controls and the result uses the space available. | LAY-10, FB-12 · [Keep the way back in reach](recovery.md#keep-the-way-back-in-reach) | Eye |
+| D303 | High | People and things could invite someone to start recognition or name a person when all entries were hidden. The temporary switch explains the scope and the names of revealed links include their hidden state. | FB-19, KEY-12 · [Hidden and archived items](screens.md#hidden-and-archived-items) | `things.test.tsx` |
+| D304 | Medium | With every project archived, the page suggested creating a project. It now leads to the archive and explains how to bring one back. | FB-19 · [Hidden and archived items](screens.md#hidden-and-archived-items) | `ProjectIndex.test.tsx` |
+| D305 | High | At 360 × 640 with 200 % text the library hid the way out of a search behind navigation. The column can scroll past the controls and the result uses the space available. | LAY-10, FB-12 · [Keep the way back in reach](recovery.md#keep-the-way-back-in-reach) | Eye |
 | D286 | Medium | The German clear action ran past the right edge and squeezed the individual filters out of sight. A narrow strip keeps a named clear button and lets each filter scroll into reach. | FORM-10, LAY-14 · [Active filters](components.md#active-filters) | `ActiveFilters.test.tsx`, Eye |
 | D287 | Medium | Removing filters could leave keyboard focus on the document. The next filter, its neighbour at the end or the filter button now receives it, including after clearing an empty view. | KEY-13 · [Active filters](components.md#active-filters) | `ActiveFilters.test.tsx`, `Library.test.tsx`, `ProjectIndex.test.tsx`, `TopBar.test.tsx`, `openLargeProject.test.tsx` |
 | D288 | Medium | Projects repeated "Clear all" and photos gave no status when the last photos arrived. Both now use a single result pattern with a heading, a scoped action and a status for the message. | FB-20, LAY-19 · [Empty page](components.md#empty-page) | `NoResults.test.tsx`, `ProjectIndex.test.tsx` |
@@ -100,7 +114,7 @@ All six findings are open. The linked [cases](review-sharing.md#required-cases) 
 
 ### 29 December 2026
 
-The [review of 29 December 2026](review-2026-12-29.md) covered the earlier findings and identified 47 more (D222 to D262, D264 to D266 and D280 to D282).
+The [review of 29 December 2026](review-2026-12-29.md) covered the earlier findings and identified 47 more (D222 to D262, D264 to D266 and D300 to D302).
 
 | No. | Weight | What changed | Rule | Guard |
 | --- | --- | --- | --- | --- |
@@ -185,9 +199,9 @@ The [review of 29 December 2026](review-2026-12-29.md) covered the earlier findi
 | D264 | High | A failed check left the login form in place indefinitely, blocking the first account. Arciva now explains the failure and offers a retry. The check resumes when the connection returns. | SCREEN-13, FB-16, FB-18 · [Logging in](screens.md#logging-in) | `accounts.test.tsx`, Eye |
 | D265 | Low | At 360 px the phone cut off German page titles, including "Collagen, Bü…", even though a second line could fit. Page titles now wrap only when needed. A long gallery name can still end in an ellipsis. | LAY-4, LAY-11 · [Header](components.md#header) | `AppNav.test.tsx`, Eye |
 | D266 | Medium | On a phone with text at 200%, a draft name shrank to one letter and the details occupied ten lines. The list now switches to one column. The name can use two lines and the menu has its own space beside the details. | SCREEN-14, LAY-14, SPACE-2 · [Draft list](screens.md#draft-list) | `Creations.test.tsx`, Eye |
-| D280 | High | Closing Settings while turning on a second factor could dismiss the recovery codes before the user kept a copy. The dialog now waits for activation and stays open until the user chooses "I have kept them". | DLG-4, DLG-7, SAVE-3 · [Dialogs](patterns.md#dialogs) | `GeneralSettingsDialog.test.tsx` |
-| D281 | High | In a shared gallery, changing photos or closing the comments could erase an unfinished comment and its mark on the photo. The open gallery now keeps each draft with its photo, even if a reply arrives late. | DLG-4, SAVE-3 · [Dialogs](patterns.md#dialogs) | `VisitorPage.test.tsx` |
-| D282 | Medium | On a new server, a slow reply briefly showed "Log in" and asked password managers for the current password. The card now says what it is checking and waits for the server before showing any fields. | SCREEN-13, FB-14, FORM-3 · [Logging in](screens.md#logging-in) | `accounts.test.tsx`, Eye |
+| D300 | High | Closing Settings while turning on a second factor could dismiss the recovery codes before the user kept a copy. The dialog now waits for activation and stays open until the user chooses "I have kept them". | DLG-4, DLG-7, SAVE-3 · [Dialogs](patterns.md#dialogs) | `GeneralSettingsDialog.test.tsx` |
+| D301 | High | In a shared gallery, changing photos or closing the comments could erase an unfinished comment and its mark on the photo. The open gallery now keeps each draft with its photo, even if a reply arrives late. | DLG-4, SAVE-3 · [Dialogs](patterns.md#dialogs) | `VisitorPage.test.tsx` |
+| D302 | Medium | On a new server, a slow reply briefly showed "Log in" and asked password managers for the current password. The card now says what it is checking and waits for the server before showing any fields. | SCREEN-13, FB-14, FORM-3 · [Logging in](screens.md#logging-in) | `accounts.test.tsx`, Eye |
 
 ### Earlier reviews
 
@@ -367,7 +381,7 @@ Four observations have no finding number because they concern processing and sto
 
 ## Which pull request repaired what
 
-The earlier work on D186 to D219 spanned several pull requests. The review of 29 December combines the remaining repairs and new findings in one pull request. To keep the numbers used in other reviews, the draft findings D220, D221 and D263 from #677 now appear as D280, D281 and D282 respectively. Its follow-up on missing content moved from D267–D276 to D283–D292.
+The earlier work on D186 to D219 spanned several pull requests. The review of 29 December combines the remaining repairs and new findings in one pull request. To preserve numbers already published, including D280–D285 in the [visitor review](#shared-gallery-for-visitors), the draft findings D220, D221 and D263 from #677 now appear as D300, D301 and D302 respectively. The follow-up on missing content lists D267–D269 as D303–D305 and D270–D276 as D286–D292.
 
 | Pull request | Findings |
 | --- | --- |

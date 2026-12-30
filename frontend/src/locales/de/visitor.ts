@@ -92,8 +92,16 @@ const texts: Texts = {
   'Much was loaded today. You can download the photos again tomorrow.':
     'Heute wurde viel geladen. Morgen kannst du die Fotos wieder herunterladen.',
   'Which photos': 'Welche Fotos',
-  'Nothing selected yet. Tap the circle on a photo.':
-    'Noch nichts ausgewählt. Tippe auf den Kreis an einem Foto.',
+  'From {sender}': 'Von {sender}',
+  'Send selection': 'Auswahl senden',
+  'Nothing selected yet.': 'Noch nichts ausgewählt.',
+  'Clear filters': 'Filter zurücksetzen',
+  'Open cover photo': 'Titelbild öffnen',
+  'Could not load photo {value}.': 'Foto {value} konnte nicht geladen werden.',
+  'Download photo': 'Foto herunterladen',
+  'Download photo ({size})': 'Foto herunterladen ({size})',
+  'You can find the photo in Downloads in your files app.':
+    'Du findest das Foto in deiner Dateien-App unter „Downloads“.',
   'No photo has a comment yet.': 'Noch kein Foto hat einen Kommentar.',
   'There are no photos here yet.': 'Hier sind noch keine Fotos.',
   'About the whole gallery': 'Zur ganzen Galerie',
@@ -119,15 +127,14 @@ const texts: Texts = {
   'Send selection to {sender}': 'Auswahl an {sender} senden',
   'Send selection to the photographer': 'Auswahl an den Fotografen senden',
   'Open a photo to give it stars, write a wish or mark a place.':
-    'Öffne ein Foto, um ihm Sterne zu geben, einen Wunsch dazuzuschreiben oder eine Stelle zu markieren.',
+    'Öffne das Foto für Sterne, Kommentare und Markierungen.',
   'Open a photo to write a wish or mark a place.':
-    'Öffne ein Foto, um einen Wunsch dazuzuschreiben oder eine Stelle zu markieren.',
-  'Open a photo to give it stars.': 'Öffne ein Foto, um ihm Sterne zu geben.',
+    'Öffne das Foto für Kommentare und Markierungen.',
+  'Open a photo to give it stars.': 'Öffne das Foto, um Sterne zu vergeben.',
   'How to select': 'So wählst du aus',
   '{n} photo is agreed.': 'Vereinbart ist {n} Foto.',
   '{n} photos are agreed.': 'Vereinbart sind {n} Fotos.',
-  'Tap the circle on each photo that you like.':
-    'Tippe bei jedem Foto, das dir gefällt, auf den Kreis.',
+  'Tap the circle to select a photo.': 'Tippe zum Auswählen auf den Kreis.',
   'Tap <0>{button}</0> at the bottom.': 'Tippe unten auf <0>{button}</0>.',
   'How to give feedback': 'So gibst du Rückmeldung',
   'Everything arrives at {sender} at once. You do not have to send anything.':
@@ -165,7 +172,6 @@ const texts: Texts = {
   '{n} photos.': '{n} Fotos.',
   'Select all ({n})': 'Alle auswählen ({n})',
   'Clear selection ({n})': 'Auswahl aufheben ({n})',
-  'How it works': 'So geht’s',
   'Tap the photos that you like.': 'Tippe auf die Fotos, die dir gefallen.',
   'With Shift, a click selects all in between.':
     'Mit der Umschalttaste wählt ein Klick alle dazwischen aus.',
@@ -183,8 +189,7 @@ const texts: Texts = {
   'Your photos are ready': 'Deine Fotos sind fertig',
   'Download all at once, or select only some of them.':
     'Lade alle auf einmal herunter, oder wähle einzelne aus.',
-  'You can also download the photos, above. That sends nothing.':
-    'Oben kannst du die Fotos auch herunterladen. Damit sendest du nichts.',
-  'Available until {date}.': 'Verfügbar bis {date}.',
+  'Downloading does not send your selection.':
+    'Beim Herunterladen wird deine Auswahl nicht gesendet.',
 }
 export default texts

@@ -68,6 +68,30 @@ export function indexPhotos(photos: Photo[]) {
   }
 }
 
+/**
+ * For a few matches, sort their file positions instead of checking the whole
+ * project. Use a conservative cutoff before sorting costs more than a scan.
+ * Keep positions only, so a new rating always comes from the current list.
+ */
+export function matchingPositions(
+  positions: ReadonlyMap<string, number>,
+  matches: ReadonlySet<string> | null,
+  ranks: ReadonlyMap<string, number> | null
+): number[] | null {
+  if (!matches || matches.size * 10 > positions.size) return null
+  const hits: number[] = []
+  // A search by meaning has its own order, independent of the project order.
+  const ids = ranks
+    ? [...matches].sort((a, b) => (ranks.get(a) ?? Infinity) - (ranks.get(b) ?? Infinity))
+    : matches
+  for (const id of ids) {
+    const position = positions.get(id)
+    // The full list may still be loading, or a match may have left the project.
+    if (position !== undefined) hits.push(position)
+  }
+  return ranks ? hits : hits.sort((a, b) => a - b)
+}
+
 // The same inputs as stackPairs, waitingLast and buildDateTree.
 function samePlace(before: Photo, after: Photo) {
   return (

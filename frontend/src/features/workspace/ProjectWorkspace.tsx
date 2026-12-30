@@ -269,7 +269,7 @@ import ProjectDrafts from '../creations/ProjectDrafts'
 import { SocialMediaExportModal } from './modals/SocialMediaExportModal'
 import { nameDate } from '../../shared/dateScale'
 import { createVisibleIndex } from './visibleIndex'
-import { indexPhotos, replacePhotos } from './projectIndex'
+import { indexPhotos, matchingPositions, replacePhotos } from './projectIndex'
 import { describeSelection } from './projectSelection'
 import {
   inDate,
@@ -1406,11 +1406,27 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     pushStep,
   })
   const { matches, ranks } = finder
+  const { positions: filePositions, hasWaiting, pairs } = photoById
+  // Pairing hides files and pending imports move to the end. During the debounce
+  // after clearing a search the reject count must cover the whole project again.
+  const indexedMatches =
+    finder.activeCount &&
+    !hasWaiting &&
+    !(stackPairsEnabled && pairs.size) &&
+    filePositions.size === displayPhotos.length
+      ? matches
+      : null
+  const hits = useMemo(
+    () => matchingPositions(filePositions, indexedMatches, ranks),
+    [filePositions, indexedMatches, ranks]
+  )
   const { filtered, rejected } = useMemo(() => {
-    const result = filterPhotos(displayPhotos, hideRejected, (p) => {
+    const candidates = hits ? hits.map((i) => displayPhotos[i]) : displayPhotos
+    const result = filterPhotos(candidates, hideRejected, (p) => {
       if (clientFilter && !matchesClient(p, clientFilter)) return false
       if (
         matches &&
+        !hits &&
         !matches.has(p.id) &&
         !(p.isStacked && p.pairedAssetId && matches.has(p.pairedAssetId))
       )
@@ -1432,7 +1448,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       const hereOk = !onlyHere || !photosHere || p.onPhone || photosHere.ids.has(p.id)
       return dateMatch && typeOk && ratingOk && pickOk && colorOk && hereOk
     })
-    if (!ranks) return result
+    if (!ranks || hits) return result
     const rank = (p: Photo) =>
       Math.min(
         ranks.get(p.id) ?? Infinity,
@@ -1443,6 +1459,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     return { filtered: shown.sort((a, b) => rank(a) - rank(b)), rejected: result.rejected }
   }, [
     displayPhotos,
+    hits,
     clientFilter,
     matches,
     ranks,

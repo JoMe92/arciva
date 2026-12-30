@@ -1593,7 +1593,23 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setSelectedPhotoIds(new Set([wantedPhotoId]))
   }, [location.key, positions, wantedPhotoId])
 
+  const allSelectedVisible =
+    selectedPhotos.length > 0 && selectedPhotos.length === selectedPhotoIds.size
   useEffect(() => {
+    const keepAnchors = (ids: Set<string>) => {
+      const anchor = selectionAnchorRef.current
+      const last = lastSelectedPhotoIdRef.current
+      if (!anchor || !ids.has(anchor))
+        selectionAnchorRef.current = ids.values().next().value ?? null
+      if (!last || !ids.has(last))
+        lastSelectedPhotoIdRef.current = ids.values().next().value ?? null
+    }
+    // selectedInOrder already checked membership. Stepping through the same list
+    // need not copy the whole selection just to discard the copy.
+    if (allSelectedVisible) {
+      keepAnchors(selectedRef.current)
+      return
+    }
     setSelectedPhotoIds((prev) => {
       if (!visible.length) {
         if (!prev.size) return prev
@@ -1619,17 +1635,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           changed = true
         }
       } else {
-        const anchorId = selectionAnchorRef.current
-        if (!anchorId || !next.has(anchorId)) {
-          selectionAnchorRef.current = next.values().next().value ?? null
-        }
-        if (!lastSelectedPhotoIdRef.current || !next.has(lastSelectedPhotoIdRef.current)) {
-          lastSelectedPhotoIdRef.current = next.values().next().value ?? null
-        }
+        keepAnchors(next)
       }
       return changed ? next : prev
     })
-  }, [visible, positions, current])
+  }, [visible, positions, current, allSelectedVisible])
 
   const selectionSizeRef = useRef(0)
   useEffect(() => {
@@ -3723,7 +3733,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         items={visible}
         currentPhoto={currentPhoto}
         index={current}
-        setIndex={setCurrent}
+        setIndex={goTo}
         className="h-full"
         selectedIds={selectedPhotoIds}
         onSelect={handlePhotoSelect}

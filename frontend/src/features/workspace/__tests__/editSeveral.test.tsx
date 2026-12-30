@@ -150,6 +150,19 @@ it('keeps individual crops and layers across a whole selection, undo and redo', 
   }
 })
 
+it('changes the open photo and its single selection together in the paginator', async () => {
+  await openSmallProject([file('a'), file('b')])
+  const detail = vi.spyOn(live, 'LiveDetailView')
+  await key('d')
+  const next = screen.getByRole('button', { name: 'Next photo' })
+  detail.mockClear()
+  await act(async () => void fireEvent.click(next))
+  expect(detail.mock.lastCall?.[0].currentPhoto?.id).toBe('b')
+  for (const [view] of detail.mock.calls) {
+    expect(view.selectedIds).toEqual(new Set([view.items[view.index].id]))
+  }
+})
+
 it('steps through a selection without copying the list for a reduced preview', async () => {
   const best = vi.spyOn(picture, 'useBestPicture').mockImplementation(({ thumb }) => thumb)
   const detail = vi.spyOn(live, 'LiveDetailView')
@@ -174,8 +187,10 @@ it('steps through a selection without copying the list for a reduced preview', a
     reduced: true,
     previewSrc: items[0].thumbSrc,
   })
+  const scan = vi.spyOn(shown().selectedIds!, 'forEach')
   hasEdits.mockClear()
   await key('ArrowRight')
+  expect(scan).not.toHaveBeenCalled()
   expect(shown().items).toBe(items)
   expect(items[0].previewSrc).toMatch(/\/large\/0$/)
   expect(shown().currentPhoto).toMatchObject({

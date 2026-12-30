@@ -92,7 +92,10 @@ let browser: BrowserChanges | null = null
 /** Only the fields used for conflict resolution. A project can contain thousands of photos. */
 type Basis = EditsBase & ServerMarks & { onPhone?: boolean }
 const known = new Map<string, Map<string, Basis>>()
-const waitingByPhoto = new Map<string, number>()
+// Count each photo once. Keep up to two references per photo (typically edits
+// and marks). From the third change across projects, use only a count until
+// the last change leaves and look up the full key in entries.
+const waitingByPhoto = new Map<string, Entry | [Entry, Entry] | number>()
 let phoneChanges = 0
 let entries = new Map<string, Entry>()
 // New work or an independent confirmation changes the order of the remaining requests.
@@ -123,7 +126,15 @@ const eventListeners = new Set<(event: OutboxEvent) => void>()
 
 function put(key: string, entry: Entry) {
   const before = entries.get(key)
-  if (!before) waitingByPhoto.set(entry.assetId, (waitingByPhoto.get(entry.assetId) ?? 0) + 1)
+  const waiting = waitingByPhoto.get(entry.assetId)
+  if (typeof waiting === 'number') {
+    if (!before) waitingByPhoto.set(entry.assetId, waiting + 1)
+  } else if (Array.isArray(waiting)) {
+    if (before) waiting[waiting[0] === before ? 0 : 1] = entry
+    else waitingByPhoto.set(entry.assetId, 3)
+  } else if (waiting && waiting !== before) {
+    waitingByPhoto.set(entry.assetId, [waiting, entry])
+  } else waitingByPhoto.set(entry.assetId, entry)
   if (before?.onPhone) phoneChanges--
   if (entry.onPhone) phoneChanges++
   entries.set(key, entry)
@@ -134,9 +145,12 @@ function put(key: string, entry: Entry) {
 
 function remove(key: string, entry: Entry) {
   entries.delete(key)
-  const count = waitingByPhoto.get(entry.assetId)!
-  if (count === 1) waitingByPhoto.delete(entry.assetId)
-  else waitingByPhoto.set(entry.assetId, count - 1)
+  const waiting = waitingByPhoto.get(entry.assetId)
+  if (typeof waiting === 'number' && waiting > 1) {
+    waitingByPhoto.set(entry.assetId, waiting - 1)
+  } else if (Array.isArray(waiting)) {
+    waitingByPhoto.set(entry.assetId, waiting[0] === entry ? waiting[1] : waiting[0])
+  } else waitingByPhoto.delete(entry.assetId)
   if (entry.onPhone) phoneChanges--
   browser?.dirty.add(key)
   pending?.rows.set(key, entry)
@@ -163,8 +177,11 @@ const unchanged: Basis = {
 }
 
 /** A change in flight stays in entries until the server answers. */
-export const projectsWithChanges = () =>
-  new Set(Array.from(entries.values(), (entry) => entry.projectId))
+export function projectsWithChanges() {
+  const projects = new Set<string>()
+  for (const entry of entries.values()) projects.add(entry.projectId)
+  return projects
+}
 
 /** Only when the project list itself has been discarded. Pending edits own their basis. */
 export function forgetServerPhotos(projectId: string) {
@@ -521,16 +538,31 @@ export function queueMarks(projectId: string, assetIds: string[], marks: Marks) 
   if (!isStuck()) void sendNow()
 }
 
+function waitingEntry(kind: Entry['kind'], projectId: string, assetId: string) {
+  if (!waitingByPhoto.size) return
+  const waiting = waitingByPhoto.get(assetId)
+  if (typeof waiting === 'number') return entries.get(keyOf(kind, projectId, assetId))
+  if (Array.isArray(waiting)) {
+    for (const entry of waiting) {
+      if (entry.projectId === projectId && entry.kind === kind) return entry
+    }
+  } else if (waiting?.projectId === projectId && waiting.kind === kind) return waiting
+}
+
 export function waitingEdits(projectId: string, assetId: string): Adjustments | null {
-  const entry = entries.get(keyOf('edits', projectId, assetId))
+  const entry = waitingEntry('edits', projectId, assetId)
   return entry?.kind === 'edits' ? entry.adjustments : null
 }
 export function waitingMarks(projectId: string, assetId: string): Marks | null {
-  const entry = entries.get(keyOf('marks', projectId, assetId))
+  const entry = waitingEntry('marks', projectId, assetId)
   return entry?.kind === 'marks' ? entry.marks : null
 }
-export const hasWaitingMarks = (projectId: string) =>
-  [...entries.values()].some((entry) => entry.kind === 'marks' && entry.projectId === projectId)
+export function hasWaitingMarks(projectId: string) {
+  for (const entry of entries.values()) {
+    if (entry.kind === 'marks' && entry.projectId === projectId) return true
+  }
+  return false
+}
 
 /** Removes what was sent, unless it was changed again in the meantime. */
 function settle(sent: Entry[]) {

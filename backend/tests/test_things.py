@@ -292,6 +292,71 @@ async def test_pair_has_things_once(client, scan, seen, TestSessionLocal):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("first", ["raw", "jpeg", "failed"])
+async def test_rescan_of_a_pair_keeps_one_face(
+    client, scan, people, TestSessionLocal, first
+):
+    await _switch(client, things=False, people=True)
+    name = f"PAIR_{first}"
+    raw = await scan(name=f"{name}.CR2", taken_at=NOON, format="RAW")
+    jpeg = await scan(name=f"{name}.JPG", taken_at=NOON)
+    (person,) = await _things(client, jpeg)
+    url = f"/v1/things/{person['id']}/name"
+    assert (await client.put(url, json={"name": "Anna"})).status_code == 200
+    pair = [raw.id, jpeg.id]
+    async with TestSessionLocal() as db:
+        # Either file can be the newest and therefore first in the queue.
+        newest, older = (jpeg, raw) if first == "jpeg" else (raw, jpeg)
+        (await db.get_one(models.Asset, newest.id)).created_at = NOON
+        (await db.get_one(models.Asset, older.id)).created_at = NOON - timedelta(days=1)
+        await db.execute(
+            update(models.PhotoScan)
+            .where(models.PhotoScan.asset_id.in_(pair))
+            .values(people_look=photo_scan.PEOPLE_LOOK - 1)
+        )
+        assert await photo_scan.queue_photos(db, USER_ID, pair) == 2
+        await db.commit()
+        # No helper can take the second file while the first is being analyzed.
+        assert list(await db.scalars(photo_scan.waiting())) == [raw.id]
+        if first == "failed":
+            source = await db.get_one(models.PhotoScan, raw.id)
+            source.status = models.AnalysisStatus.FAILED
+            await db.commit()
+            assert list(await db.scalars(photo_scan.waiting())) == [jpeg.id]
+    while await photo_scan.scan_next():
+        pass
+    (kept,) = await _things(client, jpeg)
+    assert [kept] == await _things(client, raw)
+    assert kept["id"] == person["id"] and kept["confirmed"]
+    assert kept["subject"]["name"] == "Anna"
+    async with TestSessionLocal() as db:
+        retries = 1 if first == "failed" else 0
+        assert await photo_scan.queue_photos(db, USER_ID, pair) == retries
+
+
+@pytest.mark.asyncio
+async def test_deleting_one_file_keeps_the_pending_faces(
+    client, scan, people, TestSessionLocal
+):
+    await _switch(client, things=False, people=True)
+    raw = await scan(name="PA_2.CR2", taken_at=NOON, format="RAW")
+    jpeg = await scan(name="PA_2.JPG", taken_at=NOON)
+    async with TestSessionLocal() as db:
+        source = await db.get_one(models.PhotoScan, raw.id)
+        source.faces_wait_since = datetime.now(timezone.utc) - timedelta(days=1)
+        await db.commit()
+        await trash.move_to_trash(db, [raw.id], USER_ID)
+        await trash.empty_trash(
+            db, PosixStorage.from_env(), user_id=USER_ID, asset_ids=[raw.id]
+        )
+    async with TestSessionLocal() as db:
+        staying = await db.get_one(models.PhotoScan, jpeg.id)
+        assert staying.same_as is None and staying.faces_wait_since is not None
+    await photo_scan.group_waiting()
+    assert not await _waiting(TestSessionLocal)
+
+
+@pytest.mark.asyncio
 async def test_looking_again_keeps_decisions(client, scan, seen, TestSessionLocal):
     await _switch(client)
     dog = Found((0.6, 0.6, 0.3, 0.3), "Dog", 0.8)
@@ -312,6 +377,112 @@ async def test_looking_again_keeps_decisions(client, scan, seen, TestSessionLoca
     (bike,) = await _things(client, photo)
     assert bike["id"] == things["Bicycle"]["id"]
     assert bike["subject"]["name"] == "Rosi" and bike["confirmed"]
+
+
+@pytest.mark.asyncio
+async def test_rescan_keeps_a_refusal_after_a_miss(
+    client, scan, people, TestSessionLocal, as_other
+):
+    await _switch(client, things=False, people=True)
+    first, photo = [await scan(whose=people[0]) for _ in range(2)]
+    (person,) = await _things(client, first)
+    (wrong,) = await _things(client, photo)
+    url = f"/v1/things/{person['id']}/same"
+    response = await client.post(url, json={"different": [wrong["id"]]})
+    assert response.status_code == 200
+    assert not await _matches(client, person)
+
+    async with TestSessionLocal() as db:
+        await photo_scan._store(db, photo, 0, [])
+        await db.commit()
+    assert not await _things(client, photo)
+
+    # A body alone can come back before the next clear view of the face.
+    body = photo_scan.Seen("person", "Person", 0.9, PERSON_BOX)
+    async with TestSessionLocal() as db:
+        await photo_scan._store(db, photo, 0, [body])
+        await db.commit()
+    (back,) = await _things(client, photo)
+    assert back["id"] == wrong["id"]
+    assert not await _matches(client, person)
+
+    # This time the face alone was found, with no body around it.
+    face = photo_scan.Seen(
+        "person", "Person", 0.9, FACE_BOX, face_box=FACE_BOX, face=people[0]
+    )
+    async with TestSessionLocal() as db:
+        await photo_scan._store(db, photo, 0, [face])
+        await db.commit()
+    (back,) = await _things(client, photo)
+    assert back["id"] == wrong["id"]
+    assert not await _matches(client, person)
+
+    # Removing a detection explicitly is different from the detector missing it.
+    assert (await client.delete(f"/v1/things/{wrong['id']}")).status_code == 204
+    other = as_other()
+    async with TestSessionLocal() as db:
+        foreign = models.PhotoThing(
+            asset_id=photo.id, user_id=other.id, kind="person", box=list(PERSON_BOX)
+        )
+        db.add(foreign)
+        await db.flush()
+        await photo_scan._store(db, photo, 0, [])
+        assert not await photo_scan._store(db, photo, 0, [face])
+        await db.commit()
+    async with TestSessionLocal() as db:
+        assert await db.get(models.PhotoThing, foreign.id)
+        assert (await db.get_one(models.PhotoThing, uuid.UUID(wrong["id"]))).hidden
+        await db.delete(await db.get_one(models.User, other.id))
+        await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_a_missing_face_still_counts_against_a_match(
+    client, scan, people, TestSessionLocal
+):
+    await _switch(client, things=False, people=True)
+    sister = _towards(0, 1, 0.6, 128)
+    (anna,) = await _things(client, await scan(whose=people[0]))
+    photo = await scan(whose=sister)
+    (wrong,) = await _things(client, photo)
+    url = f"/v1/things/{anna['id']}/same"
+    response = await client.post(url, json={"different": [wrong["id"]]})
+    assert response.status_code == 200
+    async with TestSessionLocal() as db:
+        await photo_scan._store(db, photo, 0, [])
+        await db.commit()
+    for _ in range(2):
+        (other,) = await _things(client, await scan(whose=sister))
+        # Neither Anna nor a new group with a missing third member.
+        assert other["subject"] is None
+
+
+@pytest.mark.asyncio
+async def test_rescan_matches_faces_before_bodies(
+    client, scan, people, TestSessionLocal
+):
+    await _switch(client, things=False, people=True)
+    photo = await scan(whose=people[0])
+    (person,) = await _things(client, photo)
+    url = f"/v1/things/{person['id']}/name"
+    assert (await client.put(url, json={"name": "Anna"})).status_code == 200
+    body = photo_scan.Seen("person", "Person", 0.9, PERSON_BOX)
+    async with TestSessionLocal() as db:
+        await photo_scan._store(db, photo, 0, [body])
+        await db.commit()
+    (kept,) = await _things(client, photo)
+    assert kept["has_face"] and kept["confirmed"]
+
+    # The body now goes with another face. Anna is found without her body.
+    neighbour = body._replace(face_box=(0.51, 0.15, 0.08, 0.2), face=people[1])
+    anna = body._replace(box=FACE_BOX, face_box=FACE_BOX, face=people[0])
+    async with TestSessionLocal() as db:
+        await photo_scan._store(db, photo, 0, [neighbour, anna])
+        await db.commit()
+    other, known = await _things(client, photo)
+    assert other["subject"] is None
+    assert known["id"] == person["id"]
+    assert known["subject"]["name"] == "Anna" and known["confirmed"]
 
 
 # --- the same thing ---
@@ -700,6 +871,91 @@ async def test_photos_stored_at_the_same_time_become_one_person(
 
 
 @pytest.mark.asyncio
+async def test_backlog_loads_the_faces_once(
+    client, scan, people, monkeypatch, TestSessionLocal, as_other
+):
+    monkeypatch.setattr(photo_scan, "GROUP_SECONDS", 3600)
+    photos = [await scan() for _ in range(3)]
+    await _switch(client, things=False, people=True)
+    async with TestSessionLocal() as db:
+        await photo_scan.queue_photos(db, USER_ID, [photo.id for photo in photos])
+        await db.commit()
+
+    calls = []
+    load = subjects._load_faces
+
+    async def count(db, user_id, *conditions):
+        calls.append(user_id)
+        return await load(db, user_id, *conditions)
+
+    monkeypatch.setattr(subjects, "_load_faces", count)
+    for _ in photos:
+        assert await photo_scan.scan_next()
+    assert calls == [USER_ID]
+    assert not await _waiting(TestSessionLocal)
+    (group,) = (await client.get("/v1/subjects")).json()
+    assert group["asset_count"] == 3
+    as_other()
+    assert (await client.get("/v1/subjects")).json() == []
+
+
+@pytest.mark.asyncio
+async def test_waiting_batches_finish_in_order_even_if_the_last_photo_fails(
+    monkeypatch,
+):
+    entered, finish = asyncio.Event(), asyncio.Event()
+    photos = [uuid.uuid4(), uuid.uuid4()]
+    calls = []
+
+    async def compare(user_id, batch):
+        assert user_id == USER_ID
+        calls.append(batch)
+        if len(calls) == 1:
+            entered.set()
+            await finish.wait()
+
+    monkeypatch.setattr(photo_scan, "group_waiting", compare)
+    monkeypatch.setattr(photo_scan, "GROUP_SECONDS", 0)
+    first = photo_scan._FaceBatch(USER_ID, None)
+    first.photos.add(photos[0])
+    first.ready.set()
+    await entered.wait()
+    second = photo_scan._FaceBatch(USER_ID, first)
+    second.photos.add(photos[1])
+    # No final photo signals the second batch. The timer takes over.
+    await second.ready.wait()
+    assert calls == [{photos[0]}]
+    finish.set()
+    await second.task
+    assert calls == [{photos[0]}, {photos[1]}]
+
+
+@pytest.mark.asyncio
+async def test_another_comparison_requested_in_the_meantime_stays_due(
+    client, scan, people, monkeypatch, TestSessionLocal
+):
+    await _switch(client, people=True)
+    compare = subjects.group_faces
+
+    async def request_again(db, user_id, faces):
+        assert await compare(db, user_id, faces)
+        await db.execute(
+            update(models.PhotoScan)
+            .where(models.PhotoScan.user_id == user_id)
+            .values(faces_wait_since=datetime.now(timezone.utc) - timedelta(days=1))
+        )
+        await db.commit()
+        return True
+
+    with monkeypatch.context() as patch:
+        patch.setattr(subjects, "group_faces", request_again)
+        await scan()
+    assert await _waiting(TestSessionLocal) == 1
+    await photo_scan.group_waiting()
+    assert not await _waiting(TestSessionLocal)
+
+
+@pytest.mark.asyncio
 async def test_faces_are_grouped_after_an_interruption(
     client, scan, seen, people, monkeypatch, as_other, TestSessionLocal
 ):
@@ -806,6 +1062,41 @@ def test_each_face_belongs_to_one_person(monkeypatch):
     assert [own for _, own in people] == [None, face]
 
 
+def test_a_closer_look_keeps_the_face_behind_a_neighbour(monkeypatch):
+    left = Found((0.05, 0.1, 0.45, 0.6), "Person", 0.94)
+    right = Found((0.25, 0.1, 0.45, 0.6), "Person", 0.89)
+    points = np.full((5, 2), 0.5, np.float32)
+    known = Face((0.26, 0.11, 0.14, 0.14), points, 0.97)
+
+    def find_faces(image):
+        if image.width == 1000:
+            return [known]
+        assert image.size == (450, 360)
+        # The largest face already belongs to the left person. A second
+        # neighbour at the edge is still larger than the right person's face.
+        return [
+            Face((0.02, 0.03, 0.31, 0.39), points, 0.97),
+            Face((0.75, 0.6, 0.24, 0.35), points, 0.95),
+            Face((0.4, 0.1, 0.2, 0.25), points, 0.91),
+        ]
+
+    monkeypatch.setattr(recognition_models, "find_faces", find_faces)
+    image = Image.new("RGB", (1000, 1000))
+    (_, first), (_, second) = photo_scan._find_people(image, [left, right])
+    assert first is known
+    assert second is not None
+    assert second.box == pytest.approx((0.43, 0.136, 0.09, 0.09))
+    assert np.allclose(second.points, (0.475, 0.28))
+
+
+def test_a_portrait_without_a_body_has_no_clothes(seen, monkeypatch):
+    seen.faces = [FACE]
+    monkeypatch.setattr(recognition_models, "describe", lambda _: pytest.fail())
+    image = Image.new("RGB", (800, 400))
+    (person,) = photo_scan.look_at(image, photo_scan.ScanSettings(people=True))
+    assert person.face is seen.whose and person.look is None
+
+
 def test_faces_go_to_the_right_people(monkeypatch):
     """The largest face in the box of a person can be that of a neighbour."""
     left = Found((0.1, 0.2, 0.4, 0.6), "Person", 0.9)
@@ -875,6 +1166,39 @@ def test_waiting_faces_join_later():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("already_on", [False, True])
+async def test_updating_people_reuses_things(
+    client, scan, seen, people, monkeypatch, TestSessionLocal, already_on
+):
+    await _switch(client, people=already_on)
+    seen.found = [PERSON, BIKE]
+    photo = await scan()
+    bike = next(t for t in await _things(client, photo) if t["label"] == "Bicycle")
+    await _switch(client, people=True)
+    async with TestSessionLocal() as db:
+        row = await db.get_one(models.PhotoScan, photo.id)
+        row.people_look = photo_scan.PEOPLE_LOOK - 1
+        await db.flush()
+        assert await photo_scan.queue_photos(db, USER_ID, [photo.id]) == 1
+        await db.commit()
+    described = []
+
+    def describe(image):
+        described.append(image.size)
+        return seen.look
+
+    monkeypatch.setattr(recognition_models, "describe", describe)
+    seen.found = [PERSON]
+    assert await photo_scan.scan_next()
+    assert len(described) == 1  # The body only.
+    person, kept = await _things(client, photo)
+    assert person["has_face"] and kept == bike
+    async with TestSessionLocal() as db:
+        assert await photo_scan.queue_photos(db, USER_ID, [photo.id]) == 0
+        assert (await db.execute(subjects.looks(USER_ID))).one().id == photo.id
+
+
+@pytest.mark.asyncio
 async def test_older_photos_are_looked_at_in_the_new_way(
     client, scan, seen, people, TestSessionLocal
 ):
@@ -929,6 +1253,51 @@ async def test_clothes_count_for_one_event(client, scan, seen, people):
     matches = await _matches(client, person)
     assert list(matches) == [str(behind.id)]
     assert not matches[str(behind.id)]["probable"]
+
+
+def test_missing_dates_and_late_refusals_only_affect_clothes():
+    same = _towards(0, 1, 1, 768)
+    close = _towards(0, 1, 0.9, 768)
+    # The dated refusal is in the next batch, six hours after the last
+    # eligible candidate. Undated examples must neither help nor rule it out.
+    later = NOON + 2 * subjects.SAME_EVENT
+    examples = subjects._Examples(
+        np.array([close, same]),
+        np.tile(same, (subjects.MAX_EXAMPLES + 1, 1)),
+        [NOON, None],
+        [None] * subjects.MAX_EXAMPLES + [later],
+    )
+    dates = [NOON, NOON + subjects.SAME_EVENT, None]
+    vectors = np.tile(same, (len(dates), 1))
+    assert subjects._compared(vectors, examples, dates) == pytest.approx([0.9, -1, -1])
+    assert subjects._compared(vectors, examples) == pytest.approx([1, 1, 1])
+
+
+@pytest.mark.asyncio
+async def test_each_outfit_counts_only_for_its_own_event(client, scan, seen, as_other):
+    await _switch(client, things=False, people=True)
+    seen.found = [PERSON]
+    later = NOON + timedelta(days=2)
+    first = await scan(look=1, taken_at=NOON)
+    second = await scan(look=0, taken_at=later)
+    other = await scan(look=0.9, taken_at=later)
+    (person,) = await _things(client, first)
+    (same,) = await _things(client, second)
+    (different,) = await _things(client, other)
+    url = f"/v1/things/{person['id']}"
+    answer = {"same": [same["id"]], "different": [different["id"]]}
+    assert (await client.post(f"{url}/same", json=answer)).status_code == 200
+
+    # The first looks like the refused outfit from two days later. The second
+    # matches only a confirmed outfit from that later day.
+    close = await scan(look=0.9, taken_at=NOON - subjects.SAME_EVENT)
+    await scan(look=0, taken_at=NOON + timedelta(hours=2))
+    await scan(look=1, taken_at=None)
+    matches = await _matches(client, person)
+    assert set(matches) == {str(second.id), str(close.id)}
+    assert not matches[str(close.id)]["probable"]
+    as_other()
+    assert (await client.get(f"{url}/matches")).status_code == 404
 
 
 @pytest.mark.asyncio
@@ -1076,6 +1445,104 @@ def _group_of(vectors, owners, clear=None, confirmed=None) -> subjects._Faces:
         np.array(vectors, np.float32),
         confirmed or [False] * count,
     )
+
+
+@pytest.mark.parametrize("side_first", [False, True])
+def test_confirmed_views_survive_a_burst(side_first: bool) -> None:
+    front = _towards(0, 1, 1, 128)
+    side = _towards(0, 1, 0.25, 128)
+    burst = [front] * subjects.MAX_EXAMPLES
+    side_views = [_apart(i, side, 0.93) for i in range(3)]
+    known = side_views + burst if side_first else burst + side_views
+    owner = uuid.uuid4()
+    faces = _group_of(
+        [*known, side],
+        [owner.hex] * len(known) + [None],
+        confirmed=[True] * len(known) + [False],
+    )
+    examples = subjects._pick_examples(faces, range(len(known)))
+    assert len(set(examples)) == len(examples) == subjects.MAX_EXAMPLES
+    new = [uuid.UUID(faces.ids[-1])]
+    assert subjects._find_owners(faces, {}, new) == {owner: new}
+
+
+def test_two_possible_people_leave_a_face_unassigned() -> None:
+    face = _towards(0, 1, 1, 128)
+    one, two = uuid.uuid4(), uuid.uuid4()
+    faces = _group_of(
+        [_towards(0, 1, 0.6, 128), _towards(0, 2, 0.6, 128), face],
+        [one.hex, two.hex, None],
+    )
+    new = [uuid.UUID(faces.ids[-1])]
+    assert not subjects._find_owners(faces, {}, new)
+    # A refusal removes one of the alternatives.
+    assert subjects._find_owners(faces, {two: set(new)}, new) == {one: new}
+
+
+@pytest.mark.parametrize("order", [(0, 1, 2), (1, 2, 0), (0,)])
+def test_a_new_group_cannot_take_a_known_face(order: tuple[int, ...]) -> None:
+    owner = uuid.uuid4()
+    known = _towards(0, 1, 1, 128)
+    unknown = _towards(1, 0, 1, 128)
+    similar = _towards(0, 1, 0.8, 128)
+    faces = _group_of(
+        [known, unknown, similar, similar],
+        [owner.hex, None, None, None],
+        confirmed=[True, False, False, False],
+    )
+    ids = [uuid.UUID(name) for name in faces.ids[1:]]
+    new = [ids[i] for i in order]
+    joined = subjects._find_owners(faces, {}, new)
+    assert set(joined) == {owner}
+    assert set(joined[owner]) == set(ids[1:])
+
+    # Even two faces that were already waiting because of a tie must stay out.
+    another = uuid.uuid4()
+    left = _towards(0, 2, 0.8, 128)
+    right = left.copy()
+    right[2] *= -1
+    faces = _group_of(
+        [left, unknown, similar, similar, right],
+        [owner.hex, None, None, None, another.hex],
+        confirmed=[True, False, False, False, True],
+    )
+    assert not subjects._find_owners(faces, {}, new)
+
+
+def test_one_face_cannot_start_a_group_of_strangers() -> None:
+    middle = _towards(0, 1, 1, 128)
+    left = _towards(0, 1, 0.57, 128)
+    right = left.copy()
+    right[1] *= -1
+    faces = _group_of([left, right, middle], [None] * 3)
+    assert not subjects._find_owners(faces, {}, [uuid.UUID(faces.ids[-1])])
+    # Two mutually close faces can start a group with the middle one.
+    # A third face close only to the middle one still stays out.
+    faces = _group_of([left, right, left, middle], [None] * 4)
+    ids = [uuid.UUID(name) for name in faces.ids]
+    (joined,) = subjects._find_owners(faces, {}, [ids[-1]]).values()
+    assert set(joined) == {ids[0], ids[2], ids[3]}
+
+
+def test_a_burst_of_somebody_else_does_not_decide_a_new_group() -> None:
+    front = _towards(0, 1, 1, 128)
+    left = _towards(0, 1, 0.95, 128)
+    right = _towards(0, 2, 0.95, 128)
+    stranger = _towards(0, 1, 0.51, 128)
+    stranger[1] *= -1
+    faces = _group_of([front, left, right, stranger, stranger], [None] * 5)
+    ids = [uuid.UUID(name) for name in faces.ids]
+    (joined,) = subjects._find_owners(faces, {}, ids[:1]).values()
+    assert set(joined) == set(ids[:3])
+
+
+def test_even_one_shared_photo_prevents_a_merge_question() -> None:
+    one, two = uuid.uuid4(), uuid.uuid4()
+    owners = [one.hex] * 20 + [two.hex] * 20
+    faces = _group_of([_towards(0, 1, 1, 128)] * len(owners), owners)
+    assert len(subjects._find_questions(faces, {}, set(), 1)) == 1
+    faces.photos[0] = faces.photos[-1]
+    assert not subjects._find_questions(faces, {}, set(), 1)
 
 
 def test_a_large_group_does_not_take_in_strangers():
@@ -1238,6 +1705,28 @@ async def test_asks_whether_two_groups_are_the_same(client, scan, seen, people):
     # Both sides are examples now.
     await scan(whose=_apart(7, side, 0.9), taken_at=next(days))
     assert (await _photos(client, known))["total"] == 7
+
+
+@pytest.mark.asyncio
+async def test_a_no_between_unnamed_groups_survives_regrouping(
+    client, scan, people, TestSessionLocal
+):
+    await _switch(client, people=True)
+    for face in (people[0], _apart(1, people[0], 0.42)):
+        for _ in range(3):
+            await scan(whose=face)
+    url = "/v1/subjects/questions"
+    (question,) = (await client.get(url)).json()
+    known = question["known"]["id"]
+    response = await client.post(
+        f"/v1/subjects/{known}/answers",
+        json={"different": [question["other_thing_id"]]},
+    )
+    assert response.status_code == 200
+    async with TestSessionLocal() as db:
+        assert await subjects.rebuild_groups(db, USER_ID)
+    assert (await client.get(url)).json() == []
+    assert (await _photos(client, known))["total"] == 3
 
 
 @pytest.mark.asyncio

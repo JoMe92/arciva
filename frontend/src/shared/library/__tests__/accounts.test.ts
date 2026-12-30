@@ -184,6 +184,18 @@ describe('a list of very many projects', () => {
     )
     const { body } = await ask('/v1/projects')
     expect(native.mock.calls.length).toBeLessThan(20)
+    // For each project only its own photos, never all of the phone: that took minutes.
+    const calls = native.mock.calls as unknown as [string, string, { steps?: { sql: string }[] }][]
+    const plans = calls
+      .flatMap(([, , options]) => options.steps ?? [])
+      .filter(({ sql }) => sql.includes('inProjects link'))
+      .map(({ sql }) => phone.rows<{ detail: string }>(`EXPLAIN QUERY PLAN ${sql}`))
+    expect(plans.length).toBeGreaterThan(0)
+    for (const details of plans.map((plan) => plan.map(({ detail }) => detail))) {
+      expect(details.filter((detail) => /^SEARCH photos/.test(detail)).length).toBeGreaterThan(0)
+      for (const detail of details.filter((one) => /(SCAN|SEARCH) photos\b/.test(one)))
+        expect(detail).toMatch(/\(id=\?\)/)
+    }
     native.mockRestore()
     expect(body).toHaveLength(300)
     const shown = new Map(

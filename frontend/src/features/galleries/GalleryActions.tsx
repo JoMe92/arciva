@@ -34,6 +34,7 @@ export function GalleryActions({
   }
   const remove: MenuItem = {
     key: 'delete',
+    danger: true,
     separated: true,
     label: t('Delete gallery…'),
     icon: <TrashIcon className="h-5 w-5" />,

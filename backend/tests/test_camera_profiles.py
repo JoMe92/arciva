@@ -1,6 +1,8 @@
+import arciva_imaging
 import pytest
 
 from backend.app import schemas
+from backend.app.native_module import NATIVE_FOLDER
 from backend.app.services import camera_profiles
 from backend.app.services.camera_profiles import (
     PROFILES,
@@ -18,6 +20,13 @@ def _exif(make: str, model: str, **notes: str | int) -> dict[str, str | int]:
 
 def _own(metadata: dict[str, str]) -> set[str]:
     return {o.profile.id for o in offered(metadata) if o.in_camera}
+
+
+def test_fujifilm_tables_ship_with_the_lightcraft_notice() -> None:
+    notice = (NATIVE_FOLDER / "src" / "LightCraft-LICENSE.txt").read_text("utf-8")
+    assert "https://github.com/storytold/lightcraft" in notice
+    assert "Copyright (c) 2026 ArtCraft Team and the LightCraft contributors" in notice
+    assert arciva_imaging.LIGHTCRAFT_LICENSE.splitlines() == notice.splitlines()
 
 
 def test_every_look_of_a_camera_exists():
@@ -41,13 +50,14 @@ def test_every_look_of_a_camera_exists():
 @pytest.mark.parametrize(
     "model, has, lacks",
     [
-        ("X-Pro1", "pro-neg-hi", "classic-chrome"),
+        ("X-Pro1", "pro-neg-hi-v2", "classic-chrome"),
         ("X-T1", "classic-chrome", "acros"),
-        ("X-T2", "acros-r", "eterna"),
-        ("X-T3", "eterna", "classic-neg"),
-        ("X-T30", "eterna", "classic-neg"),
-        ("X-T30 II", "eterna-bleach-bypass", "nostalgic-neg"),
-        ("X100V", "classic-neg", "eterna-bleach-bypass"),
+        ("X-T2", "acros-r", "eterna-v2"),
+        ("X-E3", "astia-v2", "eterna-v2"),
+        ("X-T3", "eterna-v2", "classic-neg-v2"),
+        ("X-T30", "eterna-v2", "classic-neg-v2"),
+        ("X-T30 II", "eterna-bleach-bypass-v2", "nostalgic-neg"),
+        ("X100V", "classic-neg-v2", "eterna-bleach-bypass-v2"),
         ("GFX100S", "nostalgic-neg", "reala-ace"),
         ("X100VI", "reala-ace", "forte-chrome"),
         ("X-T6", "forte-chrome", None),
@@ -66,7 +76,28 @@ def test_other_looks_of_the_maker_come_last_and_the_standard_first():
     in_camera = [offer.in_camera for offer in offers]
     assert in_camera == sorted(in_camera, reverse=True)
     assert {o.profile.maker for o in offers[1:]} == {"fujifilm"}
-    assert len(offers) == 1 + sum(p.maker == "fujifilm" for p in PROFILES.values())
+    assert len(offers) == 1 + len(camera_profiles._FUJI_FORTE.split())
+
+
+def test_new_edits_offer_one_profile_per_look_and_old_edits_keep_their_ids() -> None:
+    offers = {o.profile.id: o for o in offered(_exif("FUJIFILM", "X-E3"))}
+    for look in (
+        "astia",
+        "velvia",
+        "pro-neg-hi",
+        "pro-neg-std",
+        "eterna",
+        "classic-neg",
+        "eterna-bleach-bypass",
+    ):
+        old = f"fujifilm-{look}"
+        new = f"{old}-v2"
+        assert old not in offers
+        assert offers[new].previous == PROFILES[old]
+        assert not offers[new].profile.measured
+        for key in (old, new):
+            assert camera_profiles.chosen({"quick_fix": {"profile": key}}) == key
+    assert offers["fujifilm-classic-chrome"].previous is None
 
 
 def test_makers_do_not_get_the_looks_of_others():
@@ -80,26 +111,45 @@ def test_makers_do_not_get_the_looks_of_others():
         assert [o.profile.id for o in offered(unknown)] == [STANDARD]
 
 
+@pytest.mark.parametrize("metadata", [None, _exif("SONY", "ILCE-6400")])
+def test_identify_a_copied_profile(metadata: dict[str, str] | None) -> None:
+    regular = offered(metadata)
+    assert offered(metadata, "missing") == offered(metadata, STANDARD) == regular
+    old, new = "fujifilm-velvia", "fujifilm-velvia-v2"
+    extra = [offer for offer in offered(metadata, old) if offer not in regular]
+    expected = camera_profiles.OfferedProfile(PROFILES[new], False, PROFILES[old])
+    assert extra == [expected]
+    assert offered(metadata, new) == offered(metadata, old)
+
+
 @pytest.mark.parametrize(
     "metadata, look",
     [
         (_exif("FUJIFILM", "X", FilmMode="F0/Standard (Provia)"), "fujifilm-provia"),
-        (_exif("FUJIFILM", "X", FilmMode="F2/Fujichrome (Velvia)"), "fujifilm-velvia"),
+        (
+            _exif("FUJIFILM", "X", FilmMode="F2/Fujichrome (Velvia)"),
+            "fujifilm-velvia-v2",
+        ),
         (
             _exif(
                 "FUJIFILM",
                 "X",
                 FilmMode="F1b/Studio Portrait Smooth Skin Tone (Astia)",
             ),
-            "fujifilm-astia",
+            "fujifilm-astia-v2",
         ),
         (_exif("FUJIFILM", "X", FilmMode="Classic Chrome"), "fujifilm-classic-chrome"),
-        (_exif("FUJIFILM", "X", FilmMode="Classic Negative"), "fujifilm-classic-neg"),
+        (
+            _exif("FUJIFILM", "X", FilmMode="Classic Negative"),
+            "fujifilm-classic-neg-v2",
+        ),
         (
             _exif("FUJIFILM", "X", FilmMode="Bleach Bypass"),
-            "fujifilm-eterna-bleach-bypass",
+            "fujifilm-eterna-bleach-bypass-v2",
         ),
-        (_exif("FUJIFILM", "X", FilmMode="Pro Neg. Hi"), "fujifilm-pro-neg-hi"),
+        (_exif("FUJIFILM", "X", FilmMode="Pro Neg. Hi"), "fujifilm-pro-neg-hi-v2"),
+        (_exif("FUJIFILM", "X", FilmMode="Pro Neg. Std"), "fujifilm-pro-neg-std-v2"),
+        (_exif("FUJIFILM", "X", FilmMode="Eterna"), "fujifilm-eterna-v2"),
         (_exif("FUJIFILM", "X", Saturation="Acros Red Filter"), "fujifilm-acros-r"),
         (_exif("FUJIFILM", "X", Saturation="B&W Sepia"), "fujifilm-sepia"),
         (_exif("FUJIFILM", "X", Saturation="None (B&W)"), "fujifilm-monochrome"),

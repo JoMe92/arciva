@@ -19,6 +19,8 @@ export type ProjectApiResponse = {
   updated_at: string
   preview_images: ProjectPreviewImageApi[]
   stack_pairs_enabled?: boolean
+  /** Without a connection: only what the phone has of it itself, so `asset_count` is not all. */
+  server_missing?: boolean
 }
 
 export type ProjectPreviewImageApi = {

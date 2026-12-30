@@ -134,17 +134,24 @@ The catalog file is deleted once it is read, and its entries after 90 days. Rati
 | `POST /v1/assets/{id}/edit-images` | Keep a PNG for a mask or a repair, returns its name |
 | `GET /v1/assets/{id}/edit-images/{name}` | Such an image |
 | `POST /v1/assets/{id}/objects` | Find the object at some points, for devices that cannot do it |
+| `POST /v1/assets/{id}/portrait-masks` | Suggest areas of a portrait in the upright preview, without saving them |
 | `POST /v1/assets/{id}/dust` | Find the dust on the sensor, as repairs that cover it |
 | `POST /v1/assets/{id}/selections` | Make an exact mask from rough places: `sky`, `object`, `outline` or `brush` |
 | `POST /v1/assets/{id}/mask-view` | The photo with a mask in red and a grid, `X-Covered` has its share |
 | `POST /v1/edit-tools/fill` | Fill the transparent places of a PNG, for devices that cannot do it |
 | `POST /v1/assets/{id}/objects/prepare` | Look at a photo before the first object is chosen in it, so that it is found fast |
 | `GET /v1/edit-models/{name}` | A model for devices that can |
-| `GET /v1/assets/{id}/profiles` | Camera profiles for a RAW photo. `check=false` answers before the file is read |
+| `GET /v1/assets/{id}/profiles` | Camera profiles for a RAW photo. `check=false` answers before the file is read. `selected={profile}` also includes a known profile copied from another maker |
 | `GET /v1/assets/{id}/developed/{profile}/{size}` | A RAW photo with a profile, as `preview` or `thumb` |
 | `POST /v1/assets/{id}/reprocess` | Process the photo again, for example a RAW photo that an older version imported |
 
 A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `DUPLICATE`, `MISSING_SOURCE`, `ERROR`.
+
+### Portrait masks
+
+Send an empty POST for a photo of the current account. The response has a `people` array with up to six entries from left to right, empty if no face was found. Each entry has a `box` (left, top, width and height of the face as fractions of the photo) and `parts`. Each part has a `kind` (`face`, `eyes`, `brows`, `lips`, `hair` or `clothing`) and a `png` (base64 grayscale, white inside, covering the whole preview before cropping). Only areas found are included. Send the decoded PNGs of the chosen areas to `edit-images` to get names for ordinary image masks.
+
+The answer has `Cache-Control: no-store`. A missing or inaccessible preview gives 404, an unreadable one 422 and an unavailable model 503.
 
 ## Library, looks and trash
 
@@ -261,7 +268,9 @@ A device gets changes with `GET /v1/image-hub/changes` and `GET /v1/projects/{id
 | `PATCH`, `DELETE /v1/lookup-tables/{id}`, `GET /v1/lookup-tables/{id}/file` | Rename, delete, download as `.cube` |
 | `GET /v1/lookup-tables/content/{sha256}` | The numbers of a table that edits refer to, as 32 bit floats |
 
-The edits of a photo (`quick_fix`) contain the values themselves: `profile` or `ownProfile` (id, name, look), `calibration` (id, name, lights), `neutral`, and `lut` (`externalId` is the SHA-256 of the table, `name`, `intensity`). `GET /v1/assets/{id}/developed/…?values=` shows a RAW photo with the first four.
+Each built-in camera profile has an ID for its rendering. The `profiles` response lists the current ID and can include a `previous` object with the earlier `id`, `description` and `measured` flag. Keep the saved ID when opening, copying or exporting edits. For instance, `fujifilm-astia` and `fujifilm-astia-v2` produce different colours.
+
+The edits of a photo (`quick_fix`) contain the built-in `profile` ID or the values of `ownProfile` (id, name, look), `calibration` (id, name, lights), `neutral`, and `lut` (`externalId` is the SHA-256 of the table, `name`, `intensity`). `GET /v1/assets/{id}/developed/…?values=` shows a RAW photo with the first four.
 
 `look` is a look over the photo's own light and color: `id` and `name` only say which one it is, `strength` goes from 0 to 1, and `adjustments` has the values of a layer and `lut`, `grain` and `vignette`. `geometry.corners` are the four places of the upright photo that become its corners, and `geometry.guides` says how they were found. `grain.profile` chooses grain that behaves like film.
 

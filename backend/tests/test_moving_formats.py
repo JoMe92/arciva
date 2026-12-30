@@ -408,6 +408,9 @@ def test_profile_of_the_camera():
         "fujifilm-classic-chrome"
     )
     assert _adobe(RAW, CameraProfile="Adobe Color") is None
+    assert _adobe(RAW, CameraProfile="Camera ASTIA/Soft")["profile"] == (
+        "fujifilm-astia-v2"
+    )
     assert _adobe(PHOTO, CameraProfile="Camera Classic Chrome") is None
 
 

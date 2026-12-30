@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import ActionList from '../../../components/ActionList'
-import { MoreIcon, OverflowMenu, type OverflowMenuItem } from '../../../components/OverflowMenu'
+import { OverflowMenu, type OverflowMenuItem } from '../../../components/OverflowMenu'
 import { hasLayerLook, type QuickFixState } from '../quickFixState'
 import { MAX_LAYERS } from '../layers/layerState'
 import type { Layer } from '../layers/types'
@@ -86,9 +86,14 @@ export function LayersTool(props: LayersToolProps) {
           {local.working && !local.works.length ? t('Working…') : null}
         </span>
         <NewLayer
-          onPhone={local.source?.onPhone}
-          disabled={disabled}
+          key={local.source?.assetId}
+          source={local.source}
+          disabled={disabled || local.working}
           free={MAX_LAYERS - state.layers.length}
+          onPortrait={(parts, person) => {
+            openList()
+            local.addPortrait(parts, person)
+          }}
           onTemplate={(template) => {
             openList()
             local.addTemplate(template)
@@ -250,6 +255,7 @@ function Stack({
       : []),
     {
       key: 'delete',
+      danger: true,
       label: t('Delete layer'),
       icon: <LineIcon path={PATHS.bin} className="h-4 w-4" />,
       separated: true,
@@ -344,10 +350,7 @@ function Stack({
               <OverflowMenu
                 label={t('Actions for {name}', { name })}
                 disabled={disabled}
-                trigger={{
-                  content: <MoreIcon className="h-4 w-4" aria-hidden="true" />,
-                  className: 'icon-button border-transparent bg-transparent',
-                }}
+                trigger="plain"
                 items={menuOf(entry, at)}
               />
             </span>

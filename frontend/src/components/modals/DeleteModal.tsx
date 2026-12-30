@@ -4,6 +4,7 @@ import ModalShell from './ModalShell'
 import OptionCards from '../OptionCards'
 import type { Project } from '../../features/projects/types'
 import { rich, count, t } from '../../shared/i18n'
+import { knownCountLabel } from '../../shared/countPhotos'
 import { canDo } from '../../shared/library'
 
 type DeleteModalProps = {
@@ -61,7 +62,9 @@ const DeleteModalContent: React.FC<Omit<DeleteModalProps, 'open'> & { project: P
       primaryDisabled={!confirmationMatches || busy}
       danger
       headerRight={
-        <span className="badge">{count(project.assetCount ?? 0, '{n} photo', '{n} photos')}</span>
+        <span className="badge">
+          {knownCountLabel(project.assetCount ?? 0, project.serverMissing)}
+        </span>
       }
     >
       <div className="space-y-4">

@@ -1,7 +1,7 @@
 import { t } from '../../../shared/i18n'
 import { mirrorCrop, type MirrorAxis } from '../cropUtils'
 import type { FilmState } from '../film/types'
-import { combineLayers } from '../layers/layerState'
+import { combineLayers, isDrawn } from '../layers/layerState'
 import { hasQuickFixAdjustments, isQuickFixGroupDefault } from './compare'
 import { colorsChangeGrays, showInBlackWhite, withMixOf } from './colorOrGray'
 import { cloneQuickFixState, createDefaultQuickFixState, DEFAULT_STATE } from './defaults'
@@ -70,7 +70,13 @@ export function copyChangedGroups(
       next.look = { ...target.look, strength }
   }
   next.retouch = target.retouch
-  if (next.layers !== target.layers) next.layers = combineLayers(after.layers, target.layers)
+  if (next.layers !== target.layers) {
+    // Adding or retouching a portrait must leave other photos' gradients in place.
+    const portable = (state: QuickFixState) => state.layers.filter((layer) => !isDrawn(layer))
+    next.layers = deepEqual(portable(before), portable(after))
+      ? target.layers
+      : combineLayers(after.layers, target.layers)
+  }
   return cloneQuickFixState(next as QuickFixState)
 }
 

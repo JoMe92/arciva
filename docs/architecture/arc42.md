@@ -114,7 +114,7 @@ Open pages ask for changes instead of loading their lists again (`GET …/change
 
 ### RAW photos
 
-LibRaw (`rawpy`) reads the sensor data, and Rust develops them (`native/src/raw.rs`, `lens.rs`, `profile.rs`). The worker stores the developed photo as a JPEG in full size, from which the smaller previews are made. Exports use the same development, so they look like the screen. The browser cannot develop RAW files: the server delivers the preview with the chosen camera profile, and the browser renders the other edits on top. The profiles are in `native/src/profiles.json`, and `tools/camera_profiles` makes them.
+LibRaw (`rawpy`) reads the sensor data, and Rust develops them (`native/src/raw.rs`, `lens.rs`, `profile.rs`). The worker stores the developed photo as a JPEG in full size, from which the smaller previews are made. Exports use the same development, so they look like the screen. The server delivers the preview with the chosen camera profile, and the browser renders the other edits on top. The base profiles are in `native/src/profiles.json`. Seven Fujifilm profiles combine PROVIA with the [colour differences derived from LightCraft](../../tools/camera_profiles/README.md) in `native/src/fuji.bin`. The rendering cache keeps each version and calibration separate.
 
 Calibrations, own film profiles and lookup tables come from the crate `color-profiles` of Chroma Lab, which also finds color charts and calculates the grid of every profile. `backend/app/services/color_profiles.py` and `lookup_tables.py` keep them, see [ADR-0015](adrs/ADR-0015-values-in-edits.md).
 

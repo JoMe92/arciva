@@ -1,0 +1,51 @@
+name: Photo renderer for Android
+description: Checks and builds mobile/android/renderer, only if nobody has yet
+
+inputs:
+  cache:
+    description: >-
+      Whether to use what an earlier run has checked and built from the same sources.
+      Never for releases: what that run has left there would get into them.
+    required: true
+  install:
+    description: Whether the app needs it here, or only later runs
+    default: 'true'
+
+runs:
+  using: composite
+  steps:
+    # Everything that changes the result, as in ../native-module. Also this file: it says
+    # what is checked.
+    - name: Name what it is built from
+      id: built-from
+      shell: bash
+      run: |
+        sources=$(git rev-parse HEAD:mobile/android/renderer)
+        checks=$(git rev-parse HEAD:.github/actions/android-renderer)
+        rust=$(rustc -V | cut -d ' ' -f 2)
+        ndk=$(sed -n 's/^Pkg.Revision *= *//p' "$ANDROID_NDK_HOME/source.properties")
+        : "${ImageOS:?}" "${ndk:?}"
+        echo "key=android-renderer-$ImageOS-$RUNNER_ARCH-rust$rust-ndk$ndk-$sources-$checks" \
+          >> "$GITHUB_OUTPUT"
+    - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      id: built
+      if: inputs.cache == 'true'
+      with:
+        path: mobile/android/app/build/renderer
+        key: ${{ steps.built-from.outputs.key }}
+        lookup-only: ${{ inputs.install != 'true' }}
+    - name: Check and build
+      if: steps.built.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: mobile/android/renderer
+      run: |
+        cargo fmt --check
+        cargo clippy --locked --all-targets -- -D warnings
+        cargo test --locked
+        ./build.sh
+    # At once, and not at the end of the job: a failed test of the app does not make it wrong.
+    - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      if: inputs.cache == 'true' && steps.built.outputs.cache-hit != 'true'
+      with:
+        path: mobile/android/app/build/renderer
+        key: ${{ steps.built-from.outputs.key }}

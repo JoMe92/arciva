@@ -157,7 +157,7 @@ def test_model_gets_a_box_as_two_corners(tmp_path, monkeypatch):
             asked.append(inputs)
             return [np.zeros((1, 1, 3)), np.zeros((1, 1, 3, 256, 256))]
 
-    monkeypatch.setattr(object_tools, "_session", lambda _: Model())
+    monkeypatch.setattr(object_tools, "open_model", lambda _: Model())
     monkeypatch.setattr(object_tools, "_look_at", lambda *_: [np.zeros(1)])
     box = (0.25, 0.25, 0.75, 0.5)
     object_tools._find(Stop(), "x", tmp_path, [(0.5, 0.4, True)], box)

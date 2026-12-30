@@ -132,7 +132,7 @@ function MaskTools(props: MaskToolsProps) {
             aria-keyshortcuts="M"
             title={t('Covers the photo in a color where the layer applies (M)')}
             onClick={() => local.toggleMask(!local.showMask)}
-            className="btn btn--plain btn--compact px-2 aria-pressed:bg-surface-muted"
+            className="btn btn--plain btn--compact px-2"
           >
             <span
               aria-hidden="true"
@@ -300,7 +300,7 @@ function ObjectReach({ local, disabled }: Pick<MaskToolsProps, 'local' | 'disabl
           disabled={disabled || local.working}
           aria-pressed={local.reach === reach}
           onClick={() => local.setReach(reach)}
-          className={`${BUTTON} px-2 aria-pressed:border-text aria-pressed:bg-surface-muted`}
+          className={`${BUTTON} px-2`}
         >
           <span className="truncate">
             {reach === 'part' ? t('Only this part') : t('The whole object')}

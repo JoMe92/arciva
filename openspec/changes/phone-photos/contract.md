@@ -252,7 +252,7 @@ JSON in UTF-8, written and read by `editsFile.ts`. Times are milliseconds.
 | `release({id})` | The action is over |
 | `has({paths})` | `{here: [path, …]}`: those of these pictures that are on this phone. `paths` are the addresses from the lists, at most 1,000 at once |
 | `keep({…, small})` | As before. `small` says that `pictures` has only the small ones, and comes back in `projects` of the status |
-| `photos()` | `{ids, projects}`: the photos whose smallest picture is on this phone, and for each project whose list the app has kept how many of them it has. For the filter "Only on this phone" and the list of projects, which do not know the addresses of all pictures |
+| `photos()` | `{ids, projects}`: the photos whose smallest picture is on this phone, and for each project whose list the app has kept how many of them it has. For the filter "With a picture on this phone" and the list of projects, which do not know the addresses of all pictures |
 | `load({paths})` | Loads these pictures because the user asked for them, also in `saving`, not with `nothing`. Answers `{loaded, failed, skipped, full}` when it is done. `full`: the phone has no space to keep more, so the rest is `skipped` and costs nothing. They count for the month, and if its amount is reached on the way, the rest is `skipped`. If it was used up before, the user has seen that and asks all the same |
 
 Event of the window `arciva:data` with `data`, whenever `state`, `reason`, `network` or `allowed` changes. Event `arciva:pictures` with `{paths}` after pictures came to the phone, at most once a second. The app may forget old pictures at its start only, so `has` stays right while the page is open.

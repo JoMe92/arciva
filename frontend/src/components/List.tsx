@@ -1,7 +1,7 @@
 import { Children, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronRightIcon } from '../features/workspace/components/icons'
-import { OverflowMenu, type OverflowMenuItem } from './OverflowMenu'
+import { OverflowMenu } from './OverflowMenu'
 import { t } from '../shared/i18n'
 
 export type RowAction = {
@@ -99,17 +99,6 @@ export function ListRow({
   children?: ReactNode
 }) {
   const [only] = actions
-  // Deleting is the last entry of a menu, in a group of its own.
-  const items: OverflowMenuItem[] = [...actions]
-    .sort((one, other) => Number(one.danger ?? false) - Number(other.danger ?? false))
-    .map(({ key, label, icon, disabled, danger, onSelect }) => ({
-      key,
-      label,
-      icon,
-      disabled,
-      separated: danger,
-      onSelect,
-    }))
   const text = (
     <>
       {choice}
@@ -165,10 +154,11 @@ export function ListRow({
           </button>
         ) : actions.length ? (
           <OverflowMenu
+            trigger="plain"
             label={t('Actions for {name}', {
               name: name ?? (typeof title === 'string' ? title : ''),
             })}
-            items={items}
+            items={actions}
           />
         ) : null}
       </div>

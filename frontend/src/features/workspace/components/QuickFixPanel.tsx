@@ -357,7 +357,7 @@ function QuickFixPanelComponent({
             onClick={histogramSwitch.onToggle}
             aria-label={t('Histogram')}
             title={t('Histogram')}
-            className="icon-button border-transparent bg-transparent aria-pressed:bg-surface-muted"
+            className="icon-button icon-button--plain"
           >
             <HistogramIcon />
           </button>

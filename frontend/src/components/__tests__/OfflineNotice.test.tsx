@@ -8,6 +8,7 @@ import * as outbox from '../../shared/saving/outbox'
 import type { AssetListItem } from '../../shared/api/assets'
 import { profilePreviewPath } from '../../shared/api/profiles'
 import { developmentOf, quickFixStateFromApi } from '../../features/workspace/quickFixState'
+import { forgetGaps, noteGap } from '../../shared/serverGaps'
 import OfflineNotice from '../OfflineNotice'
 
 vi.mock('../../shared/api/auth', () => ({ me: vi.fn(async () => ({ id: 'me' })) }))
@@ -20,6 +21,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   connection(true)
+  forgetGaps()
   resetMobileData()
   vi.useRealTimers()
   vi.restoreAllMocks()
@@ -209,4 +211,15 @@ it('keeps own profiles, calibrations and lookup tables as the editor asks for th
     plain,
     '/v1/lookup-tables/content/0a1b',
   ])
+})
+
+it('says that something of the server is missing, until the list was answered', () => {
+  show(new QueryClient())
+  act(() => noteGap('library', true))
+  expect(screen.queryByRole('status')).toBeNull()
+  connection(false)
+  const text = 'Photos and projects of your server are missing until it can be reached.'
+  expect(screen.getByRole('status')).toHaveTextContent(text)
+  act(() => noteGap('library', false))
+  expect(screen.getByRole('status')).not.toHaveTextContent(text)
 })

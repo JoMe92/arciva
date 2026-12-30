@@ -48,7 +48,8 @@ _idle: asyncio.TimerHandle | None = None
 _THREADS = max(1, (os.cpu_count() or 2) - 1)
 
 
-async def _run(job: Callable[..., T], *args: Any) -> T:
+async def run_job(job: Callable[..., T], *args: Any) -> T:
+    """Share the memory budget and cancellation of all interactive model jobs."""
     global _idle
     try:
         return await model_sessions.run_until_left(_worker, job, *args)
@@ -60,7 +61,8 @@ async def _run(job: Callable[..., T], *args: Any) -> T:
         )
 
 
-def _session(name: str) -> Any:
+def open_model(name: str) -> Any:
+    """Reuse a model until the last job has been idle for a while."""
     if name not in _sessions:
         if f"{name}_data" in edit_models.FILES:
             edit_models.path_of(f"{name}_data")
@@ -80,7 +82,7 @@ def _look_at(stop: Stop, preview: Path, part: Box | None = None) -> list[np.ndar
         )
     pixels = (np.asarray(image, np.float32) / 255 - _MEAN) / _STD
     batch = pixels.transpose(2, 0, 1)[None]
-    return stop.run(_session("vision_encoder.onnx"), None, {"pixel_values": batch})
+    return stop.run(open_model("vision_encoder.onnx"), None, {"pixel_values": batch})
 
 
 def _view(
@@ -104,7 +106,7 @@ def _view(
 def _decode(
     stop: Stop, seen: list[np.ndarray], points: np.ndarray, labels: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray]:
-    session = _session("prompt_encoder_mask_decoder.onnx")
+    session = open_model("prompt_encoder_mask_decoder.onnx")
     inputs = {f"image_embeddings.{index}": part for index, part in enumerate(seen)}
     inputs |= {
         "input_points": points,
@@ -148,20 +150,20 @@ async def find_object(
 
     `key` names the content of `preview`. Points are fractions of the photo, and say if
     they belong to the object, which a `box` can enclose. Each mask has 256 x 256 values
-    for the whole photo, and its edge is at 127.5. With a `part` of the photo, everything
+    for the whole photo and its edge is at 127.5. With a `part` of the photo, everything
     counts for that part only, so that a small object gets an exact mask.
     """
-    return await _run(_find, key, preview, points, box, part)
+    return await run_job(_find, key, preview, points, box, part)
 
 
 def _prepare(stop: Stop, key: str, preview: Path) -> None:
     _view(stop, key, preview)
-    _session("prompt_encoder_mask_decoder.onnx")
+    open_model("prompt_encoder_mask_decoder.onnx")
 
 
 async def look_at(key: str, preview: Path) -> None:
     """Looks at a photo before somebody taps an object in it, as that takes longest."""
-    await _run(_prepare, key, preview)
+    await run_job(_prepare, key, preview)
 
 
 def _fill(stop: Stop, png: bytes) -> bytes:
@@ -177,7 +179,7 @@ def _fill(stop: Stop, png: bytes) -> bytes:
         raise ValueError("Nothing is marked.")
     image = pixels[..., :3].transpose(2, 0, 1)[None]
     inputs = {"image": image, "mask": keep[None, None]}
-    (result,) = stop.run(_session("migan.onnx"), None, inputs)
+    (result,) = stop.run(open_model("migan.onnx"), None, inputs)
     with BytesIO() as target:
         filled = Image.fromarray(result[0].transpose(1, 2, 0))
         filled.save(target, "PNG", compress_level=1)
@@ -189,4 +191,4 @@ async def fill(png: bytes) -> bytes:
 
     Raises ValueError if the image cannot be used.
     """
-    return await _run(_fill, png)
+    return await run_job(_fill, png)

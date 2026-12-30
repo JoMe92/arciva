@@ -494,13 +494,15 @@ async def _all_pixels(
 async def list_profiles(
     asset_id: UUID,
     check: bool = Query(default=True),
+    selected: str | None = Query(default=None, max_length=80),
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
     """The camera profiles for a RAW photo, those of its camera first.
 
     `check=false` answers at once. Whether the file can be developed, and whether its
-    colors are known, then counts as true: this takes as long as reading the file."""
+    colors are known, then counts as true: this takes as long as reading the file.
+    `selected` also includes a profile copied from another maker, if known."""
     asset = await _ready_asset(db, asset_id, current_user)
     await db.close()
     readable, colors_known = True, True
@@ -524,8 +526,17 @@ async def list_profiles(
                 description=profile.description,
                 measured=profile.measured,
                 in_camera=in_camera,
+                previous=(
+                    schemas.CameraProfileVersionOut.model_validate(
+                        previous, from_attributes=True
+                    )
+                    if previous
+                    else None
+                ),
             )
-            for profile, in_camera in camera_profiles.offered(asset.metadata_json)
+            for profile, in_camera, previous in camera_profiles.offered(
+                asset.metadata_json, selected
+            )
         ],
     )
 

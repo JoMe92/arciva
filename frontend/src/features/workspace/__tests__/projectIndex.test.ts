@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { indexPhotos, replacePhotos } from '../projectIndex'
+import { indexPhotos, matchingPositions, replacePhotos } from '../projectIndex'
 import { mergeChanges, stackPairs } from '../photoChanges'
 import type { Photo } from '../types'
 import type { AssetListItem } from '../../../shared/api/assets'
@@ -127,4 +127,23 @@ it('counts files before grouping and keeps processing separate from missing uplo
   expect(indexPhotos(changed)).toMatchObject({ readyCount: 1, phoneCount: 1, hasWaiting: false })
   expect(indexPhotos(processed)).toMatchObject({ readyCount: 2, phoneCount: 2 })
   expect(first).toMatchObject({ uploaded: 1, readyCount: 1, phoneCount: 0 })
+})
+
+it('looks up sparse matches in project order or by relevance, including position zero', () => {
+  const files = Array.from({ length: 100 }, (_, i) => photo(String(i)))
+  const { positions } = indexPhotos(files)
+  const ids = new Set(['52', '99', 'missing', '0', '8'])
+  const hits = matchingPositions(positions, ids, null)
+  expect(hits).toEqual([0, 8, 52, 99])
+  const ranks = new Map(['99', '0', '52', '8'].map((id, i) => [id, i]))
+  expect(matchingPositions(positions, ids, ranks)).toEqual([99, 0, 52, 8])
+  expect(matchingPositions(positions, new Set(), null)).toEqual([])
+  expect(matchingPositions(positions, null, null)).toBeNull()
+  expect(matchingPositions(positions, new Set(positions.keys()), null)).toBeNull()
+  const rated = replacePhotos(files, new Map([['8', 5 as const]]), (p, rating) => ({
+    ...p,
+    rating,
+  }))
+  expect(indexPhotos(rated).positions).toBe(positions)
+  expect(hits!.map((i) => rated[i].rating)).toEqual([0, 5, 0, 0])
 })

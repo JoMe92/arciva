@@ -71,7 +71,8 @@ export function indexPhotos(photos: Photo[]) {
 /** Apply the server order to the current photos, including edits made while waiting. */
 export function orderPhotos(photos: Photo[], ids: readonly string[]): Photo[] {
   if (photos.length < 2 || !ids.length) return photos
-  const { positions } = layoutFor(photos)
+  const layout = layoutFor(photos)
+  const { positions } = layout
   // A repeated ID has no unique position. Keep the stable order of all copies.
   if (positions.size !== photos.length) {
     const rank = new Map<string, number>()
@@ -97,6 +98,12 @@ export function orderPhotos(photos: Photo[], ids: readonly string[]): Photo[] {
       if (!seen[i]) ordered.push(photos[i])
     }
   }
+
+  // Every current file occurs exactly once. Pair links, counts and the calendar
+  // depend on the files, not their order. Only the positions need a new map.
+  const nextPositions = new Map<string, number>()
+  ordered.forEach((photo, i) => nextPositions.set(photo.id, i))
+  layouts.set(ordered, { ...layout, positions: nextPositions })
   return ordered
 }
 

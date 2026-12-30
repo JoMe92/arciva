@@ -16,6 +16,9 @@ const DAY = { year: 'numeric', month: 'short', day: 'numeric' } as const
 const CLOCK = { hour: '2-digit', minute: '2-digit' } as const
 
 const dates = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(LOCALE, options)
+// A device can change zones while a project stays open. Cached formatters keep the old zone.
+export const localTimeZone = () => dates({}).resolvedOptions().timeZone
+
 const DATE = dates(DAY)
 const DATE_TIME = dates({ ...DAY, ...CLOCK })
 /** For times that mean the same clock everywhere, such as those of a GPS track. */

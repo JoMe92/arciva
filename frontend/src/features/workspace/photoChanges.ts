@@ -1,5 +1,6 @@
 import type { AssetListItem, PhotoOrder } from '../../shared/api/assets'
 import type { Photo } from './types'
+import { localTimeZone } from '../../shared/format'
 import { t } from '../../shared/i18n'
 import { indexPhotos, isWaiting, replacePhotos } from './projectIndex'
 
@@ -167,7 +168,7 @@ export function mergeChanges(
   })
   // For small lists a full sort is cheap. Avoid looking up the time zone.
   if (photos.length < 1000) return [...added, ...merged].sort(compare)
-  const key = order === 'name' ? order : order + Intl.DateTimeFormat().resolvedOptions().timeZone
+  const key = order === 'name' ? order : order + localTimeZone()
   // Many binary searches can cost more than sorting the whole list.
   if (previous === key && changes * 32 <= photos.length) {
     const result = insertChanges(photos, merged, added, moved, compare)

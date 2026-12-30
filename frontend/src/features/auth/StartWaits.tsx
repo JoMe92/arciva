@@ -3,6 +3,7 @@ import NoConnection from '../../components/NoConnection'
 import WarningIcon from '../../shared/icons/WarningIcon'
 import { t } from '../../shared/i18n'
 import type { AuthContextValue } from './AuthContext'
+import LibrarySwitch from '../phone/LibrarySwitch'
 import AuthPage from './AuthPage'
 import ChangeServer from './ChangeServer'
 
@@ -23,6 +24,7 @@ export default function StartWaits({ for: missing }: { for: AuthContextValue['wa
         ) : (
           <NoConnection />
         )}
+        <LibrarySwitch atLogin />
         <ChangeServer />
       </div>
     </AuthPage>

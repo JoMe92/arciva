@@ -53,6 +53,8 @@ object Offline {
 
     fun open(context: Context, origin: String?, onChange: (Boolean) -> Unit) {
         val app = context.applicationContext
+        // A restart while using the gallery must not clean up the answers or shares of the account.
+        if (Server.isParked(app)) return
         // Also if the app has ended while its server was left.
         if (origin == null) leaveServer(app)
         endBrokenLogout(app)
@@ -82,7 +84,21 @@ object Offline {
     }
 
     /** Who is logged in, as far as this phone knows. */
-    fun account(context: Context): String? = settings(context).getString(ACCOUNT, null)
+    fun account(context: Context): String? = if (Server.isParked(context)) null else settings(context).getString(ACCOUNT, null)
+
+    /**
+     * Invalidate outstanding answers as at logout, but keep the login, pictures and queued changes.
+     * The next cloud page reopens the same files after checking who owns them.
+     */
+    fun switchLibrary(context: Context, phone: Boolean, moved: String?): Boolean = synchronized(lock) {
+        if (isSending || !Server.switchLibrary(context, phone, moved)) return false
+        logouts++
+        origin = null
+        account = null
+        owner = null
+        server = null
+        true
+    }
 
     /** Who is known here, as a name for files. Another server has other accounts. */
     fun known(context: Context): String? =

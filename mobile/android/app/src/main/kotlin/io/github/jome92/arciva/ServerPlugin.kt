@@ -35,6 +35,7 @@ class ServerPlugin : Plugin() {
     // Plugins are called on a thread of their own, so waiting for the network is fine.
     @PluginMethod
     fun connect(call: PluginCall) {
+        if (Server.isParked(context)) return call.reject("The server was changed.")
         if (!Server.canConnect(context)) return call.reject("This app works only on this phone.")
         val candidates = ServerAddress.candidates(call.getString("address").orEmpty())
         if (candidates.isEmpty()) return call.reject("This is no address of a server.")
@@ -67,13 +68,33 @@ class ServerPlugin : Plugin() {
     @PluginMethod
     fun state(call: PluginCall) = call.resolve(
         JSObject().put("alone", Server.isAlone(context)).put("before", Server.wasAlone(context))
-            .put("canConnect", Server.canConnect(context)),
+            .put("canConnect", Server.canConnect(context)).put("parked", Server.isParked(context))
+            .put("canSwitch", Server.canSwitch(context)),
     )
+
+    /** Reopen at the other address without contacting the server, ending the login or moving photos. */
+    @PluginMethod
+    fun switchLibrary(call: PluginCall) {
+        val phone = call.getBoolean("phone") ?: return call.reject("Choose a library.")
+        if (phone && !WayOut.canClose) return call.reject(TOO_OLD)
+        val moved = MovedSettings.pack(call.getObject("settings"))
+        if (phone) {
+            try {
+                WebCookies.save()
+            } catch (_: RuntimeException) {
+                return call.reject("The library could not be changed.")
+            }
+        }
+        if (!Offline.switchLibrary(context, phone, moved)) return call.reject("The library could not be changed.")
+        BackupSchedule.update(context)
+        call.resolve()
+        openAgain()
+    }
 
     /** From now on, the app works without a server. The page asks for `state` again. */
     @PluginMethod
     fun startAlone(call: PluginCall) {
-        if (Server.saved(context) != null) return call.reject("This app is connected with a server.")
+        if (Server.canSwitch(context)) return call.reject("This app is connected with a server.")
         if (!WayOut.canClose) return call.reject(TOO_OLD)
         Server.startAlone(context)
         call.resolve()
@@ -82,6 +103,7 @@ class ServerPlugin : Plugin() {
     /** Back to choosing a server, or with `alone` to the library of this phone. Nothing on the server changes. */
     @PluginMethod
     fun disconnect(call: PluginCall) {
+        if (Server.isParked(context)) return call.reject("The server was changed.")
         if (call.getBoolean("alone") == true && !WayOut.canClose) return call.reject(TOO_OLD)
         // The photos are for this server. Another one gets them only if the user wants it.
         // The rules stay, and wait until the user confirms them.

@@ -24,6 +24,40 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('outbox', () => {
+  it('waits for the last local write when switching even if the server is off', async () => {
+    const box = await load()
+    let finish!: () => void
+    const save = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)))
+    await box.openOutbox('u', { open: async () => [], save })
+    box.queueEdits('p', { a: { grain: 3 } })
+    const done = vi.fn()
+    const switching = box.keepBeforeSwitch().then(done)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(save).toHaveBeenCalledOnce()
+    expect(done).not.toHaveBeenCalled()
+    finish()
+    await switching
+    expect(done).toHaveBeenCalledOnce()
+    expect(api.saveManyEdits).not.toHaveBeenCalled()
+  })
+
+  it('keeps unsaved edits open if the phone is full and lets the user retry', async () => {
+    const box = await load()
+    await box.openOutbox('u')
+    const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('full')
+    })
+    try {
+      box.queueEdits('p', { a: { grain: 3 } })
+      await expect(box.keepBeforeSwitch()).rejects.toThrow('Could not save')
+      expect(box.waitingEdits('p', 'a')).toEqual({ grain: 3 })
+    } finally {
+      write.mockRestore()
+    }
+    await box.keepBeforeSwitch()
+    expect(localStorage).toHaveLength(1)
+  })
+
   it('saves the edits of many photos with one request', async () => {
     const box = await load()
     box.openOutbox('u')

@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AI_KEY } from '../../features/ai/useAi'
 import type { Gallery } from '../../shared/api/galleries'
 import { ThemeProvider } from '../../shared/theme'
@@ -40,6 +40,11 @@ function show(path: string, news: boolean[] = [], enabled = false) {
 beforeEach(() => {
   mocks.compact = false
   vi.stubGlobal('fetch', async () => new Response('{}', { status: 404 }))
+})
+
+afterEach(() => {
+  localStorage.clear()
+  vi.unstubAllGlobals()
 })
 
 it.each([
@@ -213,4 +218,70 @@ it('shows the places as icons beside a wide chat, and still names them (LAY-13)'
     setAgentSplit(false)
     setAgentOpen(false)
   })
+})
+
+it.each(['/', '/library', '/this-phone'])(
+  'opens Phone from %s without contacting the server',
+  async (path) => {
+    mocks.compact = true
+    const nativePromise = vi.fn(async (_plugin: string, method: string) => {
+      if (method === 'state') return { canSwitch: true, parked: false }
+      if (method !== 'switchLibrary') throw new Error(method)
+    })
+    vi.stubGlobal('Capacitor', {
+      isNativePlatform: () => true,
+      plugins: ['ArcivaLibrary', 'ArcivaServer'],
+      nativePromise,
+    })
+    localStorage.setItem('arciva:photo-source', 'not-phone')
+    localStorage.setItem('arciva-language', 'de')
+    show(path)
+    const sources = await screen.findByRole('group', { name: 'Photo library' })
+    const cloud = within(sources).getByRole('button', { name: 'Cloud', pressed: true })
+    fireEvent.click(cloud)
+    expect(nativePromise).not.toHaveBeenCalledWith(
+      'ArcivaServer',
+      'switchLibrary',
+      expect.anything()
+    )
+    const phone = within(sources).getByRole('button', { name: 'Phone', pressed: false })
+    fireEvent.click(phone)
+    fireEvent.click(phone)
+    expect(await screen.findByText('Opening phone photos…')).toBeInTheDocument()
+    await vi.waitFor(() =>
+      expect(nativePromise).toHaveBeenCalledWith(
+        'ArcivaServer',
+        'switchLibrary',
+        expect.objectContaining({
+          phone: true,
+          settings: expect.objectContaining({ 'arciva-language': 'de' }),
+        })
+      )
+    )
+    const switches = nativePromise.mock.calls.filter(([, method]) => method === 'switchLibrary')
+    expect(switches).toHaveLength(1)
+    expect(switches[0]).not.toContainEqual(
+      expect.objectContaining({
+        settings: expect.objectContaining({ 'arciva:photo-source': 'not-phone' }),
+      })
+    )
+  }
+)
+
+it('offers the phone even when the cloud has never confirmed a session', async () => {
+  const { default: StartWaits } = await import('../../features/auth/StartWaits')
+  const nativePromise = vi.fn(async (_plugin: string, method: string) => {
+    if (method === 'state') return { canSwitch: true, parked: false }
+    if (method !== 'switchLibrary') throw new Error(method)
+  })
+  vi.stubGlobal('Capacitor', { isNativePlatform: () => true, nativePromise })
+  render(<StartWaits for="server" />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Open phone photos' }))
+  await vi.waitFor(() =>
+    expect(nativePromise).toHaveBeenCalledWith(
+      'ArcivaServer',
+      'switchLibrary',
+      expect.objectContaining({ phone: true })
+    )
+  )
 })

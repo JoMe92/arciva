@@ -35,6 +35,21 @@ If you download the app on a computer first, you can check that the file is comp
 
 Without a server, Arciva does not upload your library. If the Android WebView crashes, Android may send a crash report to Google if you have allowed this on the phone.
 
+### Switch between Phone and Cloud
+
+If you already connected the Android app to a server, you can still edit photos from your Android gallery when the server is off.
+
+1. Choose **Phone** at the top of **Projects**, **Library** or **This phone**. If Arciva is waiting for the server or asking you to log in, choose **Open phone photos**.
+2. Allow Arciva to see your photos. Arciva starts with the camera album. For screenshots or other folders, choose **Albums → Add albums**. If Android gives Arciva access to selected photos only, choose **Select more or allow all…** under **Albums**.
+3. Open **Phone photos** in **Projects**, or the project you chose for the album. Open a photo, edit it and choose **Export** for a separate JPEG. A photo that is also in the cloud opens here as long as its original is still in the gallery.
+4. Choose **Cloud** to go back to your saved server. If the session has expired, log in again. With the server off, only the parts of the account already available offline can open.
+
+Arciva remembers the last choice. **Phone** pauses cloud backup even after closing the app. Choosing albums there only controls what you see on this phone. Returning to **Cloud** resumes any backup you had enabled, using its own rules.
+
+The same original can have different projects, stars and edits in the two libraries. Switching keeps them separate. To copy local work into your account, use **Take over** when Arciva asks about projects without an account. Check the account first.
+
+Anyone who can open the app can use **Phone**. Switching leaves you signed in to **Cloud**. On a shared device, log out to protect your account.
+
 ### Save your work before changing phones
 
 1. Open **This phone → Projects, stars and edits as a file** and choose **Save as a file…**. Keep the file somewhere safe outside the phone. It is not encrypted and contains project and photo names.
@@ -184,7 +199,7 @@ New photos of the phone are in the library and in their project at once, also if
 While there is no connection, a sign on each photo and project says whether it is worth opening:
 
 - **Phone with a check mark:** opens from this phone. For a project, this means all its photos.
-- **Cloud:** opens only with the server. Videos always need it, and so do photos that were backed up from this phone but not opened in Arciva yet. You still find those in the gallery of the phone.
+- **Cloud:** opens only with the server. Videos always need it, and so do photos that were backed up from this phone but not opened in Arciva yet. Choose **Phone** to open the original if it is still in the gallery.
 - **A project without a sign:** some of its photos open. The signs inside show which ones.
 
 ### Save mobile data

@@ -287,7 +287,7 @@ const keepReplaced = (from: string, to: string, now: number, name: string): Step
 const galleryDate = (row: 'old' | 'new') => `coalesce(${row}.fileDate, ${row}.taken)`
 
 /** The other row, which gets this file, may not have its date yet. The app reads it once more. */
-const READ_AGAIN = `dated = CASE WHEN photo IN (SELECT id FROM photos WHERE fileDate IS NOT NULL)
+const READ_AGAIN = `CASE WHEN photo IN (SELECT id FROM photos WHERE fileDate IS NOT NULL)
   THEN 0 ELSE dated END`
 
 /** The photos of a project that come along, also if the server has deleted it. */
@@ -355,10 +355,13 @@ export function copySteps(
       values: [to, to, from],
     },
     {
-      // A file has one place. If the other library is opened again, it finds its files again.
-      sql: `UPDATE places SET photo = ${mapped('photo', 'photo')}, ${READ_AGAIN}
-            WHERE photo IN (SELECT id FROM photos WHERE scope = ?)`,
-      values: [to, from],
+      // Copy the other library's places unless we have already seen what is there.
+      sql: `INSERT INTO places (photo, volume, mediaId, folder, name, size, taken, version, dated)
+            SELECT ${mapped('photo', 'photo')}, volume, mediaId, folder, name, size, taken, version, ${READ_AGAIN}
+            FROM places WHERE photo IN (SELECT id FROM photos WHERE scope = ?)
+              AND NOT EXISTS (SELECT 1 FROM places here JOIN photos p ON p.id = here.photo
+                WHERE here.volume = places.volume AND here.mediaId = places.mediaId AND p.scope = ?)`,
+      values: [to, from, to],
     },
     copyLeft(from, to, mapped),
     ...renameSteps(from, to, since),
@@ -481,7 +484,7 @@ function joinSteps(scope: string): Step[] {
   const kept = mapped('photo', 'photo')
   return [
     {
-      sql: `UPDATE places SET photo = ${kept}, ${READ_AGAIN} WHERE photo IN ${twice}`,
+      sql: `UPDATE places SET photo = ${kept}, dated = ${READ_AGAIN} WHERE photo IN ${twice}`,
       values: [scope, scope],
     },
     {

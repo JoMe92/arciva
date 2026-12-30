@@ -28,6 +28,7 @@ import { canReadPhonePart, fetchPhonePart } from '../../../shared/api/phonePart'
 import { finishedSize, FULL_FRAME, visibleRect, type CropDraft } from '../cropUtils'
 import { tellShownPixels } from '../shownPixels'
 import { tellPhotoZoom } from '../photoZoom'
+import { photoGroundClass } from '../../../shared/photoGround'
 import { coversPhotos, isTyping } from '../../../shared/keyboard'
 import BlurredPhoto from '../../../components/BlurredPhoto'
 import BrokenPhoto from '../../../components/BrokenPhoto'
@@ -36,7 +37,7 @@ import PlaceSign, { placeText } from '../../../components/PlaceSign'
 import { usePhotoPlaces, type PhotoPlace } from '../../../shared/photoPlaces'
 import { RawPlaceholderFrame } from '../../../components/RawPlaceholder'
 import PendingPhoto from '../../../components/PendingPhoto'
-import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, StackIcon } from './icons'
+import { CheckIcon, StackIcon } from './icons'
 import { StarIcon, Badge, BadgeConfig } from './Common'
 import { EditsComing } from './EditsComing'
 import { ZoomControls } from './ZoomControls'
@@ -60,7 +61,14 @@ import type { GridPlace } from '../../../shared/gridPlace'
 import { MIN_COLUMNS, useThumbSize } from '../../../shared/thumbSize'
 import { useHoldsBack, usePicture, usePictureChance } from '../../../shared/mobileData'
 import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpPart'
-import { boxOfPart, exactRatio, onPixel, snappedZoom, useOrigin } from '../../../shared/photoPixels'
+import {
+  boxOfPart,
+  exactRatio,
+  onPixel,
+  PHOTO_ZOOM_STEP,
+  snappedZoom,
+  useOrigin,
+} from '../../../shared/photoPixels'
 import { isBroken, isNotUploaded, problemOf, typeLabel } from '../photoFacts'
 import VideoPlayer from '../../../shared/components/VideoPlayer'
 import { SelectButton, SelectMark } from '../../../components/SelectMark'
@@ -80,6 +88,7 @@ import {
 } from '../../ai/suggestions'
 import { openDiscard, PhotoDiscard } from '../../ai/discard'
 import { t, count as countOf } from '../../../shared/i18n'
+import { scrollBehavior } from '../../../shared/showOpened'
 import { colorName } from '../../../shared/colorName'
 
 /** Above the photo, which would hide a ring of the tile itself. */
@@ -141,6 +150,12 @@ export function GridView({
     [developmentOfPhoto]
   )
   const placeOf = usePhotoPlaces(items, fileOf)
+  // Enter still opens the photo when a click or Space would change the selection.
+  const openWithEnter = (event: React.KeyboardEvent, idx: number) => {
+    if (event.key !== 'Enter' || event.ctrlKey || event.metaKey || event.shiftKey) return
+    event.preventDefault()
+    onOpen(idx)
+  }
   if (compact) {
     return (
       <PhotoGridLayout
@@ -161,7 +176,9 @@ export function GridView({
           const tile = (
             <button
               data-grid-index={idx}
+              aria-description={p.rating ? countOf(p.rating, '{n} star', '{n} stars') : undefined}
               type="button"
+              onKeyDown={(event) => openWithEnter(event, idx)}
               onClick={() => (selecting ? onSelect?.(idx, { ctrlKey: true }) : onOpen(idx))}
               onContextMenu={(event) => onMenu?.(idx, event)}
               aria-label={[
@@ -176,7 +193,7 @@ export function GridView({
                 .filter(Boolean)
                 .join(', ')}
               aria-pressed={selecting ? selected : undefined}
-              className={`relative aspect-square overflow-hidden rounded-md bg-[var(--placeholder-bg-beige,#F3EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${p.rejected ? 'opacity-45' : ''} ${selected ? SELECTED_FRAME : ''}`}
+              className={`relative aspect-square overflow-hidden rounded-md bg-(--placeholder-bg-beige) focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${p.rejected ? 'opacity-45' : ''} ${selected ? SELECTED_FRAME : ''}`}
             >
               <GridImage
                 photo={p}
@@ -243,24 +260,19 @@ export function GridView({
       {(p, idx, tileWidth) => (
         <div
           onContextMenu={(event) => onMenu?.(idx, event)}
-          className={`group border bg-[var(--surface,#FFFFFF)] flex flex-col transition-shadow ${
+          className={`group border bg-surface flex flex-col transition-shadow ${
             selectedIds?.has(p.id)
               ? 'border-primary shadow-[0_0_0_1px_var(--primary)]'
               : 'border-border'
           }`}
         >
-          <div className="relative aspect-square w-full overflow-hidden bg-[var(--placeholder-bg-beige,#F3EBDD)] flex items-center justify-center">
+          <div className="relative aspect-square w-full overflow-hidden bg-(--placeholder-bg-beige) flex items-center justify-center">
             <button
               className="absolute inset-0 flex items-center justify-center focus-visible:outline focus-visible:outline-[3px] focus-visible:-outline-offset-[3px] focus-visible:outline-focus"
               type="button"
               data-grid-index={idx}
-              onKeyDown={(event) => {
-                // Like a double click. The space bar selects, like a click.
-                if (event.key !== 'Enter' || event.ctrlKey || event.metaKey || event.shiftKey)
-                  return
-                event.preventDefault()
-                onOpen(idx)
-              }}
+              aria-description={p.rating ? countOf(p.rating, '{n} star', '{n} stars') : undefined}
+              onKeyDown={(event) => openWithEnter(event, idx)}
               onClick={(event) =>
                 onSelect?.(idx, {
                   shiftKey: event.shiftKey,
@@ -294,6 +306,7 @@ export function GridView({
             />
             {onSelect ? (
               <SelectButton
+                alwaysVisible
                 name={p.name || t('photo')}
                 selected={Boolean(selectedIds?.has(p.id))}
                 onClick={(event) =>
@@ -740,7 +753,7 @@ const StripPhoto = memo(function StripPhoto({
           .filter(Boolean)
           .join(', ')}
       >
-        <div className="absolute inset-0 flex items-center justify-center bg-[var(--placeholder-bg-beige,#F3EBDD)]">
+        <div className="absolute inset-0 flex items-center justify-center bg-(--placeholder-bg-beige)">
           <OpenThumbnail value={open}>
             <StripImage photo={p} state={edits} />
           </OpenThumbnail>
@@ -759,9 +772,9 @@ const StripPhoto = memo(function StripPhoto({
         ) : null}
       </button>
       {compact ? null : (
-        <div className="mt-1 flex h-4 items-center justify-center gap-1 text-[var(--text-muted,#6B645B)]">
+        <div className="mt-1 flex h-4 items-center justify-center gap-1 text-text-muted">
           {p.rating ? (
-            <span className="inline-flex items-center gap-0.5 text-[var(--primary,#A56A4A)]">
+            <span className="inline-flex items-center gap-0.5 text-primary">
               <StarIcon filled className="h-3 w-3" />
               {p.rating}
             </span>
@@ -776,7 +789,7 @@ const StripPhoto = memo(function StripPhoto({
             />
           ) : null}
           {p.picked ? <span className="text-success-text">{t('Pick')}</span> : null}
-          {p.rejected ? <span className="text-[var(--danger,#C73A37)]">{t('Reject')}</span> : null}
+          {p.rejected ? <span className="text-danger">{t('Reject')}</span> : null}
         </div>
       )}
     </div>
@@ -792,7 +805,6 @@ const FilmStrip = memo(function FilmStrip({
   selectedIds,
   onSelect,
   onMenu,
-  paginatorRef,
   compact,
   savedStateOf,
   resting,
@@ -804,7 +816,6 @@ const FilmStrip = memo(function FilmStrip({
   selectedIds?: Set<string>
   onSelect?: (idx: number, options?: GridSelectOptions) => void
   onMenu: (idx: number, event: React.MouseEvent) => void
-  paginatorRef?: React.Ref<HTMLDivElement>
   compact: boolean
   /**
    * The edits that it shows. It follows when a slider is released: while one moves, the open photo
@@ -814,8 +825,6 @@ const FilmStrip = memo(function FilmStrip({
   /** While somebody crops, it only keeps its room, so that the photo does not move. */
   resting: boolean
 }) {
-  const canPrev = index > 0
-  const canNext = index < items.length - 1
   const THUMB = compact ? 56 : 88
   const stripPadding = compact ? 4 : 12
   const stripStride = THUMB + stripPadding
@@ -846,7 +855,7 @@ const FilmStrip = memo(function FilmStrip({
   })
 
   const ensureThumbVisible = useCallback(
-    (behavior: ScrollBehavior = 'smooth') => {
+    (behavior: ScrollBehavior = scrollBehavior()) => {
       const container = stripNodeRef.current
       const total = itemsLengthRef.current
       if (!container || !total) return
@@ -870,7 +879,7 @@ const FilmStrip = memo(function FilmStrip({
     [THUMB, stripPadding, stripStride]
   )
   useEffect(() => {
-    ensureThumbVisible('smooth')
+    ensureThumbVisible()
   }, [index, ensureThumbVisible])
 
   const prevItemsLengthRef = useRef(itemsLength)
@@ -903,38 +912,8 @@ const FilmStrip = memo(function FilmStrip({
   return (
     <div
       inert={resting}
-      className={`group relative w-full min-w-0 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] ${resting ? 'opacity-40' : ''}`}
+      className={`relative w-full min-w-0 border-t border-border bg-surface ${resting ? 'opacity-40' : ''}`}
     >
-      {items.length > 0 ? (
-        <div
-          ref={paginatorRef}
-          tabIndex={-1}
-          role="group"
-          aria-label={t('Image paginator')}
-          className="pointer-events-none absolute inset-y-0 left-0 right-0 z-10 flex items-center justify-between px-4 opacity-0 transition-opacity duration-150 focus:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
-        >
-          <button
-            type="button"
-            aria-label={t('Previous photo')}
-            title={t('Previous photo')}
-            onClick={() => canPrev && setIndex(Math.max(0, index - 1))}
-            disabled={!canPrev}
-            className="icon-button pointer-events-auto shadow-lg"
-          >
-            <ChevronLeftIcon className="h-4 w-4" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            aria-label={t('Next photo')}
-            title={t('Next photo')}
-            onClick={() => canNext && setIndex(Math.min(items.length - 1, index + 1))}
-            disabled={!canNext}
-            className="icon-button pointer-events-auto shadow-lg"
-          >
-            <ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
-      ) : null}
       <div
         ref={setStripRef}
         className={compact ? 'no-scrollbar overflow-x-auto p-1' : 'thumb-strip min-w-0'}
@@ -943,7 +922,7 @@ const FilmStrip = memo(function FilmStrip({
           <div className="h-full grid place-items-center">
             <RawPlaceholderFrame
               ratio="3x2"
-              className="w-[220px] h-[132px] rounded-lg border border-[var(--border,#E1D3B9)]"
+              className="w-[220px] h-[132px] rounded-lg border border-border"
               title={t('Placeholder image')}
             />
           </div>
@@ -990,11 +969,9 @@ export function DetailView({
   selectedIds,
   onSelect,
   onMenu,
-  paginatorRef,
   zoom = 1,
   minZoom = 1,
   maxZoom: usualMaxZoom = 4,
-  zoomStep = 1.2,
   assetDimensions,
   onZoomChange,
   showFilmstrip = true,
@@ -1027,11 +1004,9 @@ export function DetailView({
   selectedIds?: Set<string>
   onSelect?: (idx: number, options?: GridSelectOptions) => void
   onMenu?: (idx: number, event: React.MouseEvent) => void
-  paginatorRef?: React.Ref<HTMLDivElement>
   zoom?: number
   minZoom?: number
   maxZoom?: number
-  zoomStep?: number
   assetDimensions?: { width: number; height: number } | null
   onZoomChange?: React.Dispatch<React.SetStateAction<number>>
   showFilmstrip?: boolean
@@ -1379,8 +1354,8 @@ export function DetailView({
       if (event.ctrlKey || event.metaKey || event.altKey) return
       const now = zoomRef.current
       let next: number
-      if (event.key === '+' || event.key === '=') next = now * zoomStep
-      else if (event.key === '-') next = now / zoomStep
+      if (event.key === '+' || event.key === '=') next = now * PHOTO_ZOOM_STEP
+      else if (event.key === '-') next = now / PHOTO_ZOOM_STEP
       else if (event.key === 'z') next = now > minZoom + 0.001 ? minZoom : closeZoom
       else return
       if (isTyping(event.target) || coversPhotos()) return
@@ -1389,7 +1364,7 @@ export function DetailView({
     }
     window.addEventListener('keydown', pressKey)
     return () => window.removeEventListener('keydown', pressKey)
-  }, [closeZoom, cropModeActive, cur, minZoom, onZoomChange, zoomStep, zoomTo])
+  }, [closeZoom, cropModeActive, cur, minZoom, onZoomChange, zoomTo])
 
   const interactionCursor =
     cropModeActive || zoomValue <= 1 ? 'default' : isDragging ? 'grabbing' : 'grab'
@@ -1399,7 +1374,7 @@ export function DetailView({
     if (!viewer || !onZoomChange || cropModeActive) return
     const handleWheel = (event: WheelEvent) => {
       event.preventDefault()
-      const step = event.deltaY < 0 ? zoomStep : 1 / zoomStep
+      const step = event.deltaY < 0 ? PHOTO_ZOOM_STEP : 1 / PHOTO_ZOOM_STEP
       // Two fingers on a trackpad send many small steps.
       const small = event.ctrlKey && Math.abs(event.deltaY) < 20
       const next = zoomRef.current * (small ? Math.exp(-event.deltaY / 100) : step)
@@ -1408,7 +1383,7 @@ export function DetailView({
     }
     viewer.addEventListener('wheel', handleWheel, { passive: false })
     return () => viewer.removeEventListener('wheel', handleWheel)
-  }, [clampZoomValue, cropModeActive, cur?.id, onZoomChange, zoomStep, zoomTo])
+  }, [clampZoomValue, cropModeActive, cur?.id, onZoomChange, zoomTo])
 
   /** Fingers draw, zoom or swipe here, and never scroll the page. */
   const takesTouch = compact || cropModeActive || working || zoomValue > 1 || enableSwipeNavigation
@@ -1689,14 +1664,12 @@ export function DetailView({
               name={cur.name}
               poster={cur.previewSrc}
               onPhone={cur.onPhone}
-              onPrevious={compact && canPrev ? () => setIndex(index - 1) : undefined}
-              onNext={compact && canNext ? () => setIndex(index + 1) : undefined}
             />
           </div>
         ) : cur ? (
           <>
             <div
-              className={`absolute inset-0 ${photoOnly ? 'bg-black' : 'bg-[var(--photo-ground)]'} ${compact || photoOnly ? (cropModeActive ? 'p-6' : '') : 'p-4'}`}
+              className={`absolute inset-0 ${photoGroundClass(photoOnly)} ${compact || photoOnly ? (cropModeActive ? 'p-6' : '') : 'p-4'}`}
             >
               <div
                 ref={viewerRef}
@@ -1919,14 +1892,14 @@ export function DetailView({
               <EditsComing key={cur.id} />
             ) : null}
             {/* It would lie on the ends of lines. The wheel and the keys still zoom. */}
-            {compact || cropModeActive || linesActive || !onZoomChange ? null : (
+            {cropModeActive || linesActive || !onZoomChange ? null : (
               <ZoomControls
+                compact={compact}
                 zoom={zoomValue}
                 minZoom={minZoom}
                 maxZoom={maxZoom}
                 realZoom={realZoom}
                 closeZoom={closeZoom}
-                step={zoomStep}
                 onZoom={(next) => zoomTo(next)}
                 visible={visiblePart}
                 onMove={(x, y) =>
@@ -1944,7 +1917,7 @@ export function DetailView({
           <div className="absolute inset-0 grid place-items-center">
             <RawPlaceholderFrame
               ratio="16x9"
-              className="w-[380px] h-[240px] rounded-xl border border-[var(--border,#E1D3B9)]"
+              className="w-[380px] h-[240px] rounded-xl border border-border"
               title={t('Placeholder image')}
             />
           </div>
@@ -1960,7 +1933,6 @@ export function DetailView({
           selectedIds={compact ? undefined : selectedIds}
           onSelect={onSelect && selectInStrip}
           onMenu={openMenu}
-          paginatorRef={paginatorRef}
           compact={compact}
           savedStateOf={savedStateOf}
           resting={cropModeActive}
@@ -1981,18 +1953,18 @@ export const ThumbContent = memo(function ThumbContent({
     <div className="pointer-events-none absolute top-1 left-1 flex items-center gap-1 text-[11px]">
       {/* Most photos are JPEG files, so only the others are named. */}
       {typeLabel(p) === 'JPEG' ? null : (
-        <span className="px-1 py-0.5 rounded border border-[var(--border,#E1D3B9)] bg-[var(--surface-frosted,#F8F0E4)]">
+        <span className="px-1 py-0.5 rounded border border-border bg-(--surface-frosted)">
           {typeLabel(p)}
         </span>
       )}
       {p.onPhone ? (
-        <span className="px-1 py-0.5 rounded border border-[var(--border,#E1D3B9)] bg-[var(--surface-frosted,#F8F0E4)]">
+        <span className="px-1 py-0.5 rounded border border-border bg-(--surface-frosted)">
           {t('On phone')}
         </span>
       ) : null}
       {p.hasEdits ? (
         <span
-          className="px-1 py-0.5 rounded border border-[var(--border,#E1D3B9)] bg-[var(--surface-frosted,#F8F0E4)]"
+          className="px-1 py-0.5 rounded border border-border bg-(--surface-frosted)"
           title={t('Has adjustments')}
         >
           ±
@@ -2055,14 +2027,14 @@ export const ThumbCaption = memo(function ThumbCaption({ p }: { p: Photo }) {
 
   return (
     // The grid relies on all captions having the same height.
-    <div className="flex h-7 items-center justify-between gap-2 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-2 text-[12px]">
-      <span className="min-w-0 truncate font-semibold text-[var(--text,#1F1E1B)]">{p.name}</span>
+    <div className="flex h-7 items-center justify-between gap-2 border-t border-border bg-surface px-2 text-[12px]">
+      <span className="min-w-0 truncate font-semibold text-text">{p.name}</span>
       <span className="flex flex-none items-center gap-1.5">
         {p.rating ? (
           <span
             role="img"
             aria-label={countOf(p.rating, '{n} star', '{n} stars')}
-            className="inline-flex items-center gap-0.5 font-semibold text-[var(--primary,#A56A4A)]"
+            className="inline-flex items-center gap-0.5 font-semibold text-primary"
           >
             <StarIcon filled className="h-3.5 w-3.5" />
             {p.rating}
@@ -2086,7 +2058,7 @@ export const ThumbCaption = memo(function ThumbCaption({ p }: { p: Photo }) {
           <span
             role="img"
             aria-label={t('Rejected')}
-            className="text-base leading-none text-[var(--danger,#C73A37)]"
+            className="text-base leading-none text-danger"
           >
             ×
           </span>

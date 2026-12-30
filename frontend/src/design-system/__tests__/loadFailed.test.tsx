@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import LoadFailed from '../../components/LoadFailed'
 
@@ -25,7 +25,27 @@ describe('content that could not be loaded (FB-16)', () => {
         Could not load the photos.
       </LoadFailed>
     )
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Trying again…' })).toBeDisabled()
+  })
+
+  it('protects a pending request and allows another attempt after a failure', async () => {
+    let reject!: () => void
+    const request = new Promise<void>((_, fail) => {
+      reject = fail
+    })
+    const retry = vi.fn().mockReturnValueOnce(request)
+    render(<LoadFailed onRetry={retry}>Could not load the photos.</LoadFailed>)
+    const button = screen.getByRole('button', { name: 'Try again' })
+    fireEvent.click(button)
+    expect(button).toBeDisabled()
+    expect(button).toHaveTextContent('Trying again…')
+    fireEvent.click(button)
+    expect(retry).toHaveBeenCalledOnce()
+    await act(async () => reject())
+    expect(button).toBeEnabled()
+    expect(button).toHaveTextContent('Try again')
+    fireEvent.click(button)
+    expect(retry).toHaveBeenCalledTimes(2)
   })
 
   it('is LoadFailed everywhere', () => {

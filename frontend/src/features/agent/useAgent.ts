@@ -158,7 +158,7 @@ const useChat = (enabled: boolean) => {
     turns,
     earlier: query.data?.earlier ?? 0,
     working,
-    loadError: list.error ?? query.error,
+    history: list.data ? query : list,
     refreshPages,
   }
 }
@@ -214,7 +214,7 @@ export function useFollowAgent(open: boolean) {
 export const isGuide = ({ page, point_at }: AgentPlace) => Boolean(page || point_at.length)
 
 export function useAgent() {
-  const { client, id, single, chats, turns, earlier, working, loadError, refreshPages } =
+  const { client, id, single, chats, turns, earlier, working, history, refreshPages } =
     useChat(true)
   /** The list says at once what the server will say, so that nothing jumps. */
   const noteAsked = (turn: AgentTurn, request: Unsent) => {
@@ -335,7 +335,7 @@ export function useAgent() {
     chats,
     turns,
     earlier,
-    loadError,
+    history,
     /** The request of this chat that is being worked on. */
     working: working?.chat_id === id ? working.turn_id : undefined,
     /** The chat in which the assistant works, if that is another one. */

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import ModalShell from '../../components/modals/ModalShell'
 import Field from '../../components/Field'
 import HelpLink from '../../components/HelpLink'
@@ -46,6 +46,8 @@ export default function GalleryHostSettings() {
     queryFn: fetchGalleryHost,
     refetchInterval: ({ state }) => (state.data?.setting_up ? 2_000 : 30_000),
   })
+  // Reconnecting or switching the setup path would hide an operation the host already received.
+  const changing = useIsMutating({ mutationKey: GALLERY_HOST_KEY }) > 0
   const [chosen, setWay] = useState<Way | null>(null)
   const [renewing, setRenewing] = useState(false)
   const [leaving, setLeaving] = useState(false)
@@ -87,7 +89,7 @@ export default function GalleryHostSettings() {
             </p>
           )}
           <AskAssistant about={data.setup_error ?? data.problem} />
-          <div className="flex flex-wrap gap-2">
+          <fieldset disabled={changing} className="flex min-w-0 flex-wrap gap-2">
             <button type="button" onClick={() => setRenewing(true)} className="btn btn--secondary">
               {t('Update or connect again')}
             </button>
@@ -98,11 +100,11 @@ export default function GalleryHostSettings() {
             >
               {t('Disconnect')}
             </button>
-          </div>
+          </fieldset>
           <GalleryHostSpace address={data.address} />
         </>
       ) : (
-        <>
+        <fieldset disabled={changing} className="min-w-0 space-y-3">
           <OptionCards<Way>
             legend={t('Gallery host')}
             name="gallery-host-way"
@@ -148,7 +150,7 @@ export default function GalleryHostSettings() {
               }}
             />
           )}
-        </>
+        </fieldset>
       )}
       {leaving ? <Disconnect onClose={() => setLeaving(false)} /> : null}
     </Section>
@@ -177,6 +179,7 @@ function FlyForm({
     staleTime: 60_000,
   })
   const start = useMutation({
+    mutationKey: GALLERY_HOST_KEY,
     mutationFn: () => setUpAtFly({ token: token.trim(), name, organisation: 'personal', existing }),
     onSuccess: (state) => {
       setToken('')
@@ -315,6 +318,7 @@ function OwnForm({
   const [address, setAddress] = useState(known ?? '')
   const [key, setKey] = useState('')
   const connect = useMutation({
+    mutationKey: GALLERY_HOST_KEY,
     mutationFn: () => connectGalleryHost({ address, key }),
     onSuccess: onConnected,
   })

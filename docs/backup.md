@@ -15,7 +15,7 @@ Arciva backs up its database by itself every night. While photos are imported, i
 
 A backup counts only after it was copied, compared and checked. If an attempt fails, the earlier ones stay.
 
-**Settings → Devices → Show devices → Backup** shows the owner the last good one and what went wrong. **Back up now** makes one at once, for example before an update.
+**Settings → Server → Devices → Show devices → Backup** shows the owner the last good one and what went wrong. **Back up now** makes one at once, for example before an update.
 
 ## Where backups are
 

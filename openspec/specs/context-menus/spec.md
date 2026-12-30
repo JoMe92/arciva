@@ -46,7 +46,15 @@ The menu key and Shift + F10 SHALL open the menu of what has the focus. The arro
 - **THEN** the menu closes and the photo stays open
 
 ### Requirement: Holding a finger
-Where the browser reports a long press, holding a photo in a grid SHALL start selecting with this photo instead of showing a menu.
+When the browser reports a long press with a finger on a photo in a grid, Arciva SHALL start selecting with this photo at any screen width. Neither the browser menu nor the menu of Arciva SHALL open.
+
+#### Scenario: Long press in a project on a wide touch screen
+- **WHEN** a user holds a finger on a photo in the project grid on a wide touch screen
+- **THEN** that photo is selected and no menu opens
+
+#### Scenario: Secondary click on the same screen
+- **WHEN** a user right-clicks a photo in the project grid with a mouse or pen
+- **THEN** the menu of the photo or its selection opens
 
 #### Scenario: Long press in the library
 - **WHEN** a user of an Android phone holds a finger on a photo of the library

@@ -108,10 +108,10 @@ export function useLibraryFeedback(
             {projects.isPending ? (
               <Loading>{t('Loading the projects…')}</Loading>
             ) : projects.data && (projects.data.length || value?.project) ? (
-              <label className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
+              <label className="flex min-w-0 flex-col gap-1">
                 <span className="font-medium">{t('Project for my rating')}</span>
                 <select
-                  className="field field--compact lg:w-auto lg:max-w-sm"
+                  className="field field--compact min-w-0"
                   value={project ?? ''}
                   onChange={(event) => {
                     const id = event.target.value

@@ -54,13 +54,22 @@ it.each([true, false])('marks only open requests in the grid, compact: %s', (com
     <QueryClientProvider client={new QueryClient()}>
       <GridView
         compact={compact}
-        items={withFeedback([photo, { ...photo, id: 'b', name: 'b.jpg' }], feedback)}
+        items={withFeedback(
+          [
+            { ...photo, rating: 4 },
+            { ...photo, id: 'b', name: 'b.jpg' },
+          ],
+          feedback
+        )}
         size={120}
         onOpen={vi.fn()}
       />
     </QueryClientProvider>
   )
   expect(screen.getByRole('button', { name: /a.jpg, Open requests \(2\)/ })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /a\.jpg, Open requests/ })).toHaveAccessibleDescription(
+    '4 stars'
+  )
   expect(screen.getByRole('button', { name: 'Open b.jpg' })).toBeInTheDocument()
 })
 

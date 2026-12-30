@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
+import { createPortal } from 'react-dom'
 import ModalShell from '../ModalShell'
 
 const names = () => screen.getAllByRole('button').map((button) => button.textContent)
@@ -55,6 +56,72 @@ it('says "Close" where it only shows something', () => {
     </ModalShell>
   )
   expect(names().slice(1)).toEqual(['Close'])
+})
+
+it.each([
+  ['Cancel', { danger: true, primaryLabel: 'Delete', onPrimary: vi.fn() }],
+  ['Close', {}],
+  ['Done', { done: true }],
+] as const)('disables the default "%s" only while closing is blocked', (name, props) => {
+  const onClose = vi.fn()
+  const dialog = (busy: boolean) => (
+    <ModalShell title="Gallery" onClose={onClose} closeDisabled={busy} {...props}>
+      Photos
+    </ModalShell>
+  )
+  const { rerender } = render(dialog(true))
+  const button = screen.getByRole('button', { name })
+  fireEvent.click(button)
+  expect(onClose).not.toHaveBeenCalled()
+  expect(button).toBeDisabled()
+
+  rerender(dialog(false))
+  expect(button).toBeEnabled()
+  fireEvent.click(button)
+  expect(onClose).toHaveBeenCalledOnce()
+})
+
+it('keeps Escape in a busy confirmation above another dialog', () => {
+  const closeSettings = vi.fn()
+  const onClose = vi.fn()
+  render(
+    <ModalShell title="Settings" onClose={closeSettings} done>
+      {createPortal(
+        <ModalShell title="Disconnect" onClose={onClose} danger closeDisabled>
+          Disconnecting…
+        </ModalShell>,
+        document.body
+      )}
+    </ModalShell>
+  )
+  const close = screen.getByRole('button', { name: 'Close Disconnect' })
+  expect(close).toBeDisabled()
+  fireEvent.click(close)
+  fireEvent.keyDown(screen.getByRole('dialog', { name: 'Disconnect' }), { key: 'Escape' })
+  expect(onClose).not.toHaveBeenCalled()
+  expect(closeSettings).not.toHaveBeenCalled()
+})
+
+it('leaves a custom action that stops work available while closing is blocked', () => {
+  const onClose = vi.fn()
+  const abort = vi.fn()
+  render(
+    <ModalShell
+      title="Exporting…"
+      onClose={onClose}
+      closeDisabled
+      footerRight={
+        <button type="button" onClick={abort}>
+          Cancel export
+        </button>
+      }
+    >
+      1 of 3 photos
+    </ModalShell>
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel export' }))
+  expect(abort).toHaveBeenCalledOnce()
+  expect(onClose).not.toHaveBeenCalled()
 })
 
 it('has the same round "×" in every header, named after the dialog', () => {

@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { useAutoAdjust } from '../useAutoAdjust'
+import type { EditBatch } from '../edits/projectEdits'
 import { withSuggestion } from '../autoActions'
 import { createDefaultQuickFixState, type QuickFixState } from '../quickFixState'
 
@@ -22,7 +23,7 @@ function setup(answer: Record<string, object> | Error, states: Record<string, Qu
       return Object.fromEntries(Object.entries(answer).filter(([id]) => ids.includes(id)))
     }),
     statesRef: { current: new Map(Object.entries(states)) },
-    apply: vi.fn(),
+    apply: vi.fn<(states: EditBatch) => void>(),
     save: vi.fn(async () => true),
     inOrder: (task: () => void | Promise<void>) => void task(),
     notify: vi.fn(),
@@ -60,11 +61,11 @@ describe('useAutoAdjust', () => {
   it('corrects a photo in one step that can be undone', async () => {
     const { run, apply, pushStep, notify } = setup({ a: DARK })
     await run(['a'], 'all')
-    expect(apply.mock.lastCall![0].first.state.exposure.exposure).toBe(0.5)
+    expect(apply.mock.lastCall![0].first?.state.exposure.exposure).toBe(0.5)
     expect(pushStep).toHaveBeenCalledOnce()
     expect(notify.mock.lastCall![0].message).toBe('Corrected: exposure, white balance, horizon.')
     pushStep.mock.lastCall![0].undo()
-    expect(apply.mock.lastCall![0].first.state).toEqual(createDefaultQuickFixState())
+    expect(apply.mock.lastCall![0].first?.state).toEqual(createDefaultQuickFixState())
   })
 
   it('says so when there is nothing to correct', async () => {
@@ -106,7 +107,7 @@ describe('useAutoAdjust', () => {
     const { message, step } = notify.mock.lastCall![0]
     expect(message).toBe('Straightened by 2°.')
     step.undo()
-    expect(apply.mock.lastCall![0].first.state).toEqual(createDefaultQuickFixState())
+    expect(apply.mock.lastCall![0].first?.state).toEqual(createDefaultQuickFixState())
 
     const own = createDefaultQuickFixState()
     own.crop.rect = { x: 0.1, y: 0.1, width: 0.5, height: 0.5 }
@@ -116,7 +117,7 @@ describe('useAutoAdjust', () => {
       'Straightened by 2°, in place of your crop.'
     )
     cropped.notify.mock.lastCall![0].step.undo()
-    expect(cropped.apply.mock.lastCall![0].first.state).toEqual(own)
+    expect(cropped.apply.mock.lastCall![0].first?.state).toEqual(own)
 
     const again = setup({ a: DARK }, { a: withSuggestion(own, DARK, 'auto_crop') })
     await again.run(['a'], 'auto_crop', true)
@@ -148,17 +149,67 @@ describe('useAutoAdjust', () => {
     expect(notify.mock.lastCall![0].message).toBe('29 photos corrected. 1 did not need it.')
   })
 
-  it('reports photos that could not be analysed', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
+  it('keeps a failed request available to retry even in quiet mode', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
     const failed = setup(new Error('offline'))
-    await failed.run(['a'], 'all')
-    expect(failed.notify.mock.lastCall![0].message).toMatch(/could not be analysed. Please check/)
-    const partly = setup({ a: DARK })
-    await partly.run(['a', 'b'], 'all')
-    expect(partly.apply).toHaveBeenCalledOnce()
-    expect(partly.notify.mock.lastCall![0].message).toBe(
-      '1 photo corrected. 1 could not be analysed.'
-    )
+    await failed.run(['a'], 'auto_exposure', true)
+    logged.mockRestore()
+    const notice = failed.notify.mock.lastCall![0]
+    expect(notice.message).toMatch(/could not be analysed. Please check/)
+    expect(notice.failed).toBe(true)
+    expect(notice.step).toBeUndefined()
+    failed.suggest.mockResolvedValueOnce({ a: DARK })
+    await act(async () => notice.retry())
+    expect(failed.apply.mock.lastCall![0].first).toMatchObject({
+      id: 'a',
+      state: { exposure: { exposure: 0.5 }, crop: { rotation: 0 } },
+    })
+    expect(failed.pushStep).toHaveBeenCalledOnce()
+  })
+
+  it('retries an interrupted batch and the photos still waiting, without an empty undo', async () => {
+    const ids = Array.from({ length: 49 }, (_, i) => String(i))
+    const { run, suggest, notify, pushStep } = setup({})
+    suggest.mockResolvedValueOnce(Object.fromEntries(ids.slice(0, 24).map((id) => [id, {}])))
+    suggest.mockRejectedValueOnce(new Error('offline'))
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await run(ids, 'all')
+    logged.mockRestore()
+    const notice = notify.mock.lastCall![0]
+    expect(notice.message).toMatch(/25 photos could not be analysed. Please check/)
+    expect(notice.failed).toBe(true)
+    expect(notice.step).toBeUndefined()
+    expect(pushStep).not.toHaveBeenCalled()
+    await act(async () => notice.retry())
+    expect(suggest.mock.calls.slice(2)).toEqual([[ids.slice(24, 48)], [ids.slice(48)]])
+  })
+
+  it('offers undo for changes and retries only missing analyses, even across batches', async () => {
+    const ids = Array.from({ length: 26 }, (_, i) => String(i))
+    const { run, suggest, notify, pushStep, apply } = setup({})
+    suggest.mockResolvedValueOnce(Object.fromEntries(ids.slice(0, 23).map((id) => [id, FINE])))
+    suggest.mockResolvedValueOnce({ '24': DARK })
+    await run(ids, 'auto_white_balance')
+    const notice = notify.mock.lastCall![0]
+    expect(notice.message).toMatch(/1 photo corrected.*2 .*could not be analysed/)
+    expect(notice.failed).toBe(true)
+    expect(notice.step).toBe(pushStep.mock.lastCall![0])
+    notice.step.undo()
+    expect(apply.mock.lastCall![0]).toEqual({
+      recipes: { '24': {} },
+      first: { id: '24', state: createDefaultQuickFixState() },
+    })
+    notice.step.redo()
+    suggest.mockResolvedValueOnce({ '23': DARK })
+    await act(async () => notice.retry())
+    expect(suggest).toHaveBeenLastCalledWith(['23', '25'])
+    expect(apply.mock.lastCall![0].first).toMatchObject({
+      id: '23',
+      state: { color: { temperature: -0.1 }, exposure: { exposure: 0 } },
+    })
+    await act(async () => notify.mock.lastCall![0].retry())
+    expect(suggest).toHaveBeenLastCalledWith(['25'])
+    expect(notify.mock.lastCall![0].failed).toBe(true)
   })
 
   it('reports photos as corrected only when they are saved', async () => {
@@ -166,6 +217,8 @@ describe('useAutoAdjust', () => {
     save.mockResolvedValue(false)
     await run(['a', 'b'], 'all')
     expect(save).toHaveBeenCalledWith(['a', 'b'])
+    expect(notify.mock.lastCall![0].failed).toBe(true)
+    expect(notify.mock.lastCall![0].retry).toBeUndefined()
     expect(notify.mock.lastCall![0].message).toBe(
       '2 photos corrected. They are not saved yet, Arciva tries again.'
     )

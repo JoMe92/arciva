@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import NoticeBar from '../components/NoticeBar'
 import ImageHubBrowser from '../features/hub/ImageHubBrowser'
+import ImportPhotosButton from '../features/hub/components/ImportPhotosButton'
 import { startImport } from '../features/hub/importPhotos'
 import ImportDialog from '../features/workspace/components/ImportDialog'
 import { ImportIcon } from '../features/workspace/components/icons'
@@ -44,12 +45,12 @@ export default function Library() {
     setDropped(undefined)
   }
   // Phones have a gallery instead of folders, which needs no question first.
-  const askForFiles = () =>
-    canImport && isTouchDevice() ? fileInputRef.current?.click() : setImporting(true)
+  const direct = canImport && isTouchDevice()
+  const askForFiles = () => (direct ? fileInputRef.current?.click() : setImporting(true))
 
   return (
     <div
-      className="app-screen flex flex-col bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]"
+      className="app-screen flex flex-col bg-surface-subtle text-text"
       onDragOver={(event) => {
         if (!canImport || !event.dataTransfer.types.includes('Files')) return
         event.preventDefault()
@@ -72,16 +73,12 @@ export default function Library() {
     >
       <AppHeader title={t('Library')}>
         {canImport || fromCard ? (
-          <button
-            type="button"
+          <ImportPhotosButton
+            destination="library"
+            iconOnly={small}
+            direct={direct}
             onClick={askForFiles}
-            aria-label={t('Import photos')}
-            title={t('Import photos')}
-            className={small ? 'icon-button' : 'btn btn--primary btn--compact'}
-          >
-            <ImportIcon className={small ? 'h-5 w-5' : 'h-4 w-4'} aria-hidden="true" />
-            {small ? null : t('Import', undefined, 'do it')}
-          </button>
+          />
         ) : null}
       </AppHeader>
 
@@ -97,7 +94,7 @@ export default function Library() {
           />
         </div>
         {dragActive ? (
-          <div className="pointer-events-none absolute inset-4 z-50 flex flex-col items-center justify-center gap-4 rounded-card border-2 border-dashed border-[var(--primary,#A56A4A)] bg-[var(--surface-subtle,#FBF7EF)] text-lg font-semibold">
+          <div className="pointer-events-none absolute inset-4 z-50 flex flex-col items-center justify-center gap-4 rounded-card border-2 border-dashed border-primary bg-surface-subtle text-lg font-semibold">
             <ImportIcon className="h-12 w-12" aria-hidden="true" />
             {t('Drop photos to import them')}
           </div>

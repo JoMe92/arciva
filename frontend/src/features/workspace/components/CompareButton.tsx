@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { isDeleteKey, isTyping } from '../../../shared/keyboard'
+import { coversPhotos, isDeleteKey, isTyping } from '../../../shared/keyboard'
 import { holdHandlers } from '../../../shared/hold'
 import { t } from '../../../shared/i18n'
 
@@ -103,7 +103,10 @@ function actionFor(event: KeyboardEvent, actions: EditShortcuts) {
     if (key === 'g') return event.shiftKey ? actions.onUnstack : actions.onStack
     return
   }
-  if (isDeleteKey(event.key)) return actions.onRemove
+  if (isDeleteKey(event.key)) {
+    if (event.target instanceof Element && event.target.closest('input, [role="slider"]')) return
+    return actions.onRemove
+  }
   if (key === 'r' && actions.onTurn) return () => actions.onTurn?.(event.shiftKey ? 3 : 1)
   if (key === 'c') return event.shiftKey ? actions.onCompareSelected : actions.onCopy
   if (key === 's') return event.shiftKey ? actions.onToggleStack : actions.onSlideshow
@@ -130,10 +133,10 @@ export function useEditShortcuts(actions: EditShortcuts) {
     const stop = () => latest.current.onCompare?.(false)
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.altKey || event.repeat) return
+      if (event.defaultPrevented) return
       // Arrow keys belong to the viewer. Only a matching shortcut needs to search the page.
       const action = actionFor(event, latest.current)
-      if (!action || isTyping(event.target)) return
-      if (!latest.current.inDialog && document.querySelector('[role="dialog"]')) return
+      if (!action || isTyping(event.target) || coversPhotos(latest.current.inDialog)) return
       if (event.ctrlKey || event.metaKey) event.preventDefault()
       action()
     }

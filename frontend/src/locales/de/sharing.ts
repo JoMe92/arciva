@@ -171,6 +171,8 @@ export default {
   // Share and change
   'New gallery': 'Neue Galerie',
   'Add to the gallery': 'Zur Galerie hinzufügen',
+  'This gallery is no longer available. Choose another gallery or “New gallery”.':
+    'Diese Galerie ist nicht mehr verfügbar. Wähle eine andere Galerie oder „Neue Galerie“.',
   'Visitors see the photos with the link they have already.':
     'Besucher sehen die Fotos über den Link, den sie schon haben.',
   'Your name for the visitors (optional)': 'Dein Name für die Besucher (optional)',

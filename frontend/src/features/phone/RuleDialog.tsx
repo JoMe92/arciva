@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import Field from '../../components/Field'
 import ModalShell from '../../components/modals/ModalShell'
 import { listProjects } from '../../shared/api/projects'
 import {
@@ -158,39 +159,41 @@ export default function RuleDialog({
         ) : null}
         {given ? null : (
           <div className="space-y-3">
-            <label className="field-label">
-              {t('Project')}
-              <select
-                className="field"
-                value={target}
-                onChange={(event) => setTarget(event.target.value)}
-              >
-                <option value={LIBRARY}>
-                  {alone ? t('No project of their own') : t('No project, only back up')}
-                </option>
-                <option value={NEW}>{t('New project…')}</option>
-                {rule?.project && !projects.some(({ id }) => id === rule.project) ? (
-                  <option value={rule.project}>{ruleTitle(rule)}</option>
-                ) : null}
-                {projects.map(({ id, title: name }) => (
-                  <option key={id} value={id}>
-                    {name}
+            <Field label={t('Project')}>
+              {(field) => (
+                <select
+                  {...field}
+                  value={target}
+                  onChange={(event) => setTarget(event.target.value)}
+                >
+                  <option value={LIBRARY}>
+                    {alone ? t('No project of their own') : t('No project, only back up')}
                   </option>
-                ))}
-              </select>
-            </label>
+                  <option value={NEW}>{t('New project…')}</option>
+                  {rule?.project && !projects.some(({ id }) => id === rule.project) ? (
+                    <option value={rule.project}>{ruleTitle(rule)}</option>
+                  ) : null}
+                  {projects.map(({ id, title: name }) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
             {target === NEW ? (
-              <label className="field-label">
-                {t('Name of the project')}
-                <input
-                  className="field"
-                  value={title}
-                  maxLength={255}
-                  enterKeyHint="done"
-                  placeholder={t('Phone photos')}
-                  onChange={(event) => setTitle(event.target.value)}
-                />
-              </label>
+              <Field label={t('Name of the project')}>
+                {(field) => (
+                  <input
+                    {...field}
+                    value={title}
+                    maxLength={255}
+                    enterKeyHint="done"
+                    placeholder={t('Phone photos')}
+                    onChange={(event) => setTitle(event.target.value)}
+                  />
+                )}
+              </Field>
             ) : null}
             <p className="field-hint">
               {target !== LIBRARY

@@ -8,9 +8,11 @@ import {
   refreshGallery,
   removeFromGallery,
   reopenForVisitor,
+  type GalleryComment,
   type GalleryDetail,
 } from '../../shared/api/galleries'
 import { t } from '../../shared/i18n'
+import { CommentActions } from '../../visitor/CommentActions'
 import { refreshFeedbackViews } from './FeedbackSync'
 import { optionsOf } from './ChangeGalleryDialog'
 
@@ -33,6 +35,10 @@ export function useGalleryWork(gallery: GalleryDetail | undefined) {
     onSettled: reload,
   })
   const busy = work.isPending
+  const deleteComment = async (comment: number) => {
+    // Wait for the reload. The gallery already shows failures through work.error.
+    await work.mutateAsync(() => deleteGalleryComment(id, comment)).catch(() => undefined)
+  }
   return {
     busy,
     error,
@@ -56,10 +62,15 @@ export function useGalleryWork(gallery: GalleryDetail | undefined) {
       return true
     },
     commentActions: (
-      comment: { id: number; done: boolean; by_owner: boolean },
+      comment: Pick<GalleryComment, 'id' | 'done' | 'by_owner' | 'shape'>,
       allowDelete = true
     ) => (
-      <div className="-mb-1 -ml-3 flex flex-wrap">
+      <CommentActions
+        comment={comment}
+        label={t('Delete…')}
+        busy={busy}
+        onDelete={allowDelete ? () => deleteComment(comment.id) : undefined}
+      >
         {comment.by_owner ? null : (
           <button
             type="button"
@@ -70,17 +81,7 @@ export function useGalleryWork(gallery: GalleryDetail | undefined) {
             {comment.done ? t('Not done yet') : t('Mark as done')}
           </button>
         )}
-        {allowDelete ? (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => work.mutate(() => deleteGalleryComment(id, comment.id))}
-            className="btn btn--danger-plain btn--compact"
-          >
-            {t('Delete')}
-          </button>
-        ) : null}
-      </div>
+      </CommentActions>
     ),
   }
 }

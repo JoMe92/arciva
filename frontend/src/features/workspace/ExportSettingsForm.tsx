@@ -76,38 +76,15 @@ const TONES: { value: ExportSettingsSnapshot['watermark']['tone']; label: string
   { value: 'dark', label: t('Black') },
 ]
 
-/** Every setting of an export. */
-export function ExportSettingsForm({
-  settings,
-  onChange,
-  hasPairs,
-}: {
+type SettingsProps = {
   settings: ExportSettingsSnapshot
   onChange: (patch: Partial<ExportSettingsSnapshot>) => void
-  /** Some photos exist as RAW and JPEG. */
-  hasPairs: boolean
-}) {
-  const [ownName, setOwnName] = useState(
-    () => !NAME_CHOICES.some(({ pattern }) => pattern === settings.namePattern)
-  )
-  const { watermark } = settings
-  const changeMark = (patch: Partial<typeof watermark>) =>
-    onChange({ watermark: { ...watermark, ...patch } })
+  device: boolean
+}
+
+function SizeAndQuality({ settings, onChange, device }: SettingsProps) {
   return (
-    <div className="space-y-4">
-      <div>
-        <SegmentedChoice
-          label={t('Format')}
-          labelled
-          name="export-format"
-          options={FORMATS}
-          value={settings.outputFormat}
-          onChange={(outputFormat) => onChange({ outputFormat })}
-        />
-        {settings.outputFormat === 'AVIF' ? (
-          <p className="field-hint">{t('AVIF files are smaller than JPEG.')}</p>
-        ) : null}
-      </div>
+    <>
       {hasQuality(settings) ? (
         <SegmentedChoice
           label={settings.outputFormat === 'AVIF' ? t('Quality') : t('JPEG quality')}
@@ -118,7 +95,7 @@ export function ExportSettingsForm({
           onChange={(value) => onChange({ jpegQuality: Number(value) })}
         />
       ) : null}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className={device ? undefined : 'grid gap-4 sm:grid-cols-2'}>
         <Field label={t('Longest side in pixels')} error={longEdgeError(settings)}>
           {(field) => (
             <input
@@ -127,7 +104,7 @@ export function ExportSettingsForm({
               inputMode="numeric"
               min={MIN_LONG_EDGE}
               max={MAX_LONG_EDGE}
-              placeholder={t('Original size')}
+              placeholder={device ? t('Largest available size') : t('Original size')}
               value={settings.sizeMode === 'resize' ? settings.longEdge || '' : ''}
               onChange={(event) =>
                 onChange(
@@ -139,7 +116,7 @@ export function ExportSettingsForm({
             />
           )}
         </Field>
-        {settings.outputFormat === 'JPEG' ? (
+        {!device && settings.outputFormat === 'JPEG' ? (
           <Field label={t('Largest file in KB')} error={fileLimitError(settings)}>
             {(field) => (
               <input
@@ -158,6 +135,43 @@ export function ExportSettingsForm({
           </Field>
         ) : null}
       </div>
+    </>
+  )
+}
+
+export function ExportSettingsForm({
+  settings,
+  onChange,
+  device,
+  hasPairs,
+}: SettingsProps & {
+  /** Some photos exist as RAW and JPEG. */
+  hasPairs: boolean
+}) {
+  const [writingPattern, setWritingPattern] = useState(false)
+  const ownName =
+    writingPattern || !NAME_CHOICES.some(({ pattern }) => pattern === settings.namePattern)
+  const { watermark } = settings
+  const changeMark = (patch: Partial<typeof watermark>) =>
+    onChange({ watermark: { ...watermark, ...patch } })
+  const sizeAndQuality = <SizeAndQuality settings={settings} onChange={onChange} device={device} />
+  if (device) return <div className="space-y-4">{sizeAndQuality}</div>
+  return (
+    <div className="space-y-4">
+      <div>
+        <SegmentedChoice
+          label={t('Format')}
+          labelled
+          name="export-format"
+          options={FORMATS}
+          value={settings.outputFormat}
+          onChange={(outputFormat) => onChange({ outputFormat })}
+        />
+        {settings.outputFormat === 'AVIF' ? (
+          <p className="field-hint">{t('AVIF files are smaller than JPEG.')}</p>
+        ) : null}
+      </div>
+      {sizeAndQuality}
       {hasPairs ? (
         <OptionCards
           legend={t('Pairs of RAW and JPEG')}
@@ -199,7 +213,7 @@ export function ExportSettingsForm({
             value={ownName ? 'own' : settings.namePattern}
             onChange={(event) => {
               const chosen = event.target.value === 'own'
-              setOwnName(chosen)
+              setWritingPattern(chosen)
               onChange({
                 namePattern: chosen ? settings.namePattern || '{name}' : event.target.value,
               })

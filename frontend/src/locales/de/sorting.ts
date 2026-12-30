@@ -54,7 +54,7 @@ const texts: Texts = {
   'Suggested to delete': 'Zum Löschen vorgeschlagen',
   ', suggested to delete': ', zum Löschen vorgeschlagen',
   'Phone photos that the AI suggests to delete': 'Handyfotos, die die KI zum Löschen vorschlägt',
-  'Reject. AI suggests to delete it': 'Ablehnen. KI schlägt vor, es zu löschen',
+  'Reject. AI suggests to delete it': 'Aussortieren. KI schlägt vor, es zu löschen',
 
   // features/hub/components/OneByOne.tsx
   'One by one: {title}': 'Einzeln: {title}',

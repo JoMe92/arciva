@@ -16,7 +16,7 @@ export default function MeaningSearchBar({
   const button = 'min-h-11 font-semibold underline underline-offset-4 lg:min-h-8'
   return (
     <div
-      className={`flex flex-wrap items-center gap-x-3 text-[13px] text-[var(--ai,#2C5B58)] ${className}`}
+      className={`flex flex-wrap items-center gap-x-3 text-[13px] text-ai ${className}`}
     >
       {!active ? (
         <button

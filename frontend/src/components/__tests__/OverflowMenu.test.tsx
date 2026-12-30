@@ -32,6 +32,26 @@ it.each([
   expect(screen.queryByRole('menu')).toBeNull()
 })
 
+it('omits empty tabs and keeps the menu associated when only one tab remains', () => {
+  const hidden = { ...edit, disabled: true }
+  const first = { value: 'edit', label: 'Editing', items: [hidden] }
+  const second = { value: 'view', label: 'View', items: [pinned] }
+  const third = { value: 'file', label: 'File', items: [trash] }
+  const { rerender } = render(<OverflowMenu tabs={[first, second, third]} />)
+  const trigger = screen.getByRole('button', { name: 'More actions' })
+  fireEvent.click(trigger)
+  expect(screen.queryByRole('tab', { name: 'Editing' })).toBeNull()
+  expect(screen.getByRole('tab', { name: 'View', selected: true })).toBeVisible()
+  expect(trigger).toHaveAttribute('aria-controls', screen.getByRole('menu').id)
+  rerender(<OverflowMenu tabs={[first, third]} />)
+  expect(screen.queryByRole('tab')).toBeNull()
+  expect(screen.getByRole('menuitem', { name: trash.label })).toHaveFocus()
+  expect(trigger).toHaveAttribute('aria-controls', screen.getByRole('menu').id)
+  rerender(<OverflowMenu tabs={[first]} />)
+  expect(screen.queryByRole('menu')).toBeNull()
+  expect(trigger).toHaveFocus()
+})
+
 it('omits unavailable commands and switches, keeping one line between groups', () => {
   render(
     <OverflowMenu

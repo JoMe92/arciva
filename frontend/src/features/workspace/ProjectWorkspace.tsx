@@ -46,7 +46,7 @@ import { byIdNow, followList, followSet, photoIdNow } from './photoIds'
 import { PhoneEditNote, RawNote } from '../phone/PhoneNotes'
 import { canDo, onPhotoId, onSync, type ServerAbility } from '../../shared/library'
 import { canEditOnPhone } from '../../shared/phone'
-import { TopBar as DrawnTopBar } from './components/TopBar'
+import { PhoneFilters, TopBar as DrawnTopBar } from './components/TopBar'
 import { CompareDialog, MAX_COMPARED } from './components/CompareDialog'
 import { Slideshow } from './components/Slideshow'
 import type { QuickFixAction } from './autoActions'
@@ -118,11 +118,13 @@ import {
   type QuickFixGroupKey,
 } from './quickFixState'
 import { applyLook, onlySetsProfile, setsProfile, type Look } from './lookSteps'
+import PhotoSteps from '../../components/PhotoSteps'
 import PhotoWarnings from '../../components/PhotoWarnings'
 import { buildMetadataRows, buildPhotoFacts, formatBytes, isInWork } from './photoFacts'
 import { useHistory, type HistoryItem } from '../../shared/hooks/useHistory'
 import { createShared } from '../../shared/hooks/useShared'
 import { useSteady } from '../../shared/hooks/useSteady'
+import { useShortcuts } from '../../shared/hooks/useShortcuts'
 import { describeMarks, givesMark, groupMarks, LABEL_KEYS, marksBefore } from './marks'
 import { useNextAfterRating } from './useNextAfterRating'
 import { lastVisit, rememberVisit } from './lastVisit'
@@ -139,6 +141,7 @@ import { filterPhotos, mergeChanges, stackPairs, waitingLast } from './photoChan
 import ErrorBoundary from '../../components/ErrorBoundary'
 import { menuPlace, type MenuPlace } from '../../components/menuPlace'
 import { usePageMenu } from '../../components/pageMenu'
+import type { MenuItem } from '../../components/MenuEntries'
 import { useBack } from '../../shared/back'
 import { coversPhotos, isTyping, movesControl } from '../../shared/keyboard'
 import PhotoMenu from './PhotoMenu'
@@ -176,7 +179,7 @@ import { isDrawn } from './layers/layerState'
 import { useLocalEdits } from './layers/useLocalEdits'
 import { useTurnPhotos } from './useTurnPhotos'
 import { useRoomBesideAgent } from '../agent/agentSize'
-import { fitPanels, type Side } from './panelFit'
+import { fitGridSize, fitPanels, usePanelWidth, type Side } from './panelFit'
 import { useAgentChanges, useTellAgent } from '../agent/agentStore'
 import { AgentButton } from '../agent/Agent'
 import RatingReasons from '../ai/RatingReasons'
@@ -212,7 +215,8 @@ import { warmUpRenderer } from './worker/client'
 import { framingForPhoto, withoutGroup } from './perspective/framing'
 import { loadGeometry, useGeometryReady } from './perspective/geometry'
 import { useLineTool } from './perspective/useLineTool'
-import NoticeBar, { type Notice } from '../../components/NoticeBar'
+import NoticeBar from '../../components/NoticeBar'
+import type { EditNotice } from './analyzePhotos'
 import {
   hasWaitingMarks,
   queueEdits,
@@ -255,7 +259,7 @@ import {
   FolderMinusIcon,
 } from './components/icons'
 import ActionBar from '../../components/ActionBar'
-import ActiveFilters from '../../components/ActiveFilters'
+import ActiveFilters, { clearAndFocus } from '../../components/ActiveFilters'
 import EmptyState from '../../components/EmptyState'
 import { CloudIcon } from '../../shared/icons/CloudIcon'
 import NoConnection from '../../components/NoConnection'
@@ -306,7 +310,6 @@ const NOT_ALL_LOADED = t(
 const FULL_REFRESH_MS = 15_000
 const DETAIL_MIN_ZOOM = 1
 const DETAIL_MAX_ZOOM = 4
-const DETAIL_ZOOM_FACTOR = 1.2
 // Below these widths a side panel starts collapsed so the photo keeps enough room.
 const LEFT_PANEL_MIN_VIEWPORT = 1360
 const RIGHT_PANEL_MIN_VIEWPORT = 1180
@@ -624,11 +627,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const prevPhotosRef = useRef<Photo[]>([])
   const currentPhotoIdRef = useRef<string | null>(null)
   const [visit] = useState(() => (id ? lastVisit(id) : undefined))
+  // A link may point past the first page. Do not open a different photo while it loads.
   const [entry] = useState(
     () => location.state as { photo?: string; feedback?: ClientFilter } | null
   )
   const [desktopView, setDesktopView] = useState<'grid' | 'detail'>(
-    entry?.feedback ? 'grid' : (visit?.view ?? 'grid')
+    entry?.photo || entry?.feedback ? 'grid' : (visit?.view ?? 'grid')
   )
   const compactNav =
     (location.state as { workspace?: CompactNavState } | null)?.workspace ?? COMPACT_ROOT
@@ -678,9 +682,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     [compactNav.panel, compactNav.photoOpen, navigate, pushCompactNav]
   )
-  const [selecting, setSelecting] = useState(false)
-  // Select mode starts without a visible selection although one photo stays current.
-  const [selectionEmpty, setSelectionEmpty] = useState(true)
+  // Keep an explicit choice across layout changes. The current photo alone is not a choice.
+  const [selectionMode, setSelectionMode] = useState<'off' | 'empty' | 'selected'>('off')
+  // A phone can keep the grid in its navigation while a panel covers it.
+  const projectPanelShown = isMobileLayout && activeMobilePanel === 'project'
+  const gridShown = view === 'grid' && (!isMobileLayout || activeMobilePanel === 'photos')
+  const selectionBarShown = isMobileLayout && gridShown && selectionMode !== 'off'
+  useEffect(() => {
+    // Back on a phone can leave the desktop on the last detail view, hiding a new selection.
+    if (selectionBarShown) setDesktopView('grid')
+  }, [selectionBarShown])
   const [lastPlace, readPlaceRef] = useKeptView<GridPlace>(`project-${id}`)
   const gridPlaceRef = useRef<GridPlace>(lastPlace ?? newPlace())
   useEffect(() => {
@@ -711,7 +722,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const showFilmToolRef = useRef(() => {})
   const steps = useHistory<void>()
   const { push: pushStep, undo: undoStep, redo: redoStep } = steps
-  const [notice, setNotice] = useState<(Notice & { step?: HistoryItem<void> }) | null>(null)
+  const [notice, setNotice] = useState<EditNotice | null>(null)
   const closeNotice = useCallback(() => setNotice(null), [])
   const history = {
     ...steps,
@@ -1057,12 +1068,20 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     [pushStep, writeMarks]
   )
 
-  const leftWidthKey = 'workspace:left-width'
   const leftCollapsedKey = 'workspace:left-panel-collapsed'
-  const rightWidthKey = 'workspace:right-width'
   const rightCollapsedKey = 'workspace:right-panel-collapsed'
-  const [leftWidth, setLeftPanelWidth] = useState(LEFT_DEFAULT_WIDTH)
-  const [rightWidth, setRightPanelWidth] = useState(RIGHT_DEFAULT_WIDTH)
+  const [leftWidth, setLeftPanelWidth] = usePanelWidth(
+    'workspace:left-width',
+    LEFT_DEFAULT_WIDTH,
+    LEFT_MIN_WIDTH,
+    LEFT_MAX_WIDTH
+  )
+  const [rightWidth, setRightPanelWidth] = usePanelWidth(
+    'workspace:right-width',
+    RIGHT_DEFAULT_WIDTH,
+    RIGHT_MIN_WIDTH,
+    RIGHT_MAX_WIDTH
+  )
   const [leftCollapsed, storeLeftCollapsed] = useState(
     () => window.innerWidth < LEFT_PANEL_MIN_VIEWPORT
   )
@@ -1074,43 +1093,19 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   useEffect(() => {
     if (typeof window === 'undefined') return
-    const storedWidth = window.localStorage.getItem(leftWidthKey)
-    if (storedWidth) {
-      const parsed = Number(storedWidth)
-      if (Number.isFinite(parsed)) {
-        setLeftPanelWidth(clampNumber(parsed, LEFT_MIN_WIDTH, LEFT_MAX_WIDTH))
-      }
-    }
     const storedCollapsed = window.localStorage.getItem(leftCollapsedKey)
     if (storedCollapsed !== null) {
       storeLeftCollapsed(storedCollapsed === '1')
     }
-  }, [leftWidthKey, leftCollapsedKey])
+  }, [leftCollapsedKey])
 
   useEffect(() => {
     if (typeof window === 'undefined') return
-    const storedWidth = window.localStorage.getItem(rightWidthKey)
-    if (storedWidth) {
-      const parsed = Number(storedWidth)
-      if (Number.isFinite(parsed)) {
-        setRightPanelWidth(clampNumber(parsed, RIGHT_MIN_WIDTH, RIGHT_MAX_WIDTH))
-      }
-    }
     const storedCollapsed = window.localStorage.getItem(rightCollapsedKey)
     if (storedCollapsed !== null) {
       storeRightCollapsed(storedCollapsed === '1')
     }
-  }, [rightWidthKey, rightCollapsedKey])
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    window.localStorage.setItem(leftWidthKey, String(leftWidth))
-  }, [leftWidth, leftWidthKey])
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    window.localStorage.setItem(rightWidthKey, String(rightWidth))
-  }, [rightWidth, rightWidthKey])
+  }, [rightCollapsedKey])
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -1153,7 +1148,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (!event.altKey || coversPhotos()) return
+      // AltGr can produce the brackets themselves, including as Ctrl + Alt.
+      if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+      if (event.getModifierState('AltGraph') || isTyping(event.target) || coversPhotos()) return
       if (event.key === '[') {
         event.preventDefault()
         setLeftPanelCollapsed(true)
@@ -1172,7 +1169,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   const contentRef = useRef<HTMLDivElement | null>(null)
   const [contentNode, setContentNode] = useState<HTMLDivElement | null>(null)
-  const [contentW, setContentW] = useState(1200)
+  const [contentW, setContentW] = useState(0)
   const paginatorRef = useRef<HTMLDivElement | null>(null)
   const setContentRef = useCallback((node: HTMLDivElement | null) => {
     contentRef.current = node
@@ -1189,10 +1186,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }, [contentNode])
 
   const GAP = 12
-  const minThumbForSix = Math.max(96, Math.floor((contentW - (6 - 1) * GAP) / 6))
-  const [gridSize, setGridSizeState] = useState(Math.max(140, minThumbForSix))
-  useEffect(() => setGridSizeState((s) => Math.max(s, minThumbForSix)), [minThumbForSix])
-  const setGridSize = (n: number) => setGridSizeState(Math.max(n, minThumbForSix))
+  const [chosenGridSize, setGridSize] = useState<number | null>(null)
+  const { min: minThumbForSix, size: gridSize } = fitGridSize(
+    contentW,
+    GAP,
+    chosenGridSize,
+    roomBesideAgent !== null
+  )
 
   const handleLeftHandlePointerDown = useCallback(
     (event: React.PointerEvent<HTMLButtonElement>) => {
@@ -1246,48 +1246,31 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     [rightPanelCollapsed, rightPanelWidth]
   )
 
-  const handleLeftHandleKeyDown = useCallback(
-    (event: React.KeyboardEvent<HTMLButtonElement>) => {
-      if (event.key === 'ArrowLeft') {
-        if (leftPanelCollapsed) return
-        event.preventDefault()
-        setLeftPanelWidth((prev) => clampNumber(prev - RESIZE_STEP, LEFT_MIN_WIDTH, LEFT_MAX_WIDTH))
-      } else if (event.key === 'ArrowRight') {
-        event.preventDefault()
-        setLeftPanelCollapsed(false)
-        setLeftPanelWidth((prev) => clampNumber(prev + RESIZE_STEP, LEFT_MIN_WIDTH, LEFT_MAX_WIDTH))
-      } else if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault()
-        setLeftPanelCollapsed(!leftPanelCollapsed)
-      }
-    },
-    [leftPanelCollapsed, setLeftPanelCollapsed]
-  )
-
-  const handleRightHandleKeyDown = useCallback(
-    (event: React.KeyboardEvent<HTMLButtonElement>) => {
-      if (event.key === 'ArrowLeft') {
-        if (rightPanelCollapsed) return
-        event.preventDefault()
-        setRightPanelWidth((prev) =>
-          clampNumber(prev - RESIZE_STEP, RIGHT_MIN_WIDTH, RIGHT_MAX_WIDTH)
-        )
-      } else if (event.key === 'ArrowRight') {
-        event.preventDefault()
-        if (rightPanelCollapsed) {
-          setRightPanelCollapsed(false)
-          return
-        }
-        setRightPanelWidth((prev) =>
-          clampNumber(prev + RESIZE_STEP, RIGHT_MIN_WIDTH, RIGHT_MAX_WIDTH)
-        )
-      } else if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault()
-        setRightPanelCollapsed(!rightPanelCollapsed)
-      }
-    },
-    [rightPanelCollapsed, setRightPanelCollapsed]
-  )
+  const handlePanelKeyDown = (side: Side, event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return
+    const left = side === 'left'
+    const collapsed = left ? leftPanelCollapsed : rightPanelCollapsed
+    const setCollapsed = left ? setLeftPanelCollapsed : setRightPanelCollapsed
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      setCollapsed(!collapsed)
+      return
+    }
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    // Like a drag, moving the divider to the left widens the panel on the right.
+    const wider = left ? event.key === 'ArrowRight' : event.key === 'ArrowLeft'
+    if (collapsed) {
+      if (wider) setCollapsed(false)
+      return
+    }
+    const step = wider ? RESIZE_STEP : -RESIZE_STEP
+    if (left) {
+      setLeftPanelWidth((width) => clampNumber(width + step, LEFT_MIN_WIDTH, LEFT_MAX_WIDTH))
+    } else {
+      setRightPanelWidth((width) => clampNumber(width + step, RIGHT_MIN_WIDTH, RIGHT_MAX_WIDTH))
+    }
+  }
 
   const effectiveLeftWidth = leftPanelCollapsed ? LEFT_COLLAPSED_WIDTH : leftPanelWidth
   const effectiveRightWidth = rightPanelCollapsed ? RIGHT_COLLAPSED_WIDTH : rightPanelWidth
@@ -1313,11 +1296,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const needsFeedback = feedbackActive({ ...clientFilter, mine: undefined })
   const canCompare = useServerCan('client-feedback')
   const galleries = useFeedbackGalleries(id, canCompare === true)
-  const [awaitingPhoto, setAwaitingPhoto] = useState(entry?.feedback ? entry.photo : undefined)
+  const feedbackPhotoId = entry?.feedback ? entry.photo : undefined
+  const [awaitingPhoto, setAwaitingPhoto] = useState(feedbackPhotoId)
   const askedPhotoId = entry?.feedback
     ? awaitingPhoto
     : (location.state as { photo?: string } | null)?.photo
-  const wantedPhotoId = askedPhotoId && photoIdNow(askedPhotoId)
   const feedback = useQuery({
     queryKey: ['project-feedback', id],
     queryFn: ({ signal }) => fetchProjectFeedback(id!, signal),
@@ -1417,6 +1400,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const [onlyHere, setOnlyHere] = useState(false)
   const photosHere = usePhotosHere(onlyHere)
   useAllowedProject(id)
+  const filterButton = useRef<HTMLButtonElement>(null)
   const resetFilters = useCallback(() => {
     resetFinder()
     setMinStars(0)
@@ -1443,8 +1427,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   })
   const { matches, ranks } = finder
   const compared = useMemo(
-    () => filterByClient(displayPhotos, photos, feedback.data, clientFilter, entry?.photo),
-    [displayPhotos, photos, feedback.data, clientFilter, entry?.photo]
+    () => filterByClient(displayPhotos, photos, feedback.data, clientFilter, feedbackPhotoId),
+    [displayPhotos, photos, feedback.data, clientFilter, feedbackPhotoId]
   )
   const { positions: filePositions, hasWaiting, pairs } = photoById
   // Pairing hides files and pending imports move to the end. During the debounce
@@ -1576,12 +1560,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     () => selectedInOrder(visible, positions, selectedPhotoIds),
     [visible, positions, selectedPhotoIds]
   )
+  const hasPhotoTarget =
+    !projectPanelShown && (!isMobileLayout || !gridShown || selectionMode === 'selected')
+  const actionCount = hasPhotoTarget ? selectedPhotos.length : 0
   const selection = useMemo(() => describeSelection(selectedPhotos), [selectedPhotos])
 
   useEffect(() => {
     // Rejected photos may be hidden at once. Another photo must not take their place.
-    if (!selectedPhotos.length) setSelectionEmpty(true)
-  }, [selectedPhotos])
+    if (!visible.length) setSelectionMode('off')
+    else if (!selectedPhotos.length && selectionMode === 'selected') setSelectionMode('empty')
+  }, [visible.length, selectedPhotos.length, selectionMode])
 
   // Keys can come faster than the screen is drawn. They belong to the photo that was asked
   // for last, so the handlers read these instead of what was drawn.
@@ -1616,12 +1604,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   /** The photos a key applies to. */
   const keyTargets = useCallback(() => {
+    if (!hasPhotoTarget) return []
     const { list, positions } = visibleRef.current
     // What was just rejected may be hidden and still selected.
     const targets = selectedInOrder(list, positions, selectedRef.current)
+    if (gridShown || targets.length) return targets
     const open = list[requestedRef.current]
-    return targets.length ? targets : open ? [open] : []
-  }, [])
+    return open ? [open] : []
+  }, [gridShown, hasPhotoTarget])
 
   const [nextAfterRating, setNextAfterRating] = useNextAfterRating()
   /** Marks photos, and goes on to the next one if the user wants that. */
@@ -1672,7 +1662,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     if (photoId !== (inspected?.id ?? null) || (inspected && inspected.index !== current))
       setInspected(photoId ? { id: photoId, index: current } : null)
   }, [inspecting, comparingClients, inspected, current, visible])
-  // Another page may ask for a photo of this project.
+  // A filtered library can link to the JPEG alone while the project stacks the pair.
+  const linkedId = askedPhotoId && photoIdNow(askedPhotoId)
+  const wantedPhotoId =
+    linkedId && !entry?.feedback && stackPairsEnabled && !positions.has(linkedId)
+      ? (photoById.get(linkedId)?.stackPrimaryAssetId ?? linkedId)
+      : linkedId
   const shownWantedRef = useRef<string | null>(null)
   // It may lie below others.
   const wantedStack = wantedPhotoId && stacks.byPhoto.get(wantedPhotoId)?.cover_id
@@ -1683,7 +1678,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   useEffect(() => {
     if (!wantedPhotoId || shownWantedRef.current === location.key) return
     const index = positions.get(wantedPhotoId)
-    if (index === undefined) return
+    if (index === undefined) {
+      if (photoById.get(wantedPhotoId)?.rejected) setHideRejected(false)
+      return
+    }
     shownWantedRef.current = location.key
     currentPhotoIdRef.current = wantedPhotoId
     setCurrent(index)
@@ -1693,15 +1691,20 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       setAwaitingPhoto(undefined)
       if (isMobileLayout) pushCompactNav({ panel: 'details', photoOpen: true })
       else setRightPanelCollapsed(false)
+    } else if (isMobileLayout && !compactNav.photoOpen) {
+      // Back from a library link skips the grid.
+      pushCompactNav({ panel: 'photos', photoOpen: true }, true)
     }
   }, [
-    location.key,
-    positions,
-    wantedPhotoId,
+    compactNav.photoOpen,
     entry,
     isMobileLayout,
+    location.key,
+    photoById,
+    positions,
     pushCompactNav,
     setRightPanelCollapsed,
+    wantedPhotoId,
   ])
 
   const allSelectedVisible =
@@ -1912,6 +1915,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     gridRef.current?.show(to)
   }, [])
 
+  const toolOnPhoto = useRef(false)
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       const normalizedKey = event.key.length === 1 ? event.key.toLowerCase() : event.key
@@ -1934,21 +1938,33 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         return
       }
       if (isTyping(event.target)) return
-      // A slider or a choice that was reached with the Tab key keeps the keys that move it.
+      // A focused control keeps its own navigation keys.
       if (movesControl(event)) return
       if (event.metaKey || event.ctrlKey || event.altKey) return
       // Goes to the projects, on every page.
       if (event.shiftKey && normalizedKey === 'p') return
       // It has keys of its own, and hides the photos these would change.
-      if (coversPhotos()) return
+      if (coversPhotos() || projectPanelShown) return
       if (event.key === 'Escape') {
-        setPhotoOnly(false)
+        const selected = selectedRef.current
+        if (!isMobileLayout && gridRef.current && selected.size > 1) {
+          if (event.defaultPrevented || event.repeat) return
+          event.preventDefault()
+          // A Ctrl-click can leave the focus on a photo that was just deselected.
+          const { list } = visibleRef.current
+          const at = requestedRef.current
+          const keep =
+            list[at] && selected.has(list[at].id)
+              ? at
+              : list.findIndex(({ id }) => selected.has(id))
+          if (keep >= 0) goTo(keep)
+        } else setPhotoOnly(false)
         return
       }
       if (normalizedKey === 'q') {
         if (view === 'detail') {
           setActiveInspectorTab('quick-fix')
-        } else if (view === 'grid' && event.shiftKey) {
+        } else if (gridShown && event.shiftKey && hasPhotoTarget) {
           autoAdjustRef.current('all')
         }
         return
@@ -1962,6 +1978,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         return
       }
       if (normalizedKey === 'd') {
+        // Like Enter on a compact tile, open just this photo.
+        if (selectionBarShown) goTo(requestedRef.current, false)
         setView('detail')
         return
       }
@@ -1969,6 +1987,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         if (photoShown) setPhotoOnly((only) => !only)
         return
       }
+      // Ratings can also open the next photo. A handle or slider keeps its own keys.
+      if (toolOnPhoto.current) return
       if (normalizedKey === 'p') {
         paginatorRef.current?.focus({ preventScroll: true })
         markWithKey({ picked: true }, { picked: false })
@@ -2009,6 +2029,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       }
       const place = places[event.key]
       if (place === undefined) return
+      if (grid) setSelectionMode('selected')
       // The page would scroll as well.
       if (grid || event.key === 'Home' || event.key === 'End') event.preventDefault()
       if (event.shiftKey && grid) extendSelection(place)
@@ -2016,7 +2037,20 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [applyChanges, setView, markWithKey, extendSelection, goTo, photoShown])
+  }, [
+    applyChanges,
+    setView,
+    markWithKey,
+    extendSelection,
+    goTo,
+    photoShown,
+    isMobileLayout,
+    projectPanelShown,
+    selectionBarShown,
+    gridShown,
+    hasPhotoTarget,
+    view,
+  ])
 
   // Custom events vom Grid
   useEffect(() => {
@@ -2100,6 +2134,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     (idx: number, options?: GridSelectOptions) => {
       const photo = visible[idx]
       if (!photo) return
+      if (!isMobileLayout && gridShown) setSelectionMode('selected')
       const shouldSuppress = idx !== current
       suppressSelectionSyncRef.current = shouldSuppress
       setCurrent(idx)
@@ -2149,7 +2184,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         suppressSelectionSyncRef.current = false
       }
     },
-    [visible, positions, current]
+    [visible, positions, current, isMobileLayout, gridShown]
   )
   /** For everything that means all photos. Otherwise it would leave most of them out. */
   const allLoaded = useCallback(() => {
@@ -2163,22 +2198,22 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const selectAll = useCallback(() => {
     if (!visible.length || !allLoaded()) return
     setSelectedPhotoIds(new Set(positions.keys()))
-    setSelectionEmpty(false)
+    setSelectionMode('selected')
   }, [allLoaded, positions, visible])
   const toggleSelecting = () => {
-    if (selecting) handlePhotoSelect(current)
-    setSelecting(!selecting)
-    setSelectionEmpty(true)
+    if (selectionBarShown) handlePhotoSelect(current)
+    setSelectionMode(selectionBarShown ? 'off' : 'empty')
   }
-  useBack(selecting && view === 'grid' && activeMobilePanel === 'photos', toggleSelecting)
+  useBack(selectionBarShown, toggleSelecting)
+  useShortcuts({ escape: selectionBarShown ? toggleSelecting : undefined })
   const handleCompactSelect = (idx: number) => {
     const photo = visible[idx]
     if (!photo) return
-    if (selectionEmpty) {
+    if (selectionMode !== 'selected') {
       handlePhotoSelect(idx)
-      setSelectionEmpty(false)
+      setSelectionMode('selected')
     } else if (selectedPhotoIds.size === 1 && selectedPhotoIds.has(photo.id)) {
-      setSelectionEmpty(true)
+      setSelectionMode('empty')
     } else {
       handlePhotoSelect(idx, { ctrlKey: true })
     }
@@ -2559,17 +2594,21 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     (states: EditBatch) => inOrder(() => setQuickFixStates(states)),
     [inOrder, setQuickFixStates]
   )
+  // Browsing in detail view can leave the open photo outside the selection.
+  const editedPhotos = useMemo(() => {
+    if (!baseCurrentPhoto) return []
+    if (!applyToSelection || selectedPhotos.length < 2) return [baseCurrentPhoto]
+    return selectedPhotoIds.has(baseCurrentPhoto.id)
+      ? selectedPhotos
+      : [...selectedPhotos, baseCurrentPhoto]
+  }, [applyToSelection, baseCurrentPhoto, selectedPhotoIds, selectedPhotos])
   // Moving within a selection does not change the set of edit targets.
-  // Skip the open photo only when applying the change to the others.
-  const editTargets = useMemo(
+  const editedIds = useMemo(
     () =>
-      applyToSelection &&
-      currentAssetId &&
-      selectedPhotoIds.size > 1 &&
-      selectedPhotoIds.has(currentAssetId)
+      editedPhotos === selectedPhotos
         ? selectedPhotoIds
-        : new Set(currentAssetId ? [currentAssetId] : []),
-    [applyToSelection, currentAssetId, selectedPhotoIds]
+        : new Set(editedPhotos.map((photo) => photo.id)),
+    [editedPhotos, selectedPhotoIds, selectedPhotos]
   )
   /** The edits of photo `id` after the open one has changed from `before` to `after`. */
   const withChangeOfOpen = useCallback(
@@ -2598,18 +2637,18 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   /** The edits of a photo while a slider moves on the open one. */
   const editsTogetherWith = useCallback(
     (id: string, live: QuickFixState) => {
-      if (!currentAssetId || id === currentAssetId || !editTargets.has(id))
+      if (!currentAssetId || id === currentAssetId || !editedIds.has(id))
         return projectEdits.get(id)
       const before = projectEdits.get(currentAssetId)
       return withChangeOfOpen(id, before, live)
     },
-    [currentAssetId, editTargets, projectEdits, withChangeOfOpen]
+    [currentAssetId, editedIds, projectEdits, withChangeOfOpen]
   )
   const applyQuickFixChange = useCallback(
     (
       updater: (prev: QuickFixState) => QuickFixState,
       description?: string | ((before: QuickFixState) => string),
-      scope: 'changed' | 'everything' = 'changed'
+      scope: 'changed' | 'each' = 'changed'
     ) => {
       if (!currentAssetId || turningRef.current.has(currentAssetId)) return
       const before = projectEdits.get(currentAssetId)
@@ -2618,14 +2657,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       const undoStates = new EditBatch().add(currentAssetId, before)
       const redoStates = new EditBatch().add(currentAssetId, after)
       let changed = !areQuickFixStatesEqual(before, after)
-      for (const id of editTargets) {
+      for (const id of editedIds) {
         if (id === currentAssetId || turningRef.current.has(id)) continue
         const own = projectEdits.get(id)
-        // Only a reset changes everything.
-        const next =
-          scope === 'everything'
-            ? { ...cloneQuickFixState(after), film: own.film }
-            : withChangeOfOpen(id, before, after)
+        // A reset must keep each photo's own film development or masks.
+        const next = scope === 'each' ? updater(own) : withChangeOfOpen(id, before, after)
         const result = possibleEdits(photoById.get(id), own, next)
         changed ||= !areQuickFixStatesEqual(own, result)
         undoStates.add(id, own)
@@ -2647,7 +2683,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     [
       currentAssetId,
-      editTargets,
+      editedIds,
       photoById,
       pushStep,
       projectEdits,
@@ -2666,17 +2702,17 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     [applyQuickFixChange, photoRatio]
   )
   /** How many photos the tools change. */
-  const editedCount = editTargets.size || 1
-  const editedHaveEdits = useMemo(() => {
-    for (const photoId of editTargets) if (projectEdits.hasEdits(photoId)) return true
+  const editedCount = editedPhotos.length
+  const editedPhotosHaveEdits = useMemo(() => {
+    for (const photoId of editedIds) if (projectEdits.hasEdits(photoId)) return true
     return false
-  }, [editTargets, projectEdits])
+  }, [editedIds, projectEdits])
   const handleQuickFixGlobalReset = useCallback(() => {
     const step = applyQuickFixChange(
       // Otherwise a negative would be all that is left.
       (prev) => ({ ...createDefaultQuickFixState(), film: prev.film }),
       t('Reset all edits'),
-      'everything'
+      'each'
     )
     if (step)
       setNotice({
@@ -2728,15 +2764,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   /** Each photo keeps its own crop and geometry. */
   const mirrorOpenPhoto = useCallback(
     (axis: MirrorAxis) => {
-      if (!currentAssetId) return
-      const all = applyToSelection && selectedPhotoIds.has(currentAssetId)
-      transferEdits(
-        all ? selectedPhotoIds : [currentAssetId],
-        axis === 'horizontal' ? t('Mirror') : t('Flip'),
-        (own) => mirrorEdits(own, axis)
+      transferEdits(editedIds, axis === 'horizontal' ? t('Mirror') : t('Flip'), (own) =>
+        mirrorEdits(own, axis)
       )
     },
-    [applyToSelection, currentAssetId, selectedPhotoIds, transferEdits]
+    [editedIds, transferEdits]
   )
   /** Gives photos the edits of another one. Crop and geometry stay their own. */
   const transferLook = useCallback(
@@ -2768,16 +2800,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     : undefined
   const autoAdjustOpenPhoto = useCallback(
     (action: QuickFixAction) => {
-      if (!currentAssetId) return
-      const all = applyToSelection && selectedPhotoIds.has(currentAssetId)
-      const chosen = all ? Array.from(selectedPhotoIds) : [currentAssetId]
       autoAdjust(
-        chosen.filter((photoId) => !photoById.get(photoId)?.onPhone),
+        editedPhotos.filter(({ onPhone }) => !onPhone).map((photo) => photo.id),
         action,
         true
       )
     },
-    [applyToSelection, autoAdjust, currentAssetId, photoById, selectedPhotoIds]
+    [autoAdjust, editedPhotos]
   )
   const analyze = useCallback(
     (ids: string[], kind: FilmKind | null) => analyzeFilm(projectId as string, ids, kind),
@@ -2792,10 +2821,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     pushStep,
   })
   const developOpenPhoto = (kind: FilmKind | null, part?: FilmPart) => {
-    if (!currentAssetId) return
-    const all = applyToSelection && selectedPhotoIds.has(currentAssetId)
-    const chosen = selectedPhotos.filter(({ type, onPhone }) => type !== 'VIDEO' && !onPhone)
-    develop(all ? chosen.map((photo) => photo.id) : [currentAssetId], kind, part)
+    const chosen = editedPhotos.filter(({ type, onPhone }) => type !== 'VIDEO' && !onPhone)
+    develop(
+      chosen.map((photo) => photo.id),
+      kind,
+      part
+    )
   }
   const currentFilm = currentQuickFixState?.film
   // A development can be changed and removed, even if the tools for film are hidden.
@@ -2860,10 +2891,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }
   const handleApplyLook = useCallback(
     (look: Look | null) => {
-      if (!currentAssetId) return
-      const ids = applyToSelection ? [currentAssetId, ...selectedPhotoIds] : [currentAssetId]
       const isRaw = (id: string) => photoById.get(id)?.type === 'RAW'
-      if (look && onlySetsProfile(look) && !ids.some(isRaw)) {
+      const hasRaw = editedPhotos.some((photo) => photo.type === 'RAW')
+      if (look && onlySetsProfile(look) && !hasRaw) {
         setNotice({
           message: t('“{name}” only has a camera profile, which changes nothing but RAW photos.', {
             name: look.name,
@@ -2872,17 +2902,17 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         return
       }
       const { changed, step } = transferEdits(
-        new Set(ids),
+        editedIds,
         look ? t('Look “{name}”', { name: look.name }) : t('Remove look'),
         (own, id) => applyLook(own, look, isRaw(id))
       )
-      if (changed && look && setsProfile(look) && ids.some(isRaw))
+      if (changed && look && setsProfile(look) && hasRaw)
         setNotice({
           message: t('“{name}” also set the camera profile in “Develop”.', { name: look.name }),
           step,
         })
     },
-    [applyToSelection, currentAssetId, photoById, selectedPhotoIds, transferEdits]
+    [editedIds, editedPhotos, photoById, transferEdits]
   )
   /** Brings back all edits of the open photo, with its crop. */
   const applyVersion = useCallback(
@@ -2923,16 +2953,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const uprightSelection = () => turnUpright(selectedPhotos.map((photo) => fileIdsOf([photo])))
   const turnOpenPhoto = useCallback(
     (quarters: 1 | 3) => {
-      const chosen =
-        applyToSelection && selectedPhotos.length
-          ? selectedPhotos
-          : baseCurrentPhoto
-            ? [baseCurrentPhoto]
-            : []
-      const list = chosen.filter(({ onPhone }) => !onPhone)
+      const list = editedPhotos.filter(({ onPhone }) => !onPhone)
       turn(fileIdsOf(list), quarters, list.length)
     },
-    [applyToSelection, baseCurrentPhoto, fileIdsOf, selectedPhotos, turn]
+    [editedPhotos, fileIdsOf, turn]
   )
   /**
    * Takes photos out of the project, or out of all of them, which one step takes back.
@@ -2957,34 +2981,54 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         predicate: ({ queryKey }) => /^(imagehub-|projects$|trash$)/.test(String(queryKey[0])),
       })
     }
-    const remove = async () => {
-      const gone = new Set(ids)
-      setPhotos((prev) => prev.filter((photo) => !gone.has(photo.id)))
-      setSelectionEmpty(true)
+    const apply = async (removing: boolean): Promise<boolean> => {
+      if (removing) {
+        const gone = new Set(ids)
+        setPhotos((prev) => prev.filter((photo) => !gone.has(photo.id)))
+        setSelectionMode((mode) => (mode === 'selected' ? 'empty' : mode))
+      }
       try {
         // Edits that are not saved yet belong to the photos in case they come back.
-        await sendNow()
-        await (target === 'trash' ? moveToTrash(ids) : removeFromProject(from, ids))
+        if (removing) await sendNow()
+        const action =
+          target === 'trash'
+            ? removing
+              ? moveToTrash(ids)
+              : restoreFromTrash(ids)
+            : removing
+              ? removeFromProject(from, ids)
+              : restoreToProject(from, ids)
+        const { changed } = await action
         await refreshAssets()
         refreshOthers()
-        return true
+        if (changed === ids.length) return true
+        steps.discard(step)
+        setNotice({
+          message:
+            target === 'trash'
+              ? t('The list changed. Check the library and trash.')
+              : t('The list changed. Check the project and library.'),
+          failed: true,
+        })
       } catch (error) {
-        await fail(error)
-        return false
-      }
-    }
-    const restore = async () => {
-      try {
-        await (target === 'trash' ? restoreFromTrash(ids) : restoreToProject(from, ids))
-        await refreshAssets()
-        refreshOthers()
-      } catch (error) {
+        steps.discard(step)
         await fail(error)
       }
+      return false
     }
-    const step = { description: t('Remove photos'), undo: restore, redo: () => void remove() }
+    // A quick Undo waits for the exact selection to be confirmed. If any
+    // request was partial, no later step may act on the original list.
+    const queue = (removing: boolean) => {
+      pending = pending.then((complete) => complete && apply(removing))
+    }
+    const step = {
+      description: t('Remove photos'),
+      undo: () => queue(false),
+      redo: () => queue(true),
+    }
     pushStep(step)
-    return { notice: { message, step }, removed: remove() }
+    let pending = apply(true)
+    return { notice: { message, step }, removed: pending }
   }
   /** Takes the selected photos out of the project, or out of all of them. */
   const handleRemovePhotos = (target: 'project' | 'trash') => {
@@ -3253,7 +3297,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onLive: handleLiveQuickFixChange,
     onNotice: noticeOfStep,
   })
-  const editing = isMobileLayout ? activeMobilePanel === 'edit' : activeInspectorTab !== 'details'
+  const editing =
+    !photoOnlyWanted &&
+    (isMobileLayout
+      ? activeMobilePanel === 'edit'
+      : !rightPanelCollapsed && activeInspectorTab === 'quick-fix')
   /** B, E and M belong to the mask of the chosen layer. */
   const layerKeys = photoInWork && editing && Boolean(local.layer)
   useLayerKeys({
@@ -3284,43 +3332,33 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
   })
   const closeLines = lineTool?.active ? lineTool.close : null
+  useLayoutEffect(() => {
+    toolOnPhoto.current = cropping || (toolPossible && Boolean(localTool || closeLines))
+  }, [cropping, toolPossible, localTool, closeLines])
   // Handles and brushes need the photo itself. Without the edits, nobody could end the tool, and
   // it would open the photo again and again.
   useEffect(() => {
     if (localTool && editing) setView('detail')
   }, [editing, localTool, setView])
   useEffect(() => (toolPossible ? endLocalTool : undefined), [endLocalTool, toolPossible])
+  const leaveTool = cropping
+    ? cancelCrop
+    : (closeLines ?? (toolPossible && localTool ? leaveLocalTool : null))
   useEffect(() => {
-    if (!(localTool || closeLines) || !toolPossible) return
+    if (!leaveTool) return
+    // Let fields, menus and the crop frame handle their own keys before the tool,
+    // then keep the same press from reaching the photo shortcuts on window.
     const handleKeyDown = (event: KeyboardEvent) => {
-      const target = event.target instanceof HTMLElement ? event.target : null
-      if (event.key !== 'Escape' || target?.closest('[role="dialog"], input[type="text"]')) return
-      if (closeLines) closeLines()
-      else leaveLocalTool()
-      event.stopImmediatePropagation()
+      if (!cropping && event.key !== 'Escape') return
+      if (event.defaultPrevented || isTyping(event.target) || coversPhotos()) return
+      if (event.key === 'Escape') leaveTool()
+      else if (event.key === 'Enter' && !(event.target instanceof HTMLButtonElement)) confirmCrop()
+      event.stopPropagation()
     }
-    window.addEventListener('keydown', handleKeyDown, { capture: true })
-    return () => window.removeEventListener('keydown', handleKeyDown, { capture: true })
-  }, [closeLines, localTool, toolPossible, leaveLocalTool])
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [leaveTool, confirmCrop, cropping])
   useBack(Boolean(localTool) && toolPossible, leaveLocalTool)
-
-  useEffect(() => {
-    if (!cropping) return
-    // The shortcuts of the workspace would leave the photo. Stopping the event
-    // does not affect what the browser does with it, such as pressing a button.
-    const handleKeyDown = (event: KeyboardEvent) => {
-      const target = event.target instanceof HTMLElement ? event.target : null
-      const typing = target?.matches('textarea, input:not([type="range"], [type="checkbox"])')
-      if (typing || target?.closest('[role="dialog"]')) return
-      // The frame handles its arrow keys itself.
-      if (event.key.startsWith('Arrow') && target?.closest('[data-testid="crop-frame"]')) return
-      if (event.key === 'Escape') cancelCrop()
-      if (event.key === 'Enter' && !target?.matches('button')) confirmCrop()
-      event.stopImmediatePropagation()
-    }
-    window.addEventListener('keydown', handleKeyDown, { capture: true })
-    return () => window.removeEventListener('keydown', handleKeyDown, { capture: true })
-  }, [cancelCrop, confirmCrop, cropping])
   useBack(cropping, cancelCrop)
   const startCropWith = useCallback(
     (draft: CropDraft) => {
@@ -3415,6 +3453,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setNotice({ message: t('{value} calibrated.', { value: countLabel(ids.length) }) })
   }
   const openOnPhone = Boolean(currentPhoto?.onPhone)
+  const canTurnEdited = canDo('turn', {
+    on_phone: openOnPhone || (editedCount > 1 && selection.hasLocal),
+  })
   const blockedEdits =
     openOnPhone && !canEditOnPhone()
       ? needsServer()
@@ -3435,7 +3476,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       crop: cropInPanel,
       lines: lineTool ?? undefined,
       photoRatio,
-      onTurn: openOnPhone ? undefined : turnOpenPhoto,
+      onTurn: canTurnEdited ? turnOpenPhoto : undefined,
       onMirror: mirrorOpenPhoto,
       onAuto: openOnPhone ? undefined : autoAdjustOpenPhoto,
       cropping,
@@ -3445,7 +3486,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       onQuickFixGroupReset: handleQuickFixGroupReset,
       onQuickFixGlobalReset: handleQuickFixGlobalReset,
       editedCount,
-      canReset: editedHaveEdits,
+      canReset: editedPhotosHaveEdits,
       onApplyLook: handleApplyLook,
       onNotify: notifyMessage,
       onUseChart: readChart,
@@ -3461,6 +3502,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     }),
     [
       applyQuickFixChange,
+      canTurnEdited,
       autoAdjustOpenPhoto,
       blockedEdits,
       cropping,
@@ -3468,7 +3510,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       openOnPhone,
       currentQuickFixState,
       editedCount,
-      editedHaveEdits,
+      editedPhotosHaveEdits,
       filmAsked,
       filmOffered,
       scanned,
@@ -3516,11 +3558,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }, [assetDetailError])
 
   const hasAny = photos.length > 0
-  // On phones the current photo is only a visible target once it is open or picked.
-  const actionCount =
-    isMobileLayout && view === 'grid' && activeMobilePanel === 'photos' && selectionEmpty
-      ? 0
-      : selectedPhotoIds.size
   // A video has no edited picture that could be drawn, but can be in a film.
   const composedPhotos = actionCount > 1 ? selectedPhotos : visible.slice(current, current + 1)
   const hasSocialPhoto =
@@ -3614,9 +3651,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const slideshow = (location.state as { slideshow?: { ids: string[] | null } } | null)?.slideshow
   const slides = slideshow?.ids
     ? slideshow.ids.flatMap((photoId) => photoById.get(photoIdNow(photoId)) ?? [])
-    : visible
+    : results
   const startSlideshow =
-    visible.length && !cropping
+    results.length && !cropping
       ? () =>
           navigate(
             { pathname: location.pathname, search: location.search },
@@ -3739,6 +3776,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const acting = actionCount > 0 && !cropping
   const canChangeDetails = acting && possibleForSelection('details')
   const turnChosen = acting && possibleForSelection('turn') ? turnSelection : undefined
+  const photoOnly = photoOnlyWanted && Boolean(currentPhoto) && !cropping
+  const editorShown = !photoOnly && editing
+  // R is printed on the buttons in Edit. The selection menus keep their own targets.
+  const turnInEditor =
+    editorShown && (isMobileLayout || !rightPanelCollapsed) && currentPhoto?.type !== 'VIDEO'
   const removeChosen =
     acting && possibleForSelection('remove-from-project') ? handleRemovePhotos : undefined
   const serverSelection = selection.serverIds.length > 0
@@ -3749,16 +3791,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   // On a computer, one photo is always selected. A gallery is meant for several.
   const sharedPhotos = actionCount > 1 ? selectedPhotos : results
   useEditShortcuts({
-    onSelectAll: view === 'grid' ? selectAll : undefined,
+    onSelectAll: gridShown ? selectAll : undefined,
     onCopy: copyEdits,
     onPaste: paste,
     onPasteChosen: choosePaste,
-    onRemove: removeChosen && (() => removeChosen('project')),
+    onRemove: removeChosen && !leaveTool ? () => removeChosen('project') : undefined,
     onCompare: comparable ? setComparing : undefined,
     onSplit: comparable ? () => setSplit((prev) => !prev) : undefined,
     onHistogram: aidsOffered ? () => toggleAid(histogramAid) : undefined,
     onClipping: aidsOffered && aids[histogramAid] ? () => toggleAid('clipping') : undefined,
-    onTurn: turnChosen,
+    onTurn: cropping ? undefined : turnInEditor ? quickFixControls.onTurn : turnChosen,
     onCompareSelected: compareSelected,
     onSlideshow: startSlideshow,
     onStack: stackActions.onStack,
@@ -3779,17 +3821,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     const chosen = selectedPhotoIds.has(photo.id)
     if (isMobileLayout && view === 'grid') {
       // Without this mode, nothing would show which photo is chosen.
-      setSelecting(true)
-      setSelectionEmpty(false)
-      if (selecting && !selectionEmpty) {
+      setSelectionMode('selected')
+      if (selectionMode === 'selected') {
         if (!chosen) handlePhotoSelect(idx, { ctrlKey: true })
       } else handlePhotoSelect(idx)
-      // With a finger, the bar at the bottom has the actions.
-      if (place.touch) return
     } else if (!chosen) handlePhotoSelect(idx)
+    // Holding a finger selects in the grid, even on a wide touch screen.
+    if (view === 'grid' && place.touch) return
     setMenuAt(place)
   }
-  usePageMenu([
+  const pageItems: MenuItem[] = [
     ...(hasAny
       ? [
           view === 'grid'
@@ -3831,11 +3872,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       : []),
     {
       key: 'import',
-      label: t('Import photos'),
+      label: t('Import photos into this project'),
       icon: <ImportIcon className="h-5 w-5" />,
       onSelect: () => setImportOpen(true),
     },
-  ])
+  ]
+  usePageMenu(pageItems, {
+    filmOffered: filmOffered && Boolean(currentPhoto) && !openOnPhone && !cropping,
+  })
 
   const requests = useClientRequests(
     awaitingPhoto ? null : currentPhoto,
@@ -3848,13 +3892,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       } else if (activeMobilePanel === 'photos') selectMobilePanel('details')
     },
     clientFilter,
-    Boolean(entry?.feedback && entry.photo)
+    Boolean(feedbackPhotoId)
   )
-  const photoOnly = photoOnlyWanted && Boolean(currentPhoto) && !cropping
-  const editorShown =
-    !photoOnly && (isMobileLayout ? activeMobilePanel === 'edit' : activeInspectorTab !== 'details')
   const cropsInPanel = isMobileLayout || !(rightPanelCollapsed || activeInspectorTab === 'details')
-  const localShown = editorShown && !cropping && !comparing
+  const localShown = editing && !cropping && !comparing
   const renderDetailView = (showFilmstrip: boolean) => (
     <div className="relative h-full">
       {photoOnly || cropping || !currentPhoto ? null : (
@@ -3876,11 +3917,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         selectedIds={selectedPhotoIds}
         onSelect={handlePhotoSelect}
         onMenu={openPhotoMenu}
-        paginatorRef={paginatorRef}
         zoom={detailZoom}
         minZoom={DETAIL_MIN_ZOOM}
         maxZoom={DETAIL_MAX_ZOOM}
-        zoomStep={DETAIL_ZOOM_FACTOR}
         local={localShown ? local : null}
         lines={localShown ? lineTool : null}
         photoRatio={currentDetailAspectRatio}
@@ -3890,7 +3929,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         // The edge of the film is outside of the crop, but black is taken from it.
         uncropped={localShown && localTool?.type === 'film'}
         savedStateOf={savedEditsOf}
-        editing={editorShown}
+        editing={editing}
         onZoomChange={setDetailZoom}
         enableSwipeNavigation={isMobileLayout}
         compact={isMobileLayout}
@@ -3977,15 +4016,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         : activeMobilePanel === 'details'
           ? 'details'
           : null
-  const rollOfSelection = applyToSelection && selectedPhotos.length > 1
-  const roll = rollOfSelection ? selectedPhotos : results
+  const rollOfSelection = editedCount > 1
+  const roll = rollOfSelection ? editedPhotos : results
   const filmTargets = useMemo(() => filmRoll(roll, projectEdits), [roll, projectEdits])
   const filmTool: FilmToolProps | null =
     filmOffered && !openOnPhone
       ? {
           state: currentPhoto ? currentQuickFixState : null,
           source: localUrl ?? null,
-          selectionCount: selectedPhotos.length,
+          selectionCount: editedCount,
           forSelection: applyToSelection,
           busy: Boolean(developing),
           onDevelop: developOpenPhoto,
@@ -3997,7 +4036,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           cropping,
           countOthers: () => {
             if (!currentFilm || !currentAssetId) return 0
-            const included = rollOfSelection ? selectedPhotoIds.has(currentAssetId) : !held
+            const included = rollOfSelection || !held
             return filmTargets.count(currentFilm.kind) - (included ? 1 : 0)
           },
           onUseForOthers: () => {
@@ -4070,14 +4109,28 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       onLiveQuickFixChange={handleLiveQuickFixChange}
     />
   )
-  const selectionBarShown = selecting && view === 'grid' && activeMobilePanel === 'photos'
+  const photoOpen = Boolean(currentPhoto && (photoShown || photoPanel))
+  const usingPhotoTool = Boolean(cropping || localTool || lineTool?.active)
+  const photoSteps = useMemo(
+    () =>
+      photoOpen ? (
+        <PhotoSteps
+          ref={paginatorRef}
+          index={current}
+          count={visible.length}
+          onChange={goTo}
+          resting={usingPhotoTool}
+        />
+      ) : null,
+    [photoOpen, current, visible.length, goTo, usingPhotoTool]
+  )
   const photoPosition =
-    finder.meaning.unanswered || pendingFeedback
+    finder.meaning.unanswered || pendingFeedback || !visible.length
       ? ''
       : held
         ? count(results.length, '{n} match left', '{n} matches left')
         : [
-            view === 'grid' && actionCount !== 1
+            isMobileLayout && view === 'grid' && actionCount !== 1
               ? t('{actionCount} of {length}{soFar} selected', {
                   actionCount,
                   length: visible.length,
@@ -4120,6 +4173,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onToProject: acting ? askForProject : undefined,
     onRemove: removeChosen,
     onTurn: turnChosen,
+    turnInEditor,
     onUpright: turnChosen && uprightSelection,
     onChangeDate: canChangeDetails ? () => askForDate(selectedPhotos) : undefined,
     onChangePlace: canChangeDetails ? () => askForPlace(selectedPhotos) : undefined,
@@ -4158,13 +4212,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         suggested={withSuggestion([currentPhoto]).length}
         suggestsDelete={Boolean(canDiscard) && openDiscard(currentPhoto)}
         onUseSuggestion={() => acceptAiRatings([currentPhoto])}
-        position={photoPosition}
+        position={isMobileLayout ? undefined : photoPosition}
+        photoSteps={isMobileLayout ? undefined : photoSteps}
         photoActions={isMobileLayout ? undefined : photoActions}
         onChange={(patch) => mark(resolveActionTargetIds(currentPhoto.id), patch)}
       />
     ) : (
       <CullingBar
         value={marks}
+        showSelection
         disabled={!actionCount}
         suggested={suggested}
         onUseSuggestion={() => acceptAiRatings(selectedPhotos)}
@@ -4235,7 +4291,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           <EmptyState
             icon={<ImportIcon />}
             title={t('No photos in this project yet')}
-            action={{ label: t('Import photos'), onSelect: () => setImportOpen(true) }}
+            secondAction={{
+              label: t('Import photos into this project'),
+              onSelect: () => setImportOpen(true),
+            }}
           >
             {t('Import photos from this device, or add some from your library.')}
           </EmptyState>
@@ -4250,10 +4309,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     ) : visible.length === 0 ? (
       <div className="flex h-full flex-col">
         {savingRow}
-        <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-6">
+        <div className="flex min-h-0 flex-1 flex-col overflow-auto">
           <NoResults
             incomplete={!photosComplete}
-            onReset={resetFilters}
+            onReset={() => clearAndFocus(filterButton, resetFilters)}
             onSearchMeaning={
               finder.meaning.available && !finder.meaning.active ? finder.meaning.ask : undefined
             }
@@ -4276,7 +4335,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             size={gridSize}
             gap={GAP}
             compact={isMobileLayout}
-            selecting={isMobileLayout && selecting}
+            selecting={selectionBarShown}
             onOpen={(idx) => {
               if (isMobileLayout) handlePhotoSelect(idx)
               else setCurrent(idx)
@@ -4284,7 +4343,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             }}
             onSelect={isMobileLayout ? handleCompactSelect : handlePhotoSelect}
             onMenu={openPhotoMenu}
-            selectedIds={isMobileLayout && selectionEmpty ? undefined : selectedPhotoIds}
+            selectedIds={actionCount ? selectedPhotoIds : undefined}
             onToggleStack={toggleStack}
             assetId={currentAssetId}
             savedOf={savedEditsOf}
@@ -4302,15 +4361,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   return (
     <WorkspaceContexts suggestions={suggestions} filmEdits={filmEdits} filmTool={filmTool}>
       <div
-        className={`app-screen flex flex-col overflow-hidden text-[var(--text,#1F1E1B)] ${photoOnly ? 'app-screen--photo bg-black' : 'bg-[var(--surface-placeholder,#F3EBDD)]'}`}
+        className={`app-screen flex flex-col overflow-hidden text-text ${photoOnly ? 'app-screen--photo bg-photo-fullscreen' : 'bg-(--surface-placeholder)'}`}
       >
         {photoOnly ? null : (
           <TopBar
-            photoPosition={
-              photoPanel || (isMobileLayout && view === 'detail' && currentPhoto)
-                ? photoPosition
-                : undefined
-            }
+            photoPosition={isMobileLayout && photoOpen ? photoPosition : undefined}
+            photoSteps={isMobileLayout ? photoSteps : undefined}
             projectName={projectName}
             onBack={goBack}
             onRename={handleRename}
@@ -4323,6 +4379,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             onGridSizeChange={setGridSize}
             filters={filterControls}
             filterCount={currentFilters.length}
+            filterButtonRef={filterButton}
             onResetFilters={resetFilters}
             resetInHeader={isShortLayout}
             stackPairsEnabled={stackPairsEnabled}
@@ -4330,6 +4387,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             stackTogglePending={stackToggleMutation.isPending}
             nextAfterRating={nextAfterRating}
             onNextAfterRatingChange={setNextAfterRating}
+            onOpenImport={() => setImportOpen(true)}
             onOpenExport={() => setExportDialogOpen(true)}
             keepOnPhone={keepOnPhone}
             onPhonePhotos={backup?.rules && id ? () => setPhoneRuleOpen(true) : undefined}
@@ -4344,6 +4402,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             {...photoActions}
             actionsInBar={selectionBarShown}
             layout={isMobileLayout ? 'mobile' : 'desktop'}
+            backDestination={entry?.feedback ? t('Gallery') : undefined}
             backLabel={
               !isMobileLayout || compactAtRoot
                 ? entry?.feedback
@@ -4387,6 +4446,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             onClose={closeNotice}
             // Only while nothing else was done, which undo would take back instead.
             onUndo={notice.step && notice.step === history.last ? history.undo : undefined}
+            second={notice.retry ? { label: t('Try again'), onSelect: notice.retry } : undefined}
           />
         ) : null}
         {needsFeedback && feedbackError ? (
@@ -4478,7 +4538,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         {isMobileLayout ? (
           <div className={`safe-x flex min-h-0 flex-1 ${isShortLayout ? '' : 'flex-col'}`}>
             {isShortLayout ? mobileNav : null}
-            <main className="min-h-0 min-w-0 flex-1 overflow-hidden bg-[var(--surface,#FFFFFF)]">
+            <main className="min-h-0 min-w-0 flex-1 overflow-hidden bg-surface">
               {activeMobilePanel === 'project' ? (
                 <div className="h-full overflow-y-auto">
                   <Sidebar
@@ -4492,7 +4552,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                     onProjectOverviewChange={handleProjectInfoChange}
                     projectOverviewPending={projectInfoMutation.isPending}
                     projectOverviewError={projectInfoErrorMessage}
-                    onOpenImport={() => setImportOpen(true)}
                     drafts={drafts}
                     onSelectDate={handleDateSelect}
                     selectedDateKey={selectedDateKey}
@@ -4510,8 +4569,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                   <div
                     className={
                       isShortLayout
-                        ? 'w-[min(46%,380px)] flex-shrink-0 border-l border-[var(--border,#E1D3B9)]'
-                        : 'min-h-0 flex-1 border-t border-[var(--border,#E1D3B9)]'
+                        ? 'w-[min(46%,380px)] flex-shrink-0 border-l border-border'
+                        : 'min-h-0 flex-1 border-t border-border'
                     }
                   >
                     {renderMobileInspector(photoPanel)}
@@ -4521,6 +4580,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 <div className="flex h-full flex-col">
                   {view === 'grid' && !isShortLayout ? (
                     <ActiveFilters
+                      triggerRef={filterButton}
                       filters={currentFilters}
                       summary={filterSummary}
                       onClear={resetFilters}
@@ -4542,12 +4602,19 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                         soFar={soFar}
                         hiddenRejects={hiddenRejects}
                         onShowRejects={showRejects}
-                        selecting={selecting}
-                        selectedCount={selectionEmpty ? 0 : selectedPhotoIds.size}
+                        selecting={selectionBarShown}
+                        selectedCount={actionCount}
                         onToggleSelecting={toggleSelecting}
                         onSelectAll={selectAll}
-                        onCompare={selecting ? compareSelected : undefined}
-                        onImport={() => setImportOpen(true)}
+                        onCompare={selectionBarShown ? compareSelected : undefined}
+                        filters={
+                          <PhoneFilters
+                            triggerRef={filterButton}
+                            controls={filterControls}
+                            count={currentFilters.length}
+                            onReset={resetFilters}
+                          />
+                        }
                       />
                       <SortProblem finder={finder} />
                     </>
@@ -4562,7 +4629,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             {isShortLayout ? null : mobileNav}
           </div>
         ) : (
-          <div
+          <main
             className="flex-1 min-h-0 grid overflow-hidden"
             style={{
               gridTemplateColumns: photoOnly
@@ -4582,7 +4649,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 onProjectOverviewChange={handleProjectInfoChange}
                 projectOverviewPending={projectInfoMutation.isPending}
                 projectOverviewError={projectInfoErrorMessage}
-                onOpenImport={() => setImportOpen(true)}
                 drafts={drafts}
                 onSelectDate={handleDateSelect}
                 selectedDateKey={selectedDateKey}
@@ -4607,25 +4673,18 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 }
                 aria-label={t('Resize Project Overview panel')}
                 tabIndex={0}
-                className="group flex h-full w-full cursor-col-resize items-center justify-center border-x border-[var(--border,#EDE1C6)] bg-[var(--sand-50,#FBF7EF)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                className="panel-resizer"
                 onPointerDown={handleLeftHandlePointerDown}
-                onKeyDown={handleLeftHandleKeyDown}
+                onKeyDown={(event) => handlePanelKeyDown('left', event)}
                 onDoubleClick={() => setLeftPanelCollapsed(!leftPanelCollapsed)}
-              >
-                <span
-                  className="h-10 w-[2px] rounded-full bg-[var(--border,#EDE1C6)] transition-colors group-hover:bg-[var(--text-muted,#6B645B)]"
-                  aria-hidden="true"
-                />
-              </button>
+              />
             )}
 
-            <main
-              ref={setContentRef}
-              className="relative flex min-h-0 min-w-0 flex-col bg-[var(--surface,#FFFFFF)]"
-            >
+            <div ref={setContentRef} className="relative flex min-h-0 min-w-0 flex-col bg-surface">
               {photoOnly ? null : (
                 <div inert={cropping} className={`shrink-0 ${cropping ? 'opacity-40' : ''}`}>
                   <ActiveFilters
+                    triggerRef={filterButton}
                     filters={currentFilters}
                     summary={filterSummary}
                     onClear={resetFilters}
@@ -4674,7 +4733,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                   {cullingBar}
                 </div>
               ) : null}
-            </main>
+            </div>
 
             {photoOnly ? null : (
               <button
@@ -4691,16 +4750,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 }
                 aria-label={t('Resize photo panel')}
                 tabIndex={0}
-                className="group flex h-full w-full cursor-col-resize items-center justify-center border-x border-[var(--border,#EDE1C6)] bg-[var(--sand-50,#FBF7EF)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                className="panel-resizer"
                 onPointerDown={handleRightHandlePointerDown}
-                onKeyDown={handleRightHandleKeyDown}
+                onKeyDown={(event) => handlePanelKeyDown('right', event)}
                 onDoubleClick={() => setRightPanelCollapsed(!rightPanelCollapsed)}
-              >
-                <span
-                  className="h-10 w-[2px] rounded-full bg-[var(--border,#EDE1C6)] transition-colors group-hover:bg-[var(--text-muted,#6B645B)]"
-                  aria-hidden="true"
-                />
-              </button>
+              />
             )}
 
             {photoOnly ? null : (
@@ -4737,7 +4791,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 onLiveQuickFixChange={handleLiveQuickFixChange}
               />
             )}
-          </div>
+          </main>
         )}
 
         {menuAt && selectedPhotos.length ? (
@@ -4755,6 +4809,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               onPasteEdits: onlyVideos ? undefined : paste,
               onPasteChosen: onlyVideos ? undefined : choosePaste,
               onTurn: onlyVideos ? undefined : turnChosen,
+              turnInEditor,
               onCompare: compareSelected,
               stack: stackActions,
               onChangeDate: canChangeDetails ? () => askForDate(selectedPhotos) : undefined,
@@ -4807,7 +4862,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         {importOpen && id ? (
           <ErrorBoundary
             fallback={
-              <ModalShell title={t('Import photos')} onClose={() => setImportOpen(false)}>
+              <ModalShell
+                title={t('Import photos into this project')}
+                onClose={() => setImportOpen(false)}
+              >
                 <p className="text-sm">
                   {t('Something went wrong. Please close this and try again.')}
                 </p>
@@ -4925,7 +4983,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           <Slideshow
             photos={slides}
             complete={Boolean(slideshow.ids) || photosComplete}
-            startId={slideshow.ids ? undefined : visible[current]?.id}
+            startId={slideshow.ids || held ? undefined : visible[current]?.id}
             adjustments={projectEdits}
             onClose={() => navigate(-1)}
           />

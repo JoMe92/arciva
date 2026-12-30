@@ -5,11 +5,10 @@ import { pressesNothingForAServer } from './pressEverything'
 pressesNothingForAServer(
   `/projects/${PROJECT}`,
   [
-    'Export 1 photo > Export',
-    `${isSmall ? 'More actions' : 'Share and print'} > Social media image…`,
+    'Export 1 photo > Export as JPEG',
     'Photo panel > Retouch',
     'Photo panel > Heal',
-    'Layer > Duplicate layer',
+    isSmall ? 'Photo panel > New layer' : 'Layer > Duplicate layer',
   ],
   isSmall
     ? ['MAIN > Open 1111.jpg, only on this phone', 'Workspace > Edit']

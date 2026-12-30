@@ -103,7 +103,7 @@ export function GalleryFlow({
   return (
     <section aria-label={t('Progress of the gallery')} className="@container space-y-3">
       <ol
-        className={`grid gap-x-4 gap-y-2 ${steps.length > 2 ? '@sm:grid-cols-2 @3xl:grid-cols-4' : '@sm:max-w-md @sm:grid-cols-2'}`}
+        className={`grid gap-x-4 gap-y-2 ${steps.length > 2 ? '@min-[40rem]:grid-cols-4' : '@min-[40rem]:max-w-md @min-[40rem]:grid-cols-2'}`}
       >
         {steps.map(({ key, name, done, detail }, index) => (
           <li

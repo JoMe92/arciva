@@ -64,13 +64,16 @@ const texts: Texts = {
   'RAW photo': 'RAW-Foto',
   Goal: 'Ziel',
   'Change the photo: {label}': 'Foto ändern: {label}',
-  'Choose the photo: {label}': 'Foto auswählen: {label}',
+  'Reading the filename…': 'Dateiname wird gelesen…',
+  'Photo unavailable. Its colors are kept.': 'Foto nicht verfügbar. Seine Farben bleiben erhalten.',
   'Chart read': 'Farbtafel gelesen',
   'Choose a photo…': 'Foto auswählen…',
   'The photo is gone, its colors are kept.': 'Das Foto ist weg, seine Farben bleiben.',
   'Exposure {value}': 'Belichtung {value}',
   'One more exposure': 'Weitere Belichtung',
   'Remove exposure {value}': 'Belichtung {value} entfernen',
+  'Exposure {value} will be removed from this profile. The photos stay in your library.':
+    'Belichtung {value} wird aus diesem Profil entfernt. Die Fotos bleiben in deiner Mediathek.',
   '{value}, exposure {value2}': '{value}, Belichtung {value2}',
   'Choose a photo': 'Foto auswählen',
   '{value}, with the color chart': '{value}, mit der Farbtafel',
@@ -209,6 +212,8 @@ const texts: Texts = {
   'Print shops often ask for 3 mm and cut it off. Photos at an edge go on into it.':
     'Druckereien verlangen oft 3 mm und schneiden sie ab. Fotos am Seitenrand reichen dann bis in den Beschnitt.',
   'The file is ready.': 'Die Datei ist fertig.',
+  'This device could not share the export. Try again or download it.':
+    'Dieses Gerät konnte den Export nicht teilen. Versuche es erneut oder lade ihn herunter.',
   '{length} images are ready.': '{length} Bilder sind fertig.',
   'Could not export the draft. {error}': 'Der Entwurf konnte nicht exportiert werden. {error}',
   // features/creations/FilmPreview.tsx
@@ -306,6 +311,7 @@ const texts: Texts = {
   empty: 'leer',
   'Text: {value}': 'Text: {value}',
   'Photo: {value}': 'Foto: {value}',
+  'Edit on this page': 'Auf dieser Seite bearbeiten',
   // features/creations/document.ts
   'Print ¦ printed on paper': 'Druck',
   'Social media': 'Soziale Medien',

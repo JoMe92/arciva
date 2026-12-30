@@ -1,15 +1,21 @@
 import { useEffect, useRef } from 'react'
 import { coversPhotos, isTyping } from '../../../shared/keyboard'
+import { BRUSH_KEYS } from '../../../shared/shortcuts'
 import { isTone } from './templates'
 import type { LocalEdits } from './useLocalEdits'
 import { t } from '../../../shared/i18n'
 
-const SIZE_STEP = 0.05
+const [smaller, larger] = BRUSH_KEYS.size
+const [harder, softer] = BRUSH_KEYS.softness
+
+function brushStep(value: number, increase: boolean) {
+  const next = value + (increase ? 0.05 : -0.05)
+  return Math.max(0, Math.min(1, Number(next.toFixed(4))))
+}
 
 /**
- * Keys for the mask of the chosen layer: B brush, E eraser, held Alt changes between them,
- * M shows or hides the mask, O changes between lightening and darkening, [ and ] change the size. They come before those of the page, where B
- * shows the photo without edits and E exports.
+ * The keys of the mask come before those of the page, where B shows the photo without edits
+ * and E exports. Repairs share the size keys, but only the mask brush has keys for its edge.
  */
 export function useLayerKeys({
   local,
@@ -33,19 +39,24 @@ export function useLayerKeys({
     const handleKeyDown = (event: KeyboardEvent) => {
       const { local, onNotice } = latest.current
       if (isTyping(event.target) || coversPhotos()) return
-      if (event.key === 'Alt' && onLayer && painting) {
+      const altGraph = event.getModifierState('AltGraph') || (event.ctrlKey && event.altKey)
+      if (event.key === 'Alt' && !altGraph && onLayer && painting) {
         // Some browsers would open their menu.
         event.preventDefault()
         event.stopImmediatePropagation()
         local.setSwapped(true)
         return
       }
-      if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+      if (event.metaKey || event.shiftKey) return
       const key = event.key.toLowerCase()
+      const resize = painting && (key === smaller || key === larger)
+      // Some layouts need AltGr for the brackets. Leave every other modified key alone.
+      if ((event.ctrlKey || event.altKey || altGraph) && !(resize && altGraph)) return
       let done = true
-      if (painting && (key === '[' || key === ']')) {
-        const size = local.brush.size + (key === ']' ? SIZE_STEP : -SIZE_STEP)
-        local.setBrush({ ...local.brush, size: Math.max(0, Math.min(size, 1)) })
+      if (resize) {
+        local.setBrush({ ...local.brush, size: brushStep(local.brush.size, key === larger) })
+      } else if (local.part?.type === 'brush' && (key === harder || key === softer)) {
+        local.setBrush({ ...local.brush, softness: brushStep(local.brush.softness, key === softer) })
       } else if (!onLayer) done = false
       else if (key === 'b' && !event.repeat) local.startMask('brush', false)
       else if (key === 'e' && !event.repeat) local.startMask('brush', true)

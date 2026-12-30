@@ -112,6 +112,22 @@ describe('Taking a tone from the photo', () => {
     expect(selectTool).toHaveBeenLastCalledWith(null)
   })
 
+  it('closes only its own picker when a section is closed', () => {
+    rememberGroup('Curves', true)
+    const target = { group: 'levels', channel: 'master', end: 'black' } as const
+    const local = waiting({ type: 'tone', target })
+    render(
+      <>
+        <LevelsTool {...common} state={levels} local={local} />
+        <QuickFixCurves {...common} state={curves} local={local} />
+      </>
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Curves' }))
+    expect(selectTool).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Levels' }))
+    expect(selectTool).toHaveBeenCalledWith(null)
+  })
+
   it('offers a point for the chosen curve', () => {
     rememberGroup('Curves', true)
     render(<QuickFixCurves {...common} state={curves} local={waiting(null)} />)

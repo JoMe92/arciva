@@ -63,6 +63,57 @@ describe('VersionsTool', () => {
     expect(screen.getByRole('textbox')).toHaveValue('')
   })
 
+  it('cannot silently overwrite a version while loading or after a failed request', async () => {
+    let fail!: (error: Error) => void
+    vi.mocked(fetchVersions).mockReturnValueOnce(new Promise((_, reject) => (fail = reject)))
+    renderTool()
+    const field = screen.getByRole('textbox')
+    fireEvent.change(field, { target: { value: 'Mono' } })
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getByRole('status')).toHaveTextContent('Loading versions…')
+    fireEvent.submit(field.closest('form')!)
+    fail(new Error('Unavailable'))
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    fireEvent.submit(field.closest('form')!)
+    fireEvent.click(retry)
+    const replace = await screen.findByRole('button', { name: 'Replace' })
+    expect(replace).toBeEnabled()
+    expect(field).toHaveValue('Mono')
+    expect(saveVersion).not.toHaveBeenCalled()
+    fireEvent.click(replace)
+    await waitFor(() => expect(saveVersion).toHaveBeenCalledTimes(1))
+  })
+
+  it('keeps the next draft and focus when a save completes', async () => {
+    let finish!: (version: typeof plain) => void
+    vi.mocked(saveVersion).mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))
+    renderTool()
+    const next = await screen.findByRole('button', { name: 'Mono' })
+    const field = screen.getByRole('textbox')
+    fireEvent.change(field, { target: { value: 'First' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(saveVersion).toHaveBeenCalledTimes(1))
+    fireEvent.change(field, { target: { value: 'Second' } })
+    next.focus()
+    finish({ ...plain, name: 'First' })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled())
+    expect(field).toHaveValue('Second')
+    expect(next).toHaveFocus()
+  })
+
+  it('returns to the same version after keeping it', async () => {
+    renderTool()
+    const remove = await screen.findByRole('button', { name: 'Delete Mono' })
+    remove.focus()
+    fireEvent.click(remove)
+    const keep = screen.getByRole('button', { name: 'Keep' })
+    expect(keep).toHaveFocus()
+    fireEvent.click(keep)
+    expect(screen.getByRole('button', { name: 'Delete Mono' })).toHaveFocus()
+    expect(deleteVersion).not.toHaveBeenCalled()
+  })
+
   it('asks before it deletes', async () => {
     renderTool()
     fireEvent.click(await screen.findByRole('button', { name: 'Delete Mono' }))

@@ -28,6 +28,13 @@ The library SHALL show every imported photo of the user, independent of projects
 - **WHEN** a project is archived
 - **THEN** its photos stay in the library
 
+### Requirement: Ratings in the library grid
+For a photo the user has rated, the grid SHALL show a star beside the rating even if the device font lacks the star. The accessible name of the photo button SHALL include the rating in the language of the interface.
+
+#### Scenario: Select a rated photo
+- **WHEN** a user selects a photo rated four stars on a phone whose font has no star
+- **THEN** the tile shows a star and the number 4, and its name includes "4 stars" in English or "4 Sterne" in German
+
 ### Requirement: Stack RAW and JPEG everywhere
 A user SHALL be able to choose once for their account whether the RAW and the JPEG file of a shot are shown as one photo. The choice SHALL count in the library and in all projects, and SHALL be offered in the settings and in the menu of a project. Without a choice, pairs SHALL be stacked if a project stacked them in an earlier version. In the library, files that no project pairs SHALL be a pair if only these two have the same name and the same capture time. Files from a folder for exports are left out. Files of other accounts MUST NOT be paired.
 
@@ -106,6 +113,11 @@ A user SHALL be able to save a search with filters under a name, open it and del
 - **WHEN** a user with albums opens the library on a phone upright, and nothing is searched or filtered
 - **THEN** the controls above the photos take two rows, and the albums appear with "Filters"
 
+#### Scenario: Albums while the library is offline
+- **WHEN** the photos are in sight and the album row opens without a connection
+- **THEN** albums already loaded stay usable. If the first answer is missing, the row says that the albums will load automatically when the connection returns
+- **AND** the albums appear without reloading the library. If the request fails, "Try again" requests only the albums
+
 #### Scenario: New photo
 - **WHEN** a photo that matches an album is imported after the album was saved
 - **THEN** the album shows it
@@ -170,11 +182,27 @@ A user SHALL be able to choose where one or many own photos were taken: on a map
 - **THEN** this photo is not changed
 
 ### Requirement: Open a photo from the library
-A photo in the library SHALL open in a large view that names its projects and leads to them.
+The library SHALL show the photo as imported, with turns that apply everywhere and without applying any project's edits. This also applies when browsing a single project in the library. For a photo that belongs to a project, the large view SHALL explain the difference, name every project and indicate known edits using the project references already loaded with the photo. It MUST NOT request individual projects or their previews to do so.
 
-#### Scenario: Go to the project
-- **WHEN** a user opens a photo and chooses its project
-- **THEN** the project opens
+#### Scenario: One project
+- **WHEN** a user opens a photo edited in a single project
+- **THEN** the viewer identifies the original without project edits and offers that project's version
+- **AND** choosing it opens that photo with the project's edits, even if another photo was open there last
+
+#### Scenario: Different edits in several projects
+- **WHEN** two of four projects have different edits of a photo
+- **THEN** the library applies neither and identifies both edited versions by project
+- **AND** all four are reachable on a phone and a desktop, including from the photo menu
+- **AND** choosing the fourth opens the same photo in that project
+
+#### Scenario: A stacked pair
+- **WHEN** a user opens a RAW and JPEG pair and chooses a project
+- **THEN** the project opens its version of the shot, even if it contains only one of the files
+
+#### Scenario: The project has not shown the photo yet
+- **WHEN** a user follows a photo link and the project has only loaded the first page
+- **THEN** it waits for the requested photo before opening the detail view
+- **AND** if the photo is hidden as rejected, the project reveals it without changing its mark
 
 #### Scenario: Back on a phone
 - **WHEN** a user uses the back gesture in the large view
@@ -438,7 +466,13 @@ The library SHALL show which photos are selected and which can be, and SHALL off
 
 #### Scenario: Phone
 - **WHEN** photos are selected on a phone
-- **THEN** adding them to a project, turning them and moving them to the trash are at the bottom of the screen, each with a text
+- **THEN** the selection bar replaces the navigation at the bottom, or on the left when the phone is on its side
+- **AND** it shows at most five buttons with an icon and text, keeping the available actions in the order "Add", "Export", "Turn", "More" and "Trash"
+- **AND** other actions such as "Use AI ratings" are in "More"
+
+#### Scenario: Turn selected photos on a phone
+- **WHEN** a user taps "Turn" in the selection bar
+- **THEN** "Turn left", "Turn right" and "Turn upright" are offered together without opening "More"
 
 ### Requirement: Zoom in the library
 The photo viewer of the library SHALL magnify a photo with a pinch, a double tap or double click, the mouse wheel, and the keys "+" and "-", around the place where the fingers or the pointer are. The controls of the viewer SHALL keep their size. A magnified photo SHALL show the real pixels of the original as soon as they have arrived.
@@ -557,9 +591,20 @@ Photos SHALL be compared in the background, each photo once, and the result SHAL
 ### Requirement: Look closely at similar photos
 A photo of a group SHALL open in a large view that steps through the shots of the group and keeps the magnified place.
 
+The strip of shots SHALL mark the suggested photo with a star regardless of the device font. Selecting that photo for the trash SHALL replace the star with a tick. The accessible name of the thumbnail button SHALL say whether the photo is suggested or selected.
+
+#### Scenario: Select the suggested shot
+- **WHEN** a user selects the suggested shot in the large view
+- **THEN** its thumbnail shows a tick and its button says "Selected" in place of "Suggested"
+
 #### Scenario: Same detail
 - **WHEN** a user magnifies a detail and goes to the next shot
 - **THEN** the same place is shown at the same size
+
+#### Scenario: The project has not shown the photo yet
+- **WHEN** a user follows a photo link and the project has only loaded the first page
+- **THEN** it waits for the requested photo before opening the detail view
+- **AND** if the photo is hidden as rejected, the project reveals it without changing its mark
 
 #### Scenario: Back on a phone
 - **WHEN** a user uses the back gesture in the large view

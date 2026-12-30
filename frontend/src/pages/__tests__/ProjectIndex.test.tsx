@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import ProjectIndex from '../ProjectIndex'
+import * as uploads from '../../features/hub/importPhotos'
 import {
   createProject,
   getProject,
@@ -102,6 +103,35 @@ describe('ProjectIndex', () => {
     })
   })
 
+  it.each([
+    ['Projects', false, 'Alps'],
+    ['Archive', true, 'Baltic'],
+  ] as const)('keeps one title and scrolls the content of %s', async (title, archive, tile) => {
+    renderPage(archive)
+    await screen.findByText(tile)
+    const main = screen.getByRole('main')
+    const frame = main.parentElement!
+    expect(frame).toHaveClass('app-screen', 'flex', 'flex-col')
+    expect(main).toHaveClass('safe-x', 'min-h-0', 'flex-1', 'overflow-y-auto')
+    const page = main.firstElementChild!
+    expect(page).toHaveClass('page')
+    const heading = () => screen.getByRole('heading', { level: 1 })
+    expect(heading()).toHaveTextContent(title)
+    expect(page.firstElementChild).toContainElement(heading())
+
+    vi.stubGlobal('innerWidth', 390)
+    try {
+      fireEvent(window, new Event('resize'))
+      expect(heading()).toHaveTextContent(title)
+      expect(frame.firstElementChild).toContainElement(heading())
+      const nav = screen.getByRole('navigation', { name: 'Main' })
+      expect(nav.parentElement).toBe(frame)
+      expect(nav).not.toHaveClass('fixed')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('has room for the search and the names with large letters on a phone', async () => {
     server = [project('1', 'Norway')]
     renderPage()
@@ -124,7 +154,10 @@ describe('ProjectIndex', () => {
     server = [project('p1', 'Alps'), project('p3', 'Coast')]
     renderPage()
     await screen.findByText('Coast')
-    fireEvent.change(screen.getByPlaceholderText('Search projects…'), { target: { value: 'alps' } })
+    const search = screen.getByRole('searchbox')
+    search.focus()
+    fireEvent.change(search, { target: { value: 'alps' } })
+    expect(search).toHaveFocus()
     // It counts what its own window holds, and the search is beside it.
     expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Active filters' })).toHaveTextContent(
@@ -134,6 +167,22 @@ describe('ProjectIndex', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear all' }))
     expect(screen.getByText('Coast')).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Active filters' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Filters' })).toHaveFocus()
+  })
+
+  it.each([false, true])('returns to Filters after clearing no matches (archive %s)', async (archive) => {
+    server = [project('p1', 'Alps', archive)]
+    renderPage(archive)
+    await screen.findByText('Alps')
+    const search = screen.getByRole('searchbox')
+    search.focus()
+    fireEvent.change(search, { target: { value: 'absent' } })
+    expect(search).toHaveFocus()
+    const reset = screen.getByRole('button', { name: 'Clear filters' })
+    reset.focus()
+    fireEvent.click(reset)
+    expect(screen.getByText('Alps')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Filters' })).toHaveFocus()
   })
 
   it('filters in a window that says how many projects are left', async () => {
@@ -166,13 +215,43 @@ describe('ProjectIndex', () => {
     expect(await screen.findByText('Alps')).toBeInTheDocument()
   })
 
+  it.each([
+    [390, 'New project or import photos'],
+    [1440, 'Import photos or restore a backup'],
+  ] as const)('SCREEN-3 offers direct import into the library at %i px', async (width, name) => {
+    const start = vi.spyOn(uploads, 'startImport').mockImplementation(() => {})
+    const previous = window.innerWidth
+    try {
+      window.innerWidth = width
+      renderPage()
+      await screen.findByText('Alps')
+      const picker = screen.getByLabelText('Photos to import')
+      const click = vi.spyOn(picker, 'click')
+      const trigger = screen.getByRole('button', { name })
+      expect(trigger.closest('header')?.parentElement).toHaveClass('app-screen')
+      fireEvent.click(trigger)
+      const entry = screen.getByRole('menuitem', { name: 'Import photos into the library' })
+      expect(entry).toHaveAccessibleDescription('Choosing files starts the import.')
+      fireEvent.click(entry)
+      expect(click).toHaveBeenCalledOnce()
+      expect(start).not.toHaveBeenCalled()
+      const photo = new File(['photo'], 'one.jpg', { type: 'image/jpeg' })
+      fireEvent.change(picker, { target: { files: [photo] } })
+      expect(start).toHaveBeenCalledExactlyOnceWith([photo], expect.any(QueryClient))
+      expect(mockNavigate).toHaveBeenCalledWith('/library')
+    } finally {
+      window.innerWidth = previous
+      start.mockRestore()
+    }
+  })
+
   it('restores a backup from the menu beside "New project", and stays open meanwhile', async () => {
     let finish!: (made: ReturnType<typeof project>) => void
     vi.mocked(restoreBackup).mockImplementationOnce(
       () => new Promise((resolve) => (finish = resolve))
     )
     renderPage()
-    fireEvent.click(screen.getByRole('button', { name: 'More ways to begin' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Import photos or restore a backup' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Restore a backup…' }))
     const dialog = screen.getByRole('dialog', { name: 'Restore a backup' })
     const file = new File(['zip'], 'Coast.arciva.zip')
@@ -257,6 +336,22 @@ describe('ProjectIndex', () => {
     expect(screen.queryByText('Alps')).not.toBeInTheDocument()
   })
 
+  it('links to the archive when every project is archived (FB-19)', async () => {
+    server = [project('p2', 'Baltic', true)]
+    renderPage()
+    const main = within(screen.getByRole('main'))
+    expect(
+      await main.findByRole('heading', { name: 'All projects are in the archive' })
+    ).toBeVisible()
+    expect(main.getByRole('link', { name: 'Go to the archive' })).toHaveAttribute(
+      'href',
+      '/archive'
+    )
+    expect(main.queryByText('0 projects')).toBeNull()
+    expect(main.queryByRole('button', { name: 'Create project' })).toBeNull()
+    expect(updateProject).not.toHaveBeenCalled()
+  })
+
   it('does not say "0 projects" before it asks a new account', async () => {
     let answer!: (page: Awaited<ReturnType<typeof fetchImageHubAssets>>) => void
     vi.mocked(fetchImageHubAssets).mockReturnValue(new Promise((resolve) => (answer = resolve)))
@@ -298,7 +393,7 @@ describe('ProjectIndex', () => {
     expect(await screen.findByRole('heading', { name: 'No projects yet' })).toBeInTheDocument()
     const picker = screen.getByLabelText('Photos to import') as HTMLInputElement
     const click = vi.spyOn(picker, 'click')
-    fireEvent.click(screen.getByRole('button', { name: 'Import photos' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Import photos into the library' }))
     expect(click).toHaveBeenCalledOnce()
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
     expect(await screen.findByRole('dialog', { name: 'New project' })).toBeInTheDocument()
@@ -318,10 +413,12 @@ describe('ProjectIndex', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Archive' }))
     await waitFor(() => expect(updateProject).toHaveBeenCalledWith('p1', { archived: true }))
     expect(screen.queryByText('Alps')).not.toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Go to the archive' })).toBeVisible()
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     await waitFor(() => expect(updateProject).toHaveBeenLastCalledWith('p1', { archived: false }))
     expect(screen.getByText('Alps')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Go to the archive' })).toBeNull()
   })
 
   it('brings the project back if archiving fails', async () => {

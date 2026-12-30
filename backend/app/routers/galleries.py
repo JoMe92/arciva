@@ -133,9 +133,10 @@ def _out(
 async def _password_hash(password: str | None, before: str | None) -> str | None:
     if password is None:
         return before
-    password = password.strip()
-    if not password:
+    # Only the explicit removal value may open a protected gallery.
+    if password == "":
         return None
+    password = password.strip()
     if problem := passwords.gallery_problem(password):
         raise HTTPException(422, problem)
     # As the gallery host needs it, which has less memory to check a password with.

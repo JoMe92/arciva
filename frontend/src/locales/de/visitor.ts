@@ -12,6 +12,11 @@ const texts: Texts = {
   'Others with this link see it beside your comments. No account is needed.':
     'Andere mit diesem Link sehen ihn neben deinen Kommentaren. Ein Konto brauchst du nicht.',
   'Sending…': 'Wird gesendet…',
+  'Saving changes…': 'Änderungen werden gespeichert…',
+  'Could not save your changes. {reason}':
+    'Deine Änderungen konnten nicht gespeichert werden. {reason}',
+  'Wait for your changes to be saved before sending.':
+    'Warte mit dem Senden, bis deine Änderungen gespeichert sind.',
   'Message (optional)': 'Nachricht (optional)',
   'Marked place {value}': 'Markierte Stelle {value}',
   'New place': 'Neue Stelle',
@@ -26,7 +31,15 @@ const texts: Texts = {
   Photographer: 'Fotostudio',
   'A visitor': 'Jemand',
   'Done ¦ comment': 'Erledigt',
-  'Take back': 'Zurücknehmen',
+  'Take back…': 'Zurücknehmen…',
+  Keep: 'Behalten',
+  'Deleting…': 'Wird gelöscht…',
+  'Delete comment': 'Kommentar löschen',
+  'Delete reply': 'Antwort löschen',
+  'This comment will be deleted for good.': 'Dieser Kommentar wird endgültig gelöscht.',
+  'This comment and its mark will be deleted for good.':
+    'Dieser Kommentar und seine Markierung werden endgültig gelöscht.',
+  'This reply will be deleted for good.': 'Diese Antwort wird endgültig gelöscht.',
   'Mark a place': 'Stelle markieren',
   'Place marked': 'Stelle markiert',
   'Remove the mark': 'Markierung entfernen',
@@ -36,6 +49,10 @@ const texts: Texts = {
   'Photo {value} of {length}': 'Foto {value} von {length}',
   'Photo {value}': 'Foto {value}',
   '{value} of {length}': '{value} von {length}',
+  'Only the photo': 'Nur das Foto',
+  'Only the photo (F)': 'Nur das Foto (F)',
+  'Tap the photo or press F to show the controls.':
+    'Tippe auf das Foto oder drücke F, um die Bedienelemente anzuzeigen.',
   Download: 'Herunterladen',
   Close: 'Schließen',
   'Tap the place you mean': 'Tippe auf die Stelle, die du meinst',
@@ -58,6 +75,7 @@ const texts: Texts = {
   'The link has ended, or part of it is missing. Ask the person who sent it to you.':
     'Der Link ist abgelaufen, oder ein Teil davon fehlt. Frag die Person, die ihn dir geschickt hat.',
   'Try again': 'Erneut versuchen',
+  'Trying again…': 'Neuer Versuch…',
   'This is not the password of the gallery.': 'Das ist nicht das Passwort der Galerie.',
   'This gallery has a password': 'Diese Galerie hat ein Passwort',
   Password: 'Passwort',

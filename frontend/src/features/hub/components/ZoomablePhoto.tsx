@@ -8,9 +8,17 @@ import { useSwipeAway, type Away } from '../../../shared/hooks/useSwipeAway'
 import { useSwipeTrack } from '../../../shared/hooks/useSwipeTrack'
 import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpPart'
 import { canReadPhonePart, fetchPhonePart } from '../../../shared/api/phonePart'
-import { boxOfPart, exactRatio, onPixel, snappedZoom, useOrigin } from '../../../shared/photoPixels'
+import {
+  boxOfPart,
+  exactRatio,
+  onPixel,
+  PHOTO_ZOOM_STEP,
+  snappedZoom,
+  useOrigin,
+} from '../../../shared/photoPixels'
 import { ZoomControls } from '../../workspace/components/ZoomControls'
 import { t } from '../../../shared/i18n'
+import { photoGroundClass } from '../../../shared/photoGround'
 
 type Point = { x: number; y: number }
 /** How much the photo is magnified, and how far its middle is from that of the screen. */
@@ -19,13 +27,13 @@ export type View = Point & { zoom: number }
 export type ZoomHandle = {
   /** 0 shows the whole photo. */
   zoomBy: (factor: number) => void
+  panBy: (x: number, y: number) => void
 }
 
 export const WHOLE: View = { zoom: 1, x: 0, y: 0 }
 const TAP_DISTANCE = 10
 const DOUBLE_TAP_DISTANCE = 40
 const TAP_ZOOM = 2.5
-const WHEEL_STEP = 1.2
 
 /** A photo as large as possible, that can be magnified down to its pixels. */
 export default function ZoomablePhoto({
@@ -42,13 +50,16 @@ export default function ZoomablePhoto({
   onLean,
   photoOnly,
   onPhotoOnlyChange,
+  clickToShow = false,
   adjustments = null,
   previewComplete = true,
   onPhone = false,
   onLoaded,
   view: sharedView,
   onViewChange,
-  controls = true,
+  workspace = false,
+  dimmed = false,
+  controls,
   overlay,
   ref,
 }: {
@@ -69,6 +80,8 @@ export default function ZoomablePhoto({
   /** Everything but the photo is hidden. A tap changes that. */
   photoOnly?: boolean
   onPhotoOnlyChange?: (photoOnly: boolean) => void
+  /** A viewer without zoom controls also needs a way back with the mouse. */
+  clickToShow?: boolean
   /** What the photo looks like, for its real pixels. */
   adjustments?: object | null
   /** False if the preview is so small that the real pixels are always needed. */
@@ -80,6 +93,11 @@ export default function ZoomablePhoto({
   /** For several photos that are magnified together. */
   view?: View
   onViewChange?: React.Dispatch<React.SetStateAction<View>>
+  /** Presentations and embedded viewers supply their own ground. */
+  workspace?: boolean
+  /** A rejected shot fades without dimming its surroundings or messages. */
+  dimmed?: boolean
+  /** Show the zoom buttons. By default only wide layouts have room for them. */
   controls?: boolean
   /** Lies on the photo and moves with it. It is told how much the photo is magnified. */
   overlay?: (zoom: number) => React.ReactNode
@@ -186,7 +204,15 @@ export default function ZoomablePhoto({
       })
     })
   }
-  useImperativeHandle(ref, () => ({ zoomBy }))
+  const panBy = (dx: number, dy: number) =>
+    setView((previous) =>
+      inside({
+        zoom: previous.zoom,
+        x: previous.x - (dx * area.width) / 2,
+        y: previous.y - (dy * area.height) / 2,
+      })
+    )
+  useImperativeHandle(ref, () => ({ zoomBy, panBy }))
 
   const latestZoomBy = useRef(zoomBy)
   useLayoutEffect(() => {
@@ -201,7 +227,7 @@ export default function ZoomablePhoto({
       if (!event.deltaY) return
       // Two fingers on a trackpad send many small steps.
       const small = event.ctrlKey && Math.abs(event.deltaY) < 20
-      const step = event.deltaY < 0 ? WHEEL_STEP : 1 / WHEEL_STEP
+      const step = event.deltaY < 0 ? PHOTO_ZOOM_STEP : 1 / PHOTO_ZOOM_STEP
       const factor = small ? Math.exp(-event.deltaY / 100) : step
       latestZoomBy.current(factor, { x: event.clientX, y: event.clientY })
     }
@@ -276,9 +302,10 @@ export default function ZoomablePhoto({
       Math.hypot(point.x - last.x, point.y - last.y) < DOUBLE_TAP_DISTANCE
     lastTap.current = twice ? null : { ...point, time: event.timeStamp }
     if (twice) zoomBy(zoomed ? 0 : TAP_ZOOM, point)
-    else if (event.pointerType === 'touch') singleTap.tapped()
+    else if (event.pointerType === 'touch' || (photoOnly && clickToShow)) singleTap.tapped()
   }
 
+  const showControls = (controls ?? !compact) && Boolean(preview || onPhotoOnlyChange)
   const shownWidth = fitWidth * zoom
   const shownHeight = fitHeight * zoom
   const visible = {
@@ -314,14 +341,14 @@ export default function ZoomablePhoto({
         ref={areaRef}
         data-testid="photo-area"
         className={`absolute inset-0 touch-none select-none overflow-hidden ${
-          zoomed ? (moving ? 'cursor-grabbing' : 'cursor-grab') : ''
-        }`}
+          workspace ? photoGroundClass(photoOnly) : ''
+        } ${zoomed ? (moving ? 'cursor-grabbing' : 'cursor-grab') : ''}`}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerEnd}
         onPointerCancel={handlePointerEnd}
       >
-        <div ref={trackRef} className="absolute inset-0">
+        <div ref={trackRef} className={`absolute inset-0 ${dimmed ? 'opacity-35' : ''}`}>
           <div
             key={assetId}
             className="absolute left-1/2 top-1/2"
@@ -387,17 +414,21 @@ export default function ZoomablePhoto({
           {swiping ? <SwipeNeighbours previous={previous} next={next} /> : null}
         </div>
         {preview ? null : (
-          <p className="absolute inset-x-0 bottom-4 text-center text-sm text-white/70">
+          <p
+            role="status"
+            className={`badge badge--photo absolute inset-x-0 mx-auto w-fit max-w-full text-center text-body ${showControls ? 'top-1/2 -translate-y-1/2' : 'bottom-4'}`}
+          >
             {t('The preview is not ready yet.')}
           </p>
         )}
       </div>
-      {preview && controls && !compact ? (
+      {showControls ? (
         <ZoomControls
+          compact={compact}
+          canZoom={Boolean(preview)}
           zoom={zoom}
           minZoom={1}
           maxZoom={maxZoom}
-          step={1.5}
           onZoom={(next) => zoomBy(next / zoom)}
           visible={visible}
           onMove={(px, py) =>
@@ -407,7 +438,9 @@ export default function ZoomablePhoto({
           photoOnly={photoOnly}
           onPhotoOnlyChange={onPhotoOnlyChange}
         >
-          <img src={placeholder ?? preview} alt="" draggable={false} className="h-full w-full" />
+          {preview ? (
+            <img src={placeholder ?? preview} alt="" draggable={false} className="h-full w-full" />
+          ) : null}
         </ZoomControls>
       ) : null}
     </>

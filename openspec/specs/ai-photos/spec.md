@@ -67,6 +67,8 @@ From the moment a user switches the functions off, nothing of this account SHALL
 ### Requirement: Analyze imported photos
 While the functions are on, each imported photo SHALL get a detailed English description of what can be seen: subject, objects, surroundings, readable text, light, colors and mood, with smaller things in the background too. It SHALL NOT invent details. The AI SHALL see the photo after the server has turned it upright by itself, and SHALL only turn photos the server left as they were. The description SHALL be written to the metadata of the file, or to the sidecar of a RAW file, and SHALL be found by the search. Imports SHALL NOT wait for the analysis. Several photos SHALL be analyzed at the same time, as many as configured, and the next one SHALL start as soon as one is done.
 
+Before a user starts the analysis of earlier photos, the settings SHALL show how many photos are included. A visible note above the button, also available as its accessible description, SHALL name the program and the company that receives smaller copies, explain that the analysis counts towards the plan and say that it pauses and resumes automatically at the limit. If the time or usage cannot be estimated reliably, the note SHALL say so.
+
 #### Scenario: Import
 - **WHEN** a sideways photo is imported
 - **THEN** it can be opened at once, and is upright and described a little later without a reload
@@ -78,6 +80,11 @@ While the functions are on, each imported photo SHALL get a detailed English des
 #### Scenario: Photos from before
 - **WHEN** a user switches the functions on
 - **THEN** older photos are only analyzed after the user asks for it
+
+#### Scenario: Earlier photos and retries
+- **WHEN** Codex handles photos, another program handles search, two photos have never been analyzed and one failed
+- **THEN** the button offers to analyze three photos
+- **AND** before the user presses it, the explanation names Codex and OpenAI, says the analysis counts towards the plan and that the time and usage are unknown
 
 ### Requirement: Show that photos are analyzed
 While photos wait for the analysis, the header SHALL say so and how many are left, on every page that has it. It SHALL wait until the photos themselves are prepared, and MUST NOT cover the page by itself.

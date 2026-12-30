@@ -67,7 +67,10 @@ it('is not there in a browser', () => {
 it('copies a card to the phone for a new project', async () => {
   const onClose = setup()
   openCard()
-  fireEvent.change(await screen.findByLabelText(/New project/), { target: { value: ' Party ' } })
+  const project = await screen.findByRole('textbox', { name: 'New project' })
+  expect(project).toHaveClass('field')
+  expect(project).toHaveAccessibleDescription(/Leave it empty/)
+  fireEvent.change(project, { target: { value: ' Party ' } })
   fireEvent.click(screen.getByRole('checkbox', { name: 'Copy to this phone first' }))
   fireEvent.click(await importAll())
   expect(await screen.findByText('Copying the photos…')).toBeInTheDocument()

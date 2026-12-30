@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { useAi } from '../ai/useAi'
-import { getLayout } from '../../shared/hooks/useCompactLayout'
+import { getLayout, subscribeLayout, widthAtDefaultFont } from '../../shared/hooks/useCompactLayout'
 import { useAgentOpen } from './agentStore'
 
 const KEY = 'assistant:width'
@@ -22,10 +22,10 @@ const width = () => (split ? maxWidth() : fit(wanted))
 
 function subscribe(listener: () => void) {
   listeners.add(listener)
-  window.addEventListener('resize', listener)
+  const unsubscribe = subscribeLayout(listener)
   return () => {
     listeners.delete(listener)
-    window.removeEventListener('resize', listener)
+    unsubscribe()
   }
 }
 
@@ -47,26 +47,27 @@ export function setAgentSplit(next: boolean) {
 }
 export const useAgentSplit = () => useSyncExternalStore(subscribe, () => split)
 
-// Compact layouts give the chat a half of their own, see `index.css`.
-const roomBeside = () => (getLayout().compact ? null : window.innerWidth - width())
+// Keep the panel measurements in pixels. Only the space for words scales with the font.
+function useAvailableWidth<T>(measure: (room: number, beside: boolean) => T): T {
+  const open = useAgentOpen()
+  const enabled = useAi().data?.enabled
+  return useSyncExternalStore(subscribe, () => {
+    const beside = open && Boolean(enabled) && !getLayout().compact
+    return measure(window.innerWidth - (beside ? width() : 0), beside)
+  })
+}
 
 /** The width the chat leaves for the page. Null while it takes nothing away. */
 export function useRoomBesideAgent(): number | null {
-  const open = useAgentOpen()
-  const enabled = useAi().data?.enabled
-  const room = useSyncExternalStore(subscribe, roomBeside)
-  return open && enabled ? room : null
+  return useAvailableWidth((room, beside) => (beside ? room : null))
 }
 
 /** Whether a header beside the chat has no room for all of its names. */
 export function useNarrowPage(): boolean {
-  const room = useRoomBesideAgent()
-  return room !== null && room < 1180
+  return useAvailableWidth((room, beside) => beside && widthAtDefaultFont(room) < 1180)
 }
 
-/** Whether the page is that wide, beside the chat or without it. */
+/** Width at the usual text size. Subtract the actual width of the chat before scaling. */
 export function usePageFrom(width: number): boolean {
-  const room = useRoomBesideAgent()
-  const wide = useSyncExternalStore(subscribe, () => window.innerWidth >= width)
-  return room === null ? wide : room >= width
+  return useAvailableWidth((room) => widthAtDefaultFont(room) >= width)
 }

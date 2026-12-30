@@ -13,12 +13,13 @@ Edits belong to the project. In another project, the same photo can look differe
 - **Before and after:** hold the compare button or `B`. For both side by side, press the button next to it or `Y`, and drag the line.
 - **Zoom:** double-click a place in the photo or press `Z` to see it at 100 %, where every pixel of the photo is one of the screen. A photo that is hardly larger than the screen is shown at 2.5 times its size instead. Do it again for the whole photo. `+` and `-`, the mouse wheel and the buttons on the photo zoom in steps.
 - **Histogram:** it is above the tools, with how the photo was taken. In a low window it is smaller and has no room for the latter, which is also under **Info**. `H` hides it. On a phone, the button beside **Undo** shows it on the photo. It shows how much of the photo is dark (left) or bright (right), and what part is pure black or white. **Mark in photo** (`J`) shows these places: red where highlights have lost their detail, blue where shadows have.
-- **Enter a value:** click or tap the number next to a slider, type, and press `Enter`. `Esc` keeps the old value.
+- **Enter a value:** click or tap the number next to a slider, type, and press `Enter`. `Esc` keeps the old value. For example, when you change the brush size, the first `Esc` discards the number and a second `Esc` puts the brush away.
+- When a field or slider has focus or a tool is active on the photo, `Delete` leaves the photo in the project.
 - **Fine steps:** hold `Alt` while you drag a slider, and it moves ten times slower. If you reached it with `Tab`, the arrow keys move it, with `Shift` by ten steps and with `Alt` by a tenth of one.
 - **Reset one value:** press the arrow next to the number. It is there as soon as the value is changed.
 - **Reset everything:** **Reset all** above the tools, on a phone at the end, removes all edits of the photo with its crop. The development of a scan stays. A message offers **Undo**.
-- **Several photos:** select them and switch on **Edit all … selected photos** in the **Edit** tab. Your next changes then apply to all of them. **Reset … photos** then removes the edits of all these photos. In the grid, you see the result on all thumbnails while you move a slider.
-- **Copy edits:** press `C` on the finished photo, select others, and press `V`. Both are also above the tools and under **Actions** below the photos, on a phone in the menu **⋮**. A message says how many photos have changed and offers **Undo**. Crop, geometry and repairs of the other photos stay.
+- **Several photos:** switch on **Edit all … selected photos** in the **Edit** tab to change the open photo and the selection together. If you select three and then open a fourth with the arrow keys, the panel says **Changes apply to 4 photos.** This includes sliders, looks, turning and **Reset 4 photos**. Switch **Edit all** off to change only the open photo. In the grid, the thumbnails follow the slider as you move it.
+- **Copy edits:** press `C` on the finished photo, select others, and press `V`. On a computer, **Copy** and **Paste** are above the tools. In a narrow panel, look for the two sheets and the clipboard. The same actions are under **Actions** below the photos, on a phone in the menu **⋮**. A message says how many photos have changed and offers **Undo**. Crop, geometry and repairs of the other photos stay.
 - **Copy only some edits:** press `Shift`+`V` instead, or choose **Paste some edits…** in the same place, and tick what you want to transfer, for example only the colours, or the crop as well. If you copied nothing but a crop or a geometry, **Paste edits** asks this too. All other edits of the photos stay as they are.
 
 Scans of negatives and slides have one more tool, **Film development**, in the part **Develop**. It is hidden until you switch on **Analog photography** in the menu **⋮**, see [Analog photography](film.md).
@@ -26,6 +27,8 @@ Scans of negatives and slides have one more tool, **Film development**, in the p
 ## Automatic corrections
 
 **Auto** corrects **Exposure**, **White balance**, or a tilted horizon with **Straighten**, or does all three. It works on one or many photos. In the **Edit** tab, the tools **Exposure**, **Color** and **Crop & Align** each have **Auto** beside their name. The result is a set of normal settings that you can change afterwards. `Shift`+`Q` in the grid corrects all photos. [Suggestions and AI](suggestions.md#automatic-corrections) shows examples.
+
+If **Auto** cannot analyse some photos, the message stays on screen. **Try again** repeats the same correction only for those photos. **Undo** takes back the corrections that worked.
 
 ## Tools
 
@@ -55,18 +58,18 @@ The tools are in seven parts, in the order in which most photos are edited:
 | Part | Tools |
 | --- | --- |
 | **Develop** | Camera profile and Calibration (for RAW photos), Film development (for scans). For any other photo, there is nothing to do here |
-| **Looks** | Looks, Lookup Table |
 | **Light** | Exposure, Levels, Curves |
 | **Color** | For colour: Color, HSL, Point Color, Color Grading. For black and white: Black & White, Toning |
 | **Crop** | Crop & Align, Geometry |
 | **Detail** | Detail & Denoise, Grain, Vignette |
+| **Looks** | Looks, Lookup Table |
 | **Retouch**, on a phone **Layers** | [Repairs](#retouch-remove-heal-clone-and-dust), on a phone also the [layers](#layers-change-only-a-part) |
 
 The first time, a RAW photo or a scan with film data or a film development opens at **Develop**, any other photo at **Light**. After that, Arciva remembers on this device where you were and which tools are open. A dot beside a name shows that you have changed something there.
 
 A tool with changes has two more buttons beside its name: hold the eye to see the photo without this tool, or press the arrow to reset it. **Crop & Align** only has the arrow. **Exposure**, **Color** and **Crop & Align** also have **Auto**, see [Automatic corrections](#automatic-corrections).
 
-On a narrow phone, the bar of the parts fades out at the side where it goes on. Swipe to see the others.
+On a phone, tap a part in the first row and a tool in the second, for example **Color** and then **HSL**. If either row fades at the edge, swipe it sideways to see the rest.
 
 For a post or a story, turn the frame with the button at the end of the list: the formats are then upright, such as 4:5 and 9:16. For a ratio that is not in the list, choose **Own** and enter two numbers, for example 7 and 5, or 2.39 and 1. **Mirror** swaps left and right, **Flip** swaps top and bottom. Both keep the crop, the masks and the repairs in place, also for several selected photos.
 
@@ -153,7 +156,7 @@ The names say what kind of film is meant. They follow no product, because none w
 
 A layer has its own exposure, colours, levels, curves, HSL, point colours, black and white, colour grading, split toning and details, and applies them only where its mask is. A photo can have up to 16 layers.
 
-On a computer, the layers are at the top of **Edit** and stay there while you scroll. On a phone, they are the part **Layers** beside **Light** and **Color**.
+On a computer, the layers are at the top of **Edit** and stay there while you scroll. On a phone, **Layers** is the last tab. Choose a layer to open **Mask** in the first tab. A layer for the whole photo opens its sliders instead.
 
 1. Press **New layer**, and choose what you want to edit:
 
@@ -172,6 +175,8 @@ On a computer, the layers are at the top of **Edit** and stay there while you sc
 3. Use the other tools as usual. They change only the chosen layer. **Mask**, **Light**, **Color** and **Detail** change between the mask and the sliders of the layer. The brush stays ready meanwhile. Tools with a coloured edge work on the layer, and the gray ones are only for the whole photo. Crop, looks and repairs are back as soon as you choose **Photo**.
 
 **Photo**, below all layers, is your photo itself, with how it was developed and how many tools have changed it. It cannot be moved or hidden. A tap on it leads back to the edits of the whole photo, on a phone also **Whole photo** above the tools.
+
+To start again with the same mask, press the reset arrow beside the layer's name in **Layers**. It resets the active adjustments and restores full opacity. The mask, visibility and choice of colour or black and white stay. With **Edit all** on, the reset also applies to copies of this layer on the other photos. **Undo** brings the values back in one step.
 
 ### Portrait
 
@@ -223,6 +228,7 @@ Open the menu **⋮** of a layer and choose **Save as a template…**. You can s
 The mask is where a layer applies. Choose the layer, then the part **Mask**, and then a tool:
 
 - **Add** and **Remove** say what the tools do. With **Remove** and **Brush**, you erase. You can change between both as often as you like.
+- Move **Soft edge** to see the brush on the photo. With the brush active, press `,` for a harder edge or `.` for a softer one, even while adjusting the light or colour. The change applies to the next strokes.
 - **Object:** each tap decides by itself. Tap something that the layer does not cover yet to add it, and something that it covers to take it away, for example a tree in a gradient for the sky. **Only this part** and **The whole object** choose how much the last tap means. If neither is marked, the size is between them. Press the marked one again to go back to it.
 - **Show mask**, or `M`, covers the photo in a colour where the layer applies.
 - **Opacity of the layer** makes the whole layer weaker. **Strength**, beside the size of the brush, is only for the next strokes.
@@ -263,10 +269,11 @@ Dust on the sensor makes soft dark spots, mostly seen in the sky and with a smal
 
 ## Looks
 
-A look is a finished style that lies over your own edits. Open **Edit → Looks**: each look is shown on your photo. Tap one to use it, and tap **None** to take it away again. All your sliders stay where they are, and you can go on editing afterwards.
+A look is a finished style that lies over your own edits. Open **Edit → Looks** to see each look on your photo. Tap one to use it. Hold the eye beside **Looks** to see your own edits alone. Press the reset arrow there or tap **None** to remove the look. With **Edit all** on, each photo keeps its own edits. **Undo** brings the looks back in one step.
 
 - **Strength**, below the pictures, makes the look weaker, down to nothing. It is there as soon as you have chosen a look. On a very small screen, it is at the end of the looks: tap the value beside the title, such as **100 %**, to get there.
 - **All**, **Own**, **Color**, **Black & White** and **Film** show only the looks of this group.
+- Without a connection, you can still choose a built-in look or one that has already loaded. Your other looks appear automatically when you are back online.
 - If a look has a camera profile, Arciva also sets it in **Develop** for a RAW photo, and tells you. When you take the look away, the profile from before comes back, unless you have chosen another one.
 - If you have set grain or a vignette yourself, yours count, and not those of the look.
 
@@ -278,7 +285,11 @@ If the [assistant](suggestions.md#assistant) is switched on, **Look from the ass
 
 ## Versions of a photo
 
+Versions always include the whole photo. If you are editing a layer, select the photo again to use **Versions**.
+
 To keep a result and try something else, open **Versions**, enter a name and press **Save**. The button is beside **Reset all**: above the tools on a computer, below them on a phone. Then edit on, for example in black and white, and save that under another name. A tap on a version brings all its edits back, with the crop, the repairs and the layers. Undo returns to what you had before, but edits you want to keep for good should be saved as a version first.
+
+If the list cannot load, choose **Try again**. Saving waits until Arciva can check whether your name is already in use. You can type the next name while a save is in progress.
 
 A version belongs to the photo in this project. If you save under a name that already exists, that version is replaced. The original photo stays as it is, and versions need almost no space. A photo can have up to 50.
 
@@ -286,4 +297,4 @@ An export uses the edits that the photo shows at that moment. To export several 
 
 ## Turn photos
 
-`R` turns to the right, `Shift`+`R` to the left. Turning applies to the photo in all projects. For several photos, **Turn upright** under **Actions** turns only those that lie on their side, see [Photos that lie on their side](suggestions.md#photos-that-lie-on-their-side).
+`R` turns to the right, `Shift`+`R` to the left. When the **Edit** panel is visible, the keys follow **Edit all**. The commands under **Actions** always turn the selection. Turning applies to the photo in all projects. For several photos, **Turn upright** under **Actions** turns only those that lie on their side, see [Photos that lie on their side](suggestions.md#photos-that-lie-on-their-side).

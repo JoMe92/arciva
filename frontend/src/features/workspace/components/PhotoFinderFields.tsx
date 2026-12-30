@@ -1,11 +1,19 @@
 import { useQuery } from '@tanstack/react-query'
 import { fetchImageHubFacets } from '../../../shared/api/hub'
+import Field from '../../../components/Field'
 import MeaningSearchBar from '../../ai/MeaningSearchBar'
 import type { PhotoFinder } from '../photoFinder'
 import { t } from '../../../shared/i18n'
 
 /** Search, camera and lens for the photos of a project. */
-export default function PhotoFinderFields({ finder }: { finder: PhotoFinder }) {
+export default function PhotoFinderFields({
+  finder,
+  focusSearch = false,
+}: {
+  finder: PhotoFinder
+  /** Only the shortcut asks to type. A tap on Filters must leave the phone keyboard closed. */
+  focusSearch?: boolean
+}) {
   const { projectId } = finder
   const { data: facets } = useQuery({
     queryKey: ['project-facets', projectId],
@@ -38,6 +46,8 @@ export default function PhotoFinderFields({ finder }: { finder: PhotoFinder }) {
         </span>
         <input
           type="search"
+          autoFocus={focusSearch}
+          title={t('Search photos (/)')}
           aria-label={t('Search photos')}
           placeholder={t('Search name, camera, May 2024…')}
           value={finder.search}
@@ -57,21 +67,23 @@ export default function PhotoFinderFields({ finder }: { finder: PhotoFinder }) {
       {choices.length ? (
         <div className="grid grid-cols-2 gap-2 short:contents">
           {choices.map(({ label, all, value, set, options }) => (
-            <label key={label} className="field-label min-w-0">
-              {label}
-              <select
-                value={value}
-                onChange={(event) => set(event.target.value)}
-                className="field field--compact"
-              >
-                <option value="">{all}</option>
-                {options.map((option) => (
-                  <option key={option.name} value={option.name}>
-                    {option.name} ({option.asset_count})
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Field key={label} label={label}>
+              {(field) => (
+                <select
+                  {...field}
+                  value={value}
+                  onChange={(event) => set(event.target.value)}
+                  className="field field--compact"
+                >
+                  <option value="">{all}</option>
+                  {options.map((option) => (
+                    <option key={option.name} value={option.name}>
+                      {option.name} ({option.asset_count})
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
           ))}
         </div>
       ) : null}

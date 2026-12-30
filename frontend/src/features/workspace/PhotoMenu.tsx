@@ -41,6 +41,7 @@ type PhotoActions = {
   onPasteEdits?: () => void
   onPasteChosen?: () => void
   onTurn?: (quarters: 1 | 3) => void
+  turnInEditor?: boolean
   onCompare?: () => void
   stack: { onStack?: () => void; onUnstack?: () => void; onToggle?: () => void; open: boolean }
   onChangeDate?: () => void
@@ -123,14 +124,14 @@ export function buildPhotoMenu(actions: PhotoActions, photos = 1): MenuItem[] {
         key: 'left',
         label: t('Turn left'),
         icon: <TurnIcon left className={ICON} />,
-        shortcut: t('Shift + R'),
+        shortcut: actions.turnInEditor ? undefined : t('Shift + R'),
         onSelect: onTurn && (() => onTurn(3)),
       },
       {
         key: 'right',
         label: t('Turn right'),
         icon: <TurnIcon className={ICON} />,
-        shortcut: 'R',
+        shortcut: actions.turnInEditor ? undefined : 'R',
         onSelect: onTurn && (() => onTurn(1)),
       },
     ],
@@ -209,7 +210,7 @@ export function buildPhotoMenu(actions: PhotoActions, photos = 1): MenuItem[] {
       },
       {
         key: 'export',
-        label: t('Export'),
+        label: t('Export…'),
         icon: <ExportIcon className={ICON} />,
         shortcut: 'E',
         onSelect: actions.onExport,

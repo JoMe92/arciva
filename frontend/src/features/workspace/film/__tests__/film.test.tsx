@@ -1,6 +1,7 @@
 import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import { vi } from 'vitest'
 import type { FilmAnalysis } from '../../../../shared/api/assets'
+import type { EditBatch } from '../../edits/projectEdits'
 import type { LocalEdits } from '../../layers/useLocalEdits'
 import {
   copyChangedGroups,
@@ -83,7 +84,7 @@ describe('useFilmDeveloper', () => {
     analyze: (ids: string[]) => Promise<Record<string, FilmAnalysis>>,
     states: Record<string, QuickFixState> = {}
   ) => {
-    const apply = vi.fn()
+    const apply = vi.fn<(states: EditBatch) => void>()
     const notify = vi.fn()
     const pushStep = vi.fn()
     const { result } = renderHook(() =>
@@ -114,7 +115,35 @@ describe('useFilmDeveloper', () => {
 
     expect(pushStep).toHaveBeenCalledTimes(1)
     pushStep.mock.calls[0][0].undo()
-    expect(apply.mock.calls[1][0].first.state.film).toBeNull()
+    expect(apply.mock.calls[1][0].first?.state.film).toBeNull()
+  })
+
+  it('keeps undo for cropped scans and retries only missing scans with the same settings', async () => {
+    const analyze = vi
+      .fn()
+      .mockResolvedValueOnce({ a: found, b: { ...found, crop: null } })
+      .mockResolvedValueOnce({ c: found })
+    const { result, apply, notify, pushStep } = setup(analyze)
+    await act(async () => result.current.develop(['a', 'b', 'c'], 'color', 'frame'))
+    const notice = notify.mock.lastCall![0]
+    expect(notice.failed).toBe(true)
+    expect(notice.message).toMatch(/1 photo cropped.*1 photo could not be analysed/)
+    expect(notice.step).toBe(pushStep.mock.lastCall![0])
+    notice.step.undo()
+    expect(apply.mock.lastCall![0]).toEqual({
+      recipes: { a: {} },
+      first: { id: 'a', state: createDefaultQuickFixState() },
+    })
+    notice.step.redo()
+
+    await act(async () => notice.retry())
+    expect(analyze).toHaveBeenLastCalledWith(['c'], 'color')
+    expect(apply.mock.lastCall![0].first).toMatchObject({
+      id: 'c',
+      state: { film: null, crop: { rect: RECT } },
+    })
+    expect(notify.mock.lastCall![0].failed).toBeFalsy()
+    expect(result.current.progress).toBeNull()
   })
 
   it('tells a crop that fits from a scan without an edge', async () => {
@@ -134,7 +163,7 @@ describe('useFilmDeveloper', () => {
     const { message, step } = cropped.notify.mock.calls[0][0]
     expect(message).toBe('Cropped to the picture, in place of your crop.')
     step.undo()
-    expect(cropped.apply.mock.lastCall![0].first.state).toEqual(own)
+    expect(cropped.apply.mock.lastCall![0].first?.state).toEqual(own)
   })
 
   it('says when nothing could be reached', async () => {
@@ -144,6 +173,8 @@ describe('useFilmDeveloper', () => {
     expect(apply).not.toHaveBeenCalled()
     expect(notify.mock.calls[0][0].message).toContain('check your connection')
     vi.mocked(console.error).mockRestore()
+    expect(notify.mock.lastCall![0]).toMatchObject({ failed: true, retry: expect.any(Function) })
+    expect(notify.mock.lastCall![0].step).toBeUndefined()
   })
 })
 

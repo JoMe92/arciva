@@ -11,10 +11,11 @@ export const isTyping = (target: EventTarget | null) =>
       'textarea, select, input:not([type="range"], [type="checkbox"], [type="radio"])'
     ))
 
-/** Whether the key changes the slider, or the choice of a group, that has the focus. */
+/** Sliders, dividers and groups keep their navigation keys even when already at a limit. */
 export const movesControl = ({ key, target }: KeyboardEvent) =>
   target instanceof HTMLElement &&
-  ((/^(Arrow|Page|Home$|End$)/.test(key) && target.matches('input[type="range"]')) ||
+  ((/^(Arrow|Page|Home$|End$)/.test(key) &&
+    target.matches('input[type="range"], [role="separator"]')) ||
     (/^(Arrow| $)/.test(key) && target.matches('input[type="radio"]')))
 
 /**
@@ -29,8 +30,9 @@ export function leaveChoice({ detail, currentTarget }: MouseEvent<HTMLElement>) 
   requestAnimationFrame(() => input?.blur())
 }
 
-/** Whether a dialog or a menu lies on the page, so that keys must not change what is below. */
-export const coversPhotos = () => Boolean(document.querySelector('[role="dialog"], [role="menu"]'))
+/** A menu always covers the photos. A dialog can itself contain the photos being chosen. */
+export const coversPhotos = (inDialog = false) =>
+  Boolean(document.querySelector(inDialog ? '[role="menu"]' : '[role="dialog"], [role="menu"]'))
 
 export const isDeleteKey = (key: string) => key === 'Delete' || (key === 'Backspace' && isMac())
 

@@ -171,7 +171,7 @@ export function CropControls({ draft, onChange, onCancel, onDone, panel }: CropC
       className={
         panel
           ? 'flex flex-col gap-3'
-          : 'touch-panel flex flex-shrink-0 flex-col gap-2 border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] border-t px-3 pb-[max(0.75rem,var(--safe-bottom))] pt-2 lg:items-center'
+          : 'touch-panel flex flex-shrink-0 flex-col gap-2 border-border bg-surface text-text border-t px-3 pb-[max(0.75rem,var(--safe-bottom))] pt-2 lg:items-center'
       }
     >
       {/* On a desktop, the button beside them is part of the last line, which saves one. */}

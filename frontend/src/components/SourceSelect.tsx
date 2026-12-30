@@ -25,11 +25,12 @@ export function sourceLabelOf(source: SourceFilter) {
 export default function SourceSelect({
   value,
   onChange,
-  className,
   label,
+  ...control
 }: {
   value: SourceFilter
   onChange: (source: SourceFilter) => void
+  id?: string
   className?: string
   /** Only if no text beside it says what it is. */
   label?: string
@@ -39,10 +40,10 @@ export default function SourceSelect({
   const alone = !canDo('server')
   return (
     <select
+      {...control}
       aria-label={label}
       value={value ?? ''}
       onChange={(event) => onChange((event.target.value || undefined) as SourceFilter)}
-      className={className}
     >
       <option value="">{alone ? t('All kinds of photos') : t('With phone photos')}</option>
       {alone ? null : <option value="not-phone">{sourceLabelOf('not-phone')}</option>}

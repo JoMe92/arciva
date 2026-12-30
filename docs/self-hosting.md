@@ -127,7 +127,9 @@ Passwords need at least 12 characters and must not be common ones. A few words i
 
 ### Second factor
 
-**Settings → Account → Second factor** asks for a code from your phone at each login. A stolen password is then not enough. You need an app for such codes, for example Aegis, 2FAS, or a password manager. Keep the recovery codes outside of Arciva: each of them replaces the phone once.
+**Settings → Account → Second factor** asks for a code from your phone at each login. A stolen password is then not enough. You need an app for such codes, for example Aegis, 2FAS, or a password manager.
+
+After you enter the first code, Arciva shows the recovery codes **only once**. Keep them somewhere safe away from your phone. Each one lets you log in once if you lose the phone. Choose **I have kept them** to finish setup. Until then, Settings stays open. If the server requires a second factor, this step comes before you can open Arciva.
 
 ### Devices and activity
 

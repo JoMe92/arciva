@@ -392,6 +392,23 @@ async def test_leads_the_user_to_pages_and_controls(chat, add_photo):  # noqa: F
     place = call.turn.answer.open
     assert (place.project_id, place.photo_id) == (add_photo.project_id, photo)
     assert place.point_at == [["Edit"], ["Crop"], ["Crop photo"]]
+    assert "“Change capture date…”" in await call("how_to", topic="dates", show=True)
+    assert call.turn.answer.open.point_at == [
+        ["Actions for these photos", "More actions"],
+        ["Photo info"],
+        ["Change capture date…"],
+    ]
+    assert "“Title and keywords…”" in await call("how_to", topic="texts", show=True)
+    assert call.turn.answer.open.point_at[-1] == ["Title and keywords…"]
+    social = await call("how_to", topic="social media", show=True)
+    assert "“Social media image…”" in social
+    assert call.turn.answer.open.point_at == [
+        ["Share and print", "More actions"],
+        ["Share"],
+        ["Social media image…"],
+    ]
+    assert "“Save as album…”" in await call("how_to", topic="albums", show=True)
+    assert call.turn.answer.open.point_at == [["Filters"], ["Save as album…"]]
     await call("open_page", page="settings", theme="dark")
     place = call.turn.answer.open
     assert (place.page, place.theme) == ("settings", "dark")
@@ -440,6 +457,15 @@ def test_the_guide_explains_how_to_share():
     assert "fly tokens create org --org personal" in said
     for name in ("share gallery", "selection of a client", "deliver finished photos"):
         assert name in guide.TOPICS
+
+
+@pytest.mark.parametrize("topic", ["rate", "keyboard"])
+def test_guide_distinguishes_stars_from_color_labels(topic: str) -> None:
+    text = guide.TOPICS[topic].text
+    assert "1 to 5 for stars" in text
+    assert "0 to remove the stars" in text
+    assert "6 to 9 for color labels (red, yellow, green, blue)" in text
+    assert "6 to 0" not in text
 
 
 @pytest.mark.asyncio

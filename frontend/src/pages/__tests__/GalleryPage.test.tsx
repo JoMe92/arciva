@@ -22,6 +22,7 @@ vi.mock('../../shared/api/galleries', async (original) => ({
   refreshGallery: vi.fn(async () => undefined),
   answerInGallery: vi.fn(async () => undefined),
   finishComment: vi.fn(async () => undefined),
+  deleteGalleryComment: vi.fn(async () => undefined),
   reopenForVisitor: vi.fn(async () => undefined),
 }))
 vi.mock('../../shared/api/galleryHost', async (original) => ({
@@ -127,6 +128,17 @@ const steps = () =>
   within(screen.getByRole('region', { name: 'Progress of the gallery' }))
     .getAllByRole('listitem')
     .map((step) => step.textContent)
+
+it('fits photos and feedback to the space left beside the chat (LAY-1, LAY-13)', async () => {
+  show()
+  const photos = await screen.findByRole('region', { name: 'Shared photos' })
+  expect(photos.closest('main')).toHaveClass('@container')
+  expect(photos).toHaveClass('@5xl:col-start-1')
+  expect(within(photos).getByRole('list')).toHaveClass('@5xl:grid-cols-6')
+  for (const name of ['Visitors', 'About the whole gallery']) {
+    expect(screen.getByRole('region', { name })).toHaveClass('@5xl:col-start-2')
+  }
+})
 
 it('shows how far the gallery is, and leads on with the selection', async () => {
   show()
@@ -245,6 +257,30 @@ it.each([
   else expect(dialog.queryByLabelText(/Password for visitors/)).toBeNull()
 })
 
+it.each([
+  { item: { ...comment(-2, null, 'Very nice'), earlier: true }, kind: 'comment' },
+  { item: { ...comment(3, 2, 'Done as requested'), by_owner: true }, kind: 'reply' },
+])('asks before deleting a gallery $kind', async ({ item, kind }) => {
+  show({ comments: [item] })
+  await screen.findByRole('region', { name: 'Shared photos' })
+  if (item.number) fireEvent.click(screen.getByRole('button', { name: /^Photo 2/ }))
+  const talk = item.number ? within(screen.getByRole('dialog')) : section('About the whole gallery')
+  const trigger = () => talk.getByRole('button', { name: /^Delete…?$/ })
+  fireEvent.click(trigger())
+  expect(talk.queryByRole('alert')).toHaveTextContent(`This ${kind} will be deleted for good.`)
+  const keep = talk.getByRole('button', { name: 'Keep' })
+  expect(keep).toHaveFocus()
+  fireEvent.click(keep)
+  expect(talk.queryByRole('alert')).toBeNull()
+  expect(trigger()).toHaveFocus()
+  expect(api.deleteGalleryComment).not.toHaveBeenCalled()
+  fireEvent.click(trigger())
+  vi.mocked(api.fetchGallery).mockResolvedValue(gallery({ comments: [] }))
+  fireEvent.click(talk.getByRole('button', { name: `Delete ${kind}` }))
+  await waitFor(() => expect(talk.queryByText(item.text)).toBeNull())
+  expect(api.deleteGalleryComment).toHaveBeenCalledExactlyOnceWith('one', item.id)
+})
+
 it('answers, finishes comments, and removes a photo', async () => {
   show()
   fireEvent.click(await screen.findByRole('button', { name: 'Photo 2, 1 comment' }))
@@ -329,6 +365,7 @@ it('keeps individual ratings and finds the marked request by the same visitor', 
   expect(dialog.queryByLabelText('Show place 1')).toBeNull()
   fireEvent.click(dialog.getByRole('button', { name: 'Close' }))
   fireEvent.click(screen.getByRole('button', { name: 'Clear all' }))
+  expect(screen.getByText('Filter client feedback').closest('summary')).toHaveFocus()
   expect(screen.getByRole('button', { name: /^Photo 2/ })).toBeInTheDocument()
 })
 

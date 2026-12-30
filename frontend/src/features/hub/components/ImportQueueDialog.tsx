@@ -5,6 +5,7 @@ import List, { ListRow } from '../../../components/List'
 import ModalShell from '../../../components/modals/ModalShell'
 import Section from '../../../components/Section'
 import { formatBytes, formatNumber, formatPercent } from '../../../shared/format'
+import WarningIcon from '../../../shared/icons/WarningIcon'
 import {
   pauseImport,
   readQueue,
@@ -48,14 +49,19 @@ export default function ImportQueueDialog({ onClose }: { onClose: () => void }) 
   const queryClient = useQueryClient()
   const state = useImport()
   const server = useServerQueue()
-  const [queue, setQueue] = useState(readQueue)
-  useEffect(() => {
-    const timer = setInterval(() => setQueue(readQueue()), REFRESH_MS)
-    return () => clearInterval(timer)
-  }, [])
-
-  const waiting = server?.waiting ?? 0
   const running = state?.running ?? false
+  const [live, setLive] = useState(readQueue)
+  const [shownFailed, setShownFailed] = useState(SHOWN_FAILED)
+  const [shownFolders, setShownFolders] = useState(SHOWN_FOLDERS)
+  useEffect(() => {
+    if (!running) return
+    const timer = setInterval(() => setLive(readQueue()), REFRESH_MS)
+    return () => clearInterval(timer)
+  }, [running])
+
+  // The last upload can finish between two refreshes.
+  const queue = running ? live : readQueue()
+  const waiting = server?.waiting ?? 0
   const halt = state?.halt
   const failed = state?.failed ?? []
   // Those that still have something to do are what somebody looks for.
@@ -66,6 +72,7 @@ export default function ImportQueueDialog({ onClose }: { onClose: () => void }) 
   return createPortal(
     <ModalShell
       title={t('Import queue')}
+      subtitle={running ? t('Closing the queue does not stop the import.') : undefined}
       onClose={onClose}
       footerLeft={
         running ? (
@@ -74,16 +81,21 @@ export default function ImportQueueDialog({ onClose }: { onClose: () => void }) 
           </button>
         ) : null
       }
-      done
+      done={!running}
       footerRight={
         running ? (
-          <button
-            type="button"
-            onClick={halt ? resumeImport : pauseImport}
-            className={`btn ${halt ? 'btn--primary' : 'btn--secondary'}`}
-          >
-            {halt ? t('Go on') : t('Pause')}
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={halt ? resumeImport : pauseImport}
+              className={`btn ${halt ? 'btn--primary' : 'btn--secondary'}`}
+            >
+              {halt ? t('Go on') : t('Pause')}
+            </button>
+            <button type="button" onClick={onClose} className="btn btn--secondary">
+              {t('Hide queue')}
+            </button>
+          </>
         ) : null
       }
     >
@@ -105,13 +117,32 @@ export default function ImportQueueDialog({ onClose }: { onClose: () => void }) 
                 })}
               </p>
               <ImportBar percent={state.percent} label={t('Uploaded photos')} />
-              <p className="text-caption text-text-muted">
-                {running
-                  ? t('{value} waiting. Keep Arciva open until all are uploaded.', {
-                      value: formatNumber(queue.waiting),
-                    })
-                  : t('All have arrived.')}
-              </p>
+              {running ? (
+                <p className="text-caption text-text-muted">
+                  {t('{value} waiting. Keep Arciva open until all are uploaded.', {
+                    value: formatNumber(queue.waiting),
+                  })}
+                </p>
+              ) : null}
+              {failed.length ? (
+                <div className="message message--warning flex flex-wrap items-center justify-between gap-2">
+                  <p role="alert" className="flex items-center gap-2">
+                    <WarningIcon className="h-5 w-5 shrink-0" />
+                    {t('{value} not imported', { value: countLabel(failed.length) })}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => retryImport(queryClient)}
+                    className="btn btn--secondary"
+                  >
+                    {t('Try again')}
+                  </button>
+                </div>
+              ) : !running ? (
+                <p role="status" className="text-caption text-text-muted">
+                  {t('All have arrived.')}
+                </p>
+              ) : null}
             </>
           ) : (
             <p className="text-body text-text-muted">
@@ -122,9 +153,7 @@ export default function ImportQueueDialog({ onClose }: { onClose: () => void }) 
 
         <Section
           title={t('2. Prepare on the server')}
-          hint={t(
-            'The server reads each photo and makes its previews. Nothing is lost if you close Arciva.'
-          )}
+          hint={t('The server makes previews of the photos that have arrived.')}
         >
           <p className="text-body tabular-nums">
             {waiting
@@ -160,44 +189,43 @@ export default function ImportQueueDialog({ onClose }: { onClose: () => void }) 
         ) : null}
 
         {failed.length ? (
-          <Section
-            title={t('{value} not imported', { value: countLabel(failed.length) })}
-            side={
-              <button
-                type="button"
-                onClick={() => retryImport(queryClient)}
-                className="btn btn--secondary btn--compact"
-              >
-                {t('Try again')}
-              </button>
-            }
-          >
-            <List>
-              {failed.slice(0, SHOWN_FAILED).map(({ name, reason }, index) => (
+          <Section title={t('Failed uploads')}>
+            <List label={t('Failed uploads')}>
+              {failed.slice(0, shownFailed).map(({ name, reason }, index) => (
                 <ListRow key={index} title={name} detail={reason} />
               ))}
             </List>
-            {failed.length > SHOWN_FAILED ? (
-              <p className="text-caption text-text-muted">
-                {t('And {value} more', { value: formatNumber(failed.length - SHOWN_FAILED) })}
-              </p>
+            {failed.length > shownFailed ? (
+              <button
+                type="button"
+                onClick={() => setShownFailed(shownFailed + SHOWN_FAILED)}
+                className="btn btn--plain w-full"
+              >
+                {t('Show more failed uploads ({hidden} left)', {
+                  hidden: formatNumber(failed.length - shownFailed),
+                })}
+              </button>
             ) : null}
           </Section>
         ) : null}
 
-        {folders.length > 1 ? (
+        {folders.length > 1 || folders[0]?.name ? (
           <Section title={t('Folders')}>
             <List label={t('Folders')}>
-              {folders.slice(0, SHOWN_FOLDERS).map((folder) => (
+              {folders.slice(0, shownFolders).map((folder) => (
                 <FolderLine key={folder.name} folder={folder} />
               ))}
             </List>
-            {folders.length > SHOWN_FOLDERS ? (
-              <p className="text-caption text-text-muted">
-                {t('And {value} more folders', {
-                  value: formatNumber(folders.length - SHOWN_FOLDERS),
+            {folders.length > shownFolders ? (
+              <button
+                type="button"
+                onClick={() => setShownFolders(shownFolders + SHOWN_FOLDERS)}
+                className="btn btn--plain w-full"
+              >
+                {t('Show more folders ({hidden} left)', {
+                  hidden: formatNumber(folders.length - shownFolders),
                 })}
-              </p>
+              </button>
             ) : null}
           </Section>
         ) : null}

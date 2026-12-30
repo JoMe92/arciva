@@ -44,6 +44,15 @@ describe('Slideshow', () => {
     vi.restoreAllMocks()
   })
 
+  it('keeps the presentation black while the controls appear and disappear', () => {
+    start()
+    const area = () => screen.getByRole('img').closest('[data-testid="photo-area"]')
+    expect(screen.getByRole('dialog')).toHaveClass('bg-photo-fullscreen')
+    expect(area()).not.toHaveClass('bg-photo-ground')
+    wait(4000)
+    expect(area()).not.toHaveClass('bg-photo-ground')
+  })
+
   it('shows one photo after the other, and starts again', () => {
     start({ startId: 'b' })
     expect(shown()).toBe('b.jpg')
@@ -51,6 +60,53 @@ describe('Slideshow', () => {
     expect(shown()).toBe('c.jpg')
     wait(5000)
     expect(shown()).toBe('a.jpg')
+  })
+
+  it('reaches Close with Shift+Tab and keeps the focused controls visible as photos advance', () => {
+    start()
+    const dialog = screen.getByRole('dialog')
+    const close = screen.getByRole('button', { name: 'Close' })
+    wait(3000)
+    expect(dialog).toHaveFocus()
+    // jsdom allows focus inside an inert element, unlike a browser.
+    const onEntry = vi.fn(() => close.closest('[inert]'))
+    close.addEventListener('focus', onEntry)
+    fireEvent.keyDown(dialog, { key: 'Tab', shiftKey: true })
+    expect(onEntry).toHaveReturnedWith(null)
+    expect(close).toHaveFocus()
+    wait(5000)
+    expect(shown()).toBe('b.jpg')
+    expect(close).toHaveFocus()
+    expect(close.closest('.opacity-0, [inert]')).toBeNull()
+
+    act(() => dialog.focus())
+    wait(3000)
+    expect(close.closest('[inert]')).not.toBeNull()
+  })
+
+  it('makes idle controls inert and shows them again on the first Tab', () => {
+    start()
+    const previous = screen.getByRole('button', { name: 'Previous photo' })
+    wait(3000)
+    expect(previous.closest('[inert]')).not.toBeNull()
+    expect(press('Tab')).toBe(true)
+    expect(previous.closest('.opacity-0, [inert]')).toBeNull()
+    // jsdom leaves the browser's default Tab action to the test.
+    act(() => previous.focus())
+    wait(3000)
+    expect(previous).toHaveFocus()
+    expect(previous.closest('.opacity-0, [inert]')).toBeNull()
+  })
+
+  it('lets the controls fade again after a pointer click on Play', () => {
+    start()
+    press(' ')
+    const play = screen.getByRole('button', { name: 'Play' })
+    act(() => play.focus())
+    fireEvent.click(play, { detail: 1 })
+    wait(3000)
+    expect(screen.getByRole('dialog')).toHaveFocus()
+    expect(play.closest('[inert]')).not.toBeNull()
   })
 
   it('waits while it is paused', () => {

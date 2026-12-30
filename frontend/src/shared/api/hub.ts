@@ -213,6 +213,9 @@ async function get<T>(path: string, search: URLSearchParams, signal?: AbortSigna
 export const fetchPhotoPlaces = (source?: ImageHubAssetFilters['source']) =>
   get<PhotoPlaces>('/v1/image-hub/places', buildQueryString({ source }))
 
+export const fetchOriginalsSize = () =>
+  request<{ photos: number; bytes: number }>('/v1/image-hub/originals')
+
 export function fetchImageHubProjects(params: FetchImageHubProjectParams = {}) {
   return get<ImageHubProjectListResponse>(
     '/v1/image-hub/projects',

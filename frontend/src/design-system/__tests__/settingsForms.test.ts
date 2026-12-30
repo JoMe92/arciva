@@ -108,7 +108,7 @@ describe('the settings', () => {
 
   it('ends with "Done", because every setting saves itself', () => {
     const dialog = source('components/modals/GeneralSettingsDialog.tsx')
-    expect(dialog).toMatch(/footerRight=\{\s*<button[^>]*btn--secondary[^>]*>\s*\{t\('Done'\)\}/)
+    expect(dialog).toMatch(/<ModalShell\s[^>]*\bdone\b/)
   })
 
   it('shows a state as StateSign, and news as a badge for news', () => {

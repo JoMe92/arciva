@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_channel">Sicherung</string>
+    <string name="backup_changes_wait">%1$d / %2$d. Öffne Arciva, um deine Änderungen zu senden.</string>
+    <string name="backup_running">Fotos werden gesichert</string>
+    <string name="card_running">Fotos werden von der Speicherkarte importiert</string>
+    <string name="download_cancel">Abbrechen</string>
+    <string name="download_channel">Downloads</string>
+    <string name="download_done">Download abgeschlossen</string>
+    <string name="download_no_space">Download fehlgeschlagen. Auf dem Telefon ist kein Platz mehr.</string>
+    <string name="download_refused">Download fehlgeschlagen. Die Datei ist nicht verfügbar.</string>
+    <string name="download_running">Datei wird heruntergeladen</string>
+    <string name="download_signed_out">Download beendet. Melde dich an und starte ihn erneut.</string>
+    <string name="download_stay_open">Download fehlgeschlagen. Lass Arciva während des Downloads geöffnet.</string>
+    <string name="download_too_long">Download fehlgeschlagen. Der Server hat mehrere Tage lang nicht geantwortet.</string>
+    <string name="lock_title">Arciva entsperren</string>
+    <string name="lock_locked">Arciva ist gesperrt</string>
+    <string name="lock_unlock">Entsperren</string>
+    <string name="page_not_closed">Arciva konnte nicht sicherstellen, dass keine Daten dieses Telefons gesendet werden. Die Ansicht bleibt daher leer. Schließe die App und öffne sie erneut. Deine Projekte und Bearbeitungen bleiben auf diesem Telefon.</string>
+    <string name="page_too_old">Deine Projekte und Bearbeitungen bleiben auf diesem Telefon. Aktualisiere „Android System WebView“ oder auf älteren Telefonen „Chrome“ und öffne Arciva erneut. Erst dann kann Arciva sicherstellen, dass keine Daten dieses Telefons gesendet werden.</string>
+    <string name="page_update">Update öffnen</string>
+</resources>

@@ -19,7 +19,7 @@ const OPTIONS: { value: Language | 'device'; label: string }[] = [
 ]
 
 /** Language of the interface on this device. */
-export default function LanguageSettings() {
+export default function LanguageSettings({ disabled = false }: { disabled?: boolean }) {
   const importing = useImporting()
   const [problem, setProblem] = useState(false)
   const [, again] = useState(0)
@@ -44,6 +44,7 @@ export default function LanguageSettings() {
       <SegmentedChoice
         label={t('Language')}
         name="language"
+        disabled={disabled}
         options={OPTIONS}
         value={chosen}
         onChange={(language) => void choose(language)}

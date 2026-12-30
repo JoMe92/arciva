@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { vi } from 'vitest'
 import { InspectorPanel } from '../components/InspectorPanel'
+import { MobileNav } from '../components/MobileComponents'
 
 const props = {
   collapsed: false,
@@ -41,9 +42,31 @@ it('shortens long descriptions so that the data stays in sight', () => {
   expect(screen.getByRole('button', { name: 'Show less' })).toBeInTheDocument()
 })
 
+it.each([false, true])('keeps Info before Edit in the phone navigation (rail: %s)', (rail) => {
+  const onSelectPanel = vi.fn()
+  render(
+    <MobileNav
+      rail={rail}
+      activePanel="details"
+      onSelectPanel={onSelectPanel}
+      onOpenExport={vi.fn()}
+      canExport
+      hasPhoto
+    />
+  )
+  const [, info, edit] = screen.getAllByRole('button')
+  expect(info).toHaveAccessibleName('Info')
+  expect(info).toHaveAttribute('aria-current', 'page')
+  expect(edit).toHaveAccessibleName('Edit')
+  fireEvent.click(edit)
+  expect(onSelectPanel).toHaveBeenCalledWith('edit')
+})
+
 it('reaches its tabs with the arrow keys', () => {
   render(<InspectorPanel {...props} mode="sidebar" />)
   const [info, edit] = screen.getAllByRole('tab')
+  expect(info).toHaveAccessibleName('Info')
+  expect(edit).toHaveAccessibleName('Edit')
   const onPageKey = vi.fn()
   window.addEventListener('keydown', onPageKey)
   info.focus()

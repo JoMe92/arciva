@@ -2,7 +2,7 @@
 import { sourceFiles } from '../../shared/__tests__/sourceFiles'
 import { describe, expect, it } from 'vitest'
 
-/* Keeps D114 to D120 of docs/design-system/findings.md from coming back: sections,
+/* Keeps D40 and D114 to D120 of docs/design-system/findings.md from coming back: sections,
    lists, fields, what opens and closes, links to the guide, and one name for a radius. */
 
 const SOURCES = sourceFiles(
@@ -48,24 +48,39 @@ const ownFields = (text: string) =>
   tags(text, /<(input|textarea)\b/g).filter((tag) => !NO_TEXT.test(tag) && !FIELD.test(tag)).length
 
 describe('fields (FORM-15)', () => {
+  it('uses Field for values entered or selected in a dialog (D40)', () => {
+    const wrong = counted(
+      (text) =>
+        [...text.matchAll(/<(ModalShell|OverlayDialog)\b[\s\S]*?<\/\1>/g)]
+          .flatMap(([dialog]) => tags(dialog, /<(input|textarea|select|SourceSelect)\b/g))
+          .filter((tag) => !NO_TEXT.test(tag) && !tag.includes('field--search'))
+          .filter((tag) => !tag.includes('{...field}')).length
+    )
+    expect(wrong).toEqual({})
+  })
+
   it('have the look of `.field` everywhere but where others change the file', () => {
     expectNoMoreThan(counted(ownFields), {
-      // Others change these files. The value of a slider and the name in the header
-      // are written in place, the rest becomes a field afterwards.
+      // The title in the header is edited in place.
       'features/hub/ImageHubBrowser.tsx': 2,
       'features/workspace/components/PhotoFinderFields.tsx': 1,
-      'features/workspace/components/QuickFixSlider.tsx': 1,
       'features/workspace/components/Sidebar.tsx': 4,
       'features/workspace/components/TopBar.tsx': 1,
     })
   })
 
   it.each([
+    'components/DatabaseSettings.tsx',
     'components/modals/DeleteModal.tsx',
     'components/modals/FilmDataDialog.tsx',
     'components/modals/ProjectFields.tsx',
+    'features/ai/SearchSettings.tsx',
+    'features/auth/AccountForm.tsx',
     'features/auth/AuthGate.tsx',
+    'features/galleries/GalleryLink.tsx',
     'features/hub/components/ProjectPicker.tsx',
+    'features/things/NameForm.tsx',
+    'features/workspace/components/PhotoFinderFields.tsx',
     'pages/ColorProfiles.tsx',
     'features/auth/ConnectForm.tsx',
     'visitor/Dialogs.tsx',
@@ -192,6 +207,16 @@ describe('links to the guide (FORM-16)', () => {
 })
 
 describe('the radius of a card (SHAPE-1)', () => {
+  it('leaves the corners of fields and native colour inputs to the design system (D40)', () => {
+    const wrong = counted(
+      (text) =>
+        tags(text, /<(input|textarea|select|SourceSelect)\b/g)
+          .filter((tag) => FIELD.test(tag) || tag.includes('type="color"'))
+          .filter((tag) => /\brounded\b|borderRadius|border-radius/.test(tag)).length
+    )
+    expect(wrong).toEqual({})
+  })
+
   it('is called rounded-card, not rounded-2xl', () => {
     expectNoMoreThan(found(/\brounded-2xl\b/g), {
       // Others change these files. Replace the word there afterwards.

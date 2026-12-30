@@ -8,6 +8,8 @@ export type AuthUser = {
   is_owner: boolean
   /** Whether a code of an app is asked for at each login. */
   second_factor: boolean
+  /** The server requires a second factor even after setup is complete. */
+  second_factor_required?: boolean
   /** The server requires one, so nothing else works before it is set up. */
   second_factor_missing?: boolean
   /** Whether to offer the tools for scans of film. Servers up to 0.52 do not know it. */
@@ -63,12 +65,24 @@ export const changeMe = (change: { analog_tools: boolean }) =>
 export const logout = () => post<void>('/auth/logout')
 export const changePassword = (payload: { current_password: string; new_password: string }) =>
   post<void>('/auth/password', payload)
-/** Whether the server still waits for its first account. */
-export const signupState = () => request<{ open: boolean; needs_code: boolean }>('/auth/signup')
+
+export type SignupState = { open: boolean; needs_code: boolean }
+
+/** A missing or incomplete answer cannot tell us which password to ask for. */
+export async function signupState(signal: AbortSignal): Promise<SignupState | null> {
+  const state = await request<SignupState>('/auth/signup', { signal })
+  return typeof state?.open === 'boolean' &&
+    typeof state.needs_code === 'boolean' &&
+    (state.open || !state.needs_code)
+    ? state
+    : null
+}
 
 export const DEVICES_KEY = ['auth', 'devices']
 export const fetchDevices = () => request<Device[]>('/auth/devices')
-export const devicesSeen = () => post<void>('/auth/devices:seen')
+/** Only an explicit "That was me" also confirms other changes to the login. */
+export const devicesSeen = (ids?: string[]) =>
+  post<void>('/auth/devices:seen', ids ? { ids } : undefined)
 export const logOutDevice = (id: string) =>
   request<void>(`/auth/devices/${id}`, { method: 'DELETE' })
 export const logOutOthers = () => post<void>('/auth/devices:log-out-others')

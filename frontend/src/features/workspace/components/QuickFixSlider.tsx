@@ -12,6 +12,8 @@ export type SliderControlProps = SliderEvents & {
   label: string
   /** For screen readers, where several sliders have the same label. Contains the label. */
   spokenLabel?: string
+  /** Keys to decrease and increase the value even when the slider has no focus. */
+  shortcuts?: readonly [string, string]
   value: number
   min: number
   max: number
@@ -109,7 +111,7 @@ export function ValueField({
           finish(event.key === 'Enter')
           requestAnimationFrame(() => buttonRef.current?.focus())
         }}
-        className="h-7 w-20 rounded-md border border-border-strong bg-surface px-2 text-right text-base tabular-nums text-text lg:text-xs"
+        className="field h-7 min-h-7 w-20 px-2 py-0 text-right text-base tabular-nums pointer-coarse:h-control pointer-fine:lg:text-xs"
       />
     )
   return (
@@ -123,9 +125,9 @@ export function ValueField({
       }}
       aria-label={t('{label} {text}, enter a number', { label, text })}
       title={t('Enter a number')}
-      className={`touch-compact -mr-2 h-full rounded-full px-2 tabular-nums ${
+      className={`touch-compact -mr-2 h-full rounded-full px-2 text-right tabular-nums ${
         changed ? 'font-semibold text-text' : 'text-text-muted'
-      } enabled:hover:bg-[var(--surface-muted,#F3EBDD)]`}
+      } enabled:hover:bg-surface-muted`}
     >
       {text}
     </button>
@@ -162,6 +164,7 @@ const digitsOf = (position: number) => (Number.isInteger(Number(position.toFixed
 export function SliderControl({
   label,
   spokenLabel = label,
+  shortcuts,
   value,
   min,
   max,
@@ -211,17 +214,23 @@ export function SliderControl({
   const percent = (at: number) => `${(100 * (at - low)) / (100 - low)}%`
   const from = percent(Math.min(position, 0))
   const to = percent(Math.max(position, 0))
-  const rest = 'var(--border,#EDE1C6)'
-  const filled = 'var(--focus-ring,#1A73E8)'
+  const filled = 'var(--slider-fill)'
+  const shortcutTitle = shortcuts ? `${label} (${shortcuts.join(' / ')})` : undefined
 
   return (
     <div className={inline ? 'slider-line' : undefined}>
-      <div className={inline ? 'contents' : 'flex h-8 items-center justify-between text-xs'}>
-        <span className="min-w-0 truncate font-medium text-text" title={label}>
+      <div
+        className={
+          inline
+            ? 'contents'
+            : 'flex h-8 items-center justify-between text-xs pointer-coarse:h-control'
+        }
+      >
+        <span className="min-w-0 truncate font-medium text-text" title={shortcutTitle ?? label}>
           {label}
         </span>
         {aside}
-        <span className="flex h-full flex-shrink-0 items-center justify-end">
+        <span className="slider-values flex h-full flex-shrink-0 items-center justify-end">
           {changed ? (
             <button
               type="button"
@@ -229,7 +238,7 @@ export function SliderControl({
               disabled={disabled}
               aria-label={t('Reset {label}', { label: spokenLabel })}
               title={t('Reset')}
-              className="touch-compact flex h-full items-center rounded-full px-2 text-text-muted hover:bg-[var(--surface-muted,#F3EBDD)]"
+              className="flex h-full items-center justify-center rounded-full px-2 text-text-muted hover:bg-surface-muted"
             >
               <ResetIcon className="h-3.5 w-3.5" />
             </button>
@@ -247,7 +256,7 @@ export function SliderControl({
       <div className="relative">
         {centered ? (
           <span
-            className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 border-l border-dashed border-[var(--border-strong,#C8BFAF)]"
+            className="pointer-events-none absolute top-1/2 left-1/2 h-1.5 -translate-x-1/2 -translate-y-1/2 border-l border-dashed border-surface"
             aria-hidden="true"
           />
         ) : null}
@@ -284,11 +293,13 @@ export function SliderControl({
             moveTo(position + direction * step * (event.shiftKey ? 10 : 0.1))
           }}
           aria-label={spokenLabel}
+          aria-keyshortcuts={shortcuts?.join(' ')}
+          title={shortcutTitle}
           aria-valuetext={text}
           data-testid={testId}
-          className="block h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[var(--border,#EDE1C6)] accent-[var(--focus-ring,#1A73E8)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+          className="block h-1.5 w-full cursor-pointer appearance-none rounded-full bg-slider-track accent-slider-fill focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
           style={{
-            backgroundImage: `linear-gradient(90deg, ${rest} ${from}, ${filled} ${from}, ${filled} ${to}, ${rest} ${to})`,
+            backgroundImage: `linear-gradient(90deg, transparent ${from}, ${filled} ${from}, ${filled} ${to}, transparent ${to})`,
           }}
           {...events}
           onPointerUp={(event) => {

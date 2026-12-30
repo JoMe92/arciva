@@ -5,11 +5,11 @@ import React from 'react'
  * a CSS custom property so the icon automatically adapts to the active theme.
  */
 const TOKENS = {
-  circleFill: 'var(--stone-trail-mark-surface, #F8F0E3)',
-  circleStroke: 'var(--stone-trail-mark-stroke, #8C6A4A)',
-  pebbleLarge: 'var(--stone-trail-mark-dot-large, #A56A4A)',
-  pebbleMedium: 'var(--stone-trail-mark-dot-medium, #D7C5A6)',
-  pebbleSmall: 'var(--stone-trail-mark-dot-small, #4A463F)',
+  circleFill: 'var(--stone-trail-mark-surface)',
+  circleStroke: 'var(--stone-trail-mark-stroke)',
+  pebbleLarge: 'var(--stone-trail-mark-dot-large)',
+  pebbleMedium: 'var(--stone-trail-mark-dot-medium)',
+  pebbleSmall: 'var(--stone-trail-mark-dot-small)',
 }
 
 export interface StoneTrailIconProps {

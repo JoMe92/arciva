@@ -56,7 +56,7 @@ On a wide screen, the layers SHALL be above the tools and SHALL stay in sight wh
 
 #### Scenario: Phone
 - **WHEN** a user chooses a layer on a phone, which has no room for all of it
-- **THEN** its mask opens as the part "Mask", which is the first one with the same tools as on a wide screen, and the part "Layers" has the list
+- **THEN** its mask opens as the part "Mask", which is the first one with the same tools as on a wide screen, and the last part "Layers" has the list
 - **AND** a layer for the whole photo opens its sliders instead, as it has no mask to change
 - **AND** both parts are in sight without scrolling
 
@@ -72,6 +72,13 @@ On a wide screen, the layers SHALL be above the tools and SHALL stay in sight wh
 #### Scenario: Choosing
 - **WHEN** a user clicks on the layer that is already chosen
 - **THEN** it stays chosen, and only the row for the photo leads back to the whole photo
+
+#### Scenario: Reset the values of one layer
+- **WHEN** a user presses the reset beside the name of a layer with changed values
+- **THEN** its active adjustments return to their defaults and its opacity to 100 %, in one undoable step
+- **AND** its mask, visibility, name, position, colour mode and values set aside for the other mode stay
+- **AND** other layers and the adjustments of the whole photo stay as they are
+- **AND** with "Edit all" on, only copies of the same layer on the other photos are reset, without adding or replacing layers
 
 #### Scenario: Deleting
 - **WHEN** a user deletes a layer or a part of its mask
@@ -122,6 +129,17 @@ A mask SHALL consist of parts that add to, subtract from or intersect with the p
 - **WHEN** a layer is chosen while its photo is edited
 - **THEN** `B` takes the brush, `E` lets the brush take away, Alt changes between both while it is held, `M` shows or hides the mask, `O` changes between lightening and darkening on a layer of Dodge & Burn, and `[` and `]` change the size of the brush
 - **AND** without a layer, `B` shows the photo without edits and `E` exports
+
+#### Scenario: Brush size on a keyboard with AltGr
+- **WHEN** a mask or repair brush is active and the user types `[` or `]` with AltGr, including when the browser reports Ctrl + Alt
+- **THEN** the brush size changes, the panel stays in place and the chosen painting mode stays active
+- **AND** Alt with a bracket still hides or shows the left panel when AltGr is absent
+
+#### Scenario: Set the soft edge on the photo
+- **WHEN** the brush of a mask is active for adding or removing, even while another part of the layer is open
+- **THEN** `,` makes the edge harder and `.` makes it softer by five points on the scale from 0 to 100
+- **AND** the photo shows the brush, the open part and focus stay where they are, and only future strokes use the new edge
+- **AND** these keys do nothing to the brush while the user types or a menu or dialog is open
 
 #### Scenario: Opposite mask
 - **WHEN** a user inverts a mask of several parts

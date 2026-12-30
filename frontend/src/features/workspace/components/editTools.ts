@@ -29,11 +29,11 @@ export type EditTool = {
  */
 export const TOOL_TABS: { value: ToolTab; label: string; icon: typeof LightIcon }[] = [
   { value: 'develop', label: t('Develop'), icon: DevelopIcon },
-  { value: 'looks', label: t('Looks'), icon: LooksIcon },
   { value: 'light', label: t('Light', undefined, 'brightness'), icon: LightIcon },
   { value: 'color', label: t('Color'), icon: ColorIcon },
   { value: 'crop', label: t('Crop', undefined, 'part of the edits'), icon: CropIcon },
   { value: 'detail', label: t('Detail'), icon: DetailIcon },
+  { value: 'looks', label: t('Looks'), icon: LooksIcon },
   // Beside a photo, the layers are above the tools, and only retouching is left.
   { value: 'local', label: t('Layers'), icon: LayersIcon },
 ]

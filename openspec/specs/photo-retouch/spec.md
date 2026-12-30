@@ -16,6 +16,13 @@ The editor SHALL let users paint over a place to replace it with another place o
 - **WHEN** a user chooses a repair and deletes it
 - **THEN** the photo is there as before, and other repairs stay
 
+### Requirement: Marks of repairs
+Every repair, dust spot and source SHALL have a target of at least 44 × 44 screen pixels. Users SHALL be able to focus the source and move it with the arrow keys as well as by dragging.
+
+#### Scenario: A small spot
+- **WHEN** a dust spot is smaller than its target
+- **THEN** the outline follows the spot and tapping within the target selects the repair
+
 ### Requirement: Remove objects
 The editor SHALL replace a painted place with content that a model makes from the surroundings. The model SHALL run on the device, and on the server if the device cannot.
 

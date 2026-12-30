@@ -6,20 +6,24 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   CloseIcon,
+  FrameIcon,
 } from '../features/workspace/components/icons'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
+import { useDialogFocus } from '../shared/hooks/useDialogFocus'
 import { CommentIcon, DownloadIcon } from '../shared/icons/FeedbackIcons'
 import { count, t } from '../shared/i18n'
 import { trapTab } from '../shared/trapTab'
-import { canSelect, photoUrl, type Gallery, type Photo, type Shape, type ShapeKind } from './api'
+import { canSelect, photoUrl, type Gallery, type Photo, type ShapeKind } from './api'
+import { SaveStatus } from './SaveStatus'
 import { Shapes, type Placed } from './Shapes'
 import { Stars } from './Stars'
-import { Comments, Composer } from './Talk'
+import { Comments, Composer, usePhotoDraft, type PhotoDrafts } from './Talk'
 import type { Visit } from './useGallery'
 
 /** One photo with everything that can be said about it. */
 export function Viewer({
   visit,
+  drafts,
   gallery,
   photos,
   number,
@@ -27,6 +31,7 @@ export function Viewer({
   onClose,
 }: {
   visit: Visit
+  drafts: PhotoDrafts
   gallery: Gallery
   /** Those of the present filter, which the arrows go through. */
   photos: Photo[]
@@ -37,6 +42,7 @@ export function Viewer({
   const { token } = visit
   const { compact } = useCompactLayout()
   const dialogRef = useRef<HTMLDivElement>(null)
+  useDialogFocus(dialogRef)
   /** So that the keys mean the photo again, and not the button that was clicked last. */
   const handleClick = (event: React.MouseEvent) => {
     // Without a mouse or a finger, the button keeps the focus.
@@ -45,11 +51,19 @@ export function Viewer({
   const [photoOnly, setPhotoOnly] = useState(false)
   const [talking, setTalking] = useState(false)
   const [tool, setTool] = useState<ShapeKind | null>(null)
-  const [shape, setShape] = useState<Shape | null>(null)
   const [active, setActive] = useState<number | null>(null)
+  const changePhotoOnly = (only: boolean) => {
+    // A single tap may be confirmed after the dialog for the name has opened.
+    if (visit.asksName) return
+    dialogRef.current?.focus({ preventScroll: true })
+    if (only) setTool(null)
+    setPhotoOnly(only)
+  }
 
   const index = photos.findIndex((photo) => photo.number === number)
   const photo = gallery.photos.find((other) => other.number === number) ?? gallery.photos[0]
+  const photoDraft = usePhotoDraft(drafts, photo.number)
+  const { shape } = photoDraft.draft
   const locked = !!gallery.me?.sent
   const comments = useMemo(
     () => gallery.comments.filter((comment) => comment.number === number),
@@ -73,7 +87,6 @@ export function Viewer({
     const next = photos[index + delta]
     if (!next) return
     setTool(null)
-    setShape(null)
     setActive(null)
     onOpen(next.number)
   }
@@ -82,11 +95,6 @@ export function Viewer({
     return other ? { id: String(other.number), src: photoUrl(token, other, 'thumb') } : null
   }
 
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null
-    dialogRef.current?.focus()
-    return () => before?.focus({ preventScroll: true })
-  }, [])
   const latestOnClose = useRef(onClose)
   useEffect(() => {
     latestOnClose.current = onClose
@@ -106,20 +114,25 @@ export function Viewer({
     if (event.ctrlKey || event.metaKey || event.altKey) return
     const writing = (event.target as HTMLElement).tagName === 'TEXTAREA'
     if (event.key === 'Escape') {
-      if (tool) setTool(null)
+      if (photoOnly) changePhotoOnly(false)
+      else if (tool) setTool(null)
       else if (compact && talking) setTalking(false)
       else close()
     } else if (writing) return trapTab(event, dialogRef.current)
+    else if (event.key.toLowerCase() === 'f') {
+      if (!event.repeat) changePhotoOnly(!photoOnly)
+    } else if (photoOnly && event.key === 'Tab') changePhotoOnly(false)
     else if (event.key === 'ArrowRight') step(1)
     else if (event.key === 'ArrowLeft') step(-1)
     else if (event.key === ' ' && event.target === dialogRef.current) {
-      if (canSelect(gallery) && !event.repeat) toggle()
+      if (!photoOnly && canSelect(gallery) && !event.repeat) toggle()
     } else return trapTab(event, dialogRef.current)
     event.preventDefault()
   }
 
   // A button that is disabled after it was pressed drops the focus, and the keys with it.
   useEffect(() => {
+    if (visit.asksName) return
     const catchFocus = (event: KeyboardEvent) => {
       if (event.target !== document.body || !dialogRef.current) return
       dialogRef.current.focus()
@@ -128,7 +141,7 @@ export function Viewer({
     }
     window.addEventListener('keydown', catchFocus)
     return () => window.removeEventListener('keydown', catchFocus)
-  }, [])
+  }, [visit.asksName])
 
   const canTalk = gallery.comments_allowed
   const hasTools =
@@ -155,10 +168,11 @@ export function Viewer({
       onChange={(value) => void visit.mark(photo, { stars: value })}
     />
   ) : null
-  const bar = `transition-opacity duration-(--duration-fast) ${
-    photoOnly && !tool ? 'pointer-events-none opacity-0' : ''
-  }`
-  const arrow = 'btn btn--photo absolute top-1/2 z-10 w-control -translate-y-1/2 px-0'
+  const sender = gallery.sender?.trim()
+  const photoAction = compact ? 'icon-button icon-button--photo' : 'btn btn--photo'
+  const commentLabel = comments.length
+    ? count(comments.length, '{n} comment', '{n} comments')
+    : t('Comment on this photo')
 
   return createPortal(
     <div
@@ -166,10 +180,11 @@ export function Viewer({
       role="dialog"
       aria-modal="true"
       aria-label={t('Photo {value} of {length}', { value: index + 1, length: photos.length })}
+      aria-description={photoOnly ? t('Tap the photo or press F to show the controls.') : undefined}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
       onClick={handleClick}
-      className="fixed inset-0 z-(--layer-popover) flex flex-col bg-photo-backdrop text-on-photo outline-none lg:flex-row"
+      className={`fixed inset-0 z-(--layer-popover) flex bg-photo-backdrop text-on-photo focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ${compact ? 'flex-col' : 'flex-row'}`}
     >
       <div className="relative min-h-0 min-w-0 flex-1">
         <ZoomablePhoto
@@ -181,10 +196,11 @@ export function Viewer({
           next={neighbour(1)}
           onSwipe={step}
           photoOnly={photoOnly}
-          onPhotoOnlyChange={setPhotoOnly}
+          onPhotoOnlyChange={changePhotoOnly}
+          clickToShow
           controls={false}
           overlay={(zoom) =>
-            photoOnly && !tool ? null : (
+            photoOnly ? null : (
               <Shapes
                 placed={shape ? [...placed, { key: 'new', label: '+', shape }] : placed}
                 active={shape ? 'new' : active}
@@ -194,7 +210,7 @@ export function Viewer({
                 }}
                 tool={tool}
                 onDrawn={(drawn) => {
-                  setShape(drawn)
+                  photoDraft.update((now) => ({ ...now, shape: drawn, arrived: false }))
                   setTool(null)
                   setTalking(true)
                 }}
@@ -205,37 +221,87 @@ export function Viewer({
             )
           }
         />
-        <div className={`safe-top safe-x pointer-events-none absolute inset-x-0 top-0 z-10 ${bar}`}>
-          <div className="flex items-center gap-2 p-3 *:pointer-events-auto">
-            <span className="badge badge--photo tabular-nums">
-              {t('{value} of {length}', { value: index + 1, length: photos.length })}
-            </span>
-            <span className="pointer-events-none! flex-1" />
-            {gallery.downloads && !gallery.downloads_paused ? (
-              <a href={photoUrl(token, photo, 'download')} download className="btn btn--photo">
-                <DownloadIcon className="h-4 w-4" />
-                {t('Download')}
-              </a>
+        {photoOnly ? null : (
+          <div className="safe-top safe-x pointer-events-none absolute inset-0 z-(--layer-raised) flex flex-col">
+            <div className="flex flex-wrap items-center gap-2 p-2">
+              <div className="flex max-w-full flex-1 items-center gap-2">
+                <span
+                  className="badge badge--photo whitespace-nowrap tabular-nums"
+                  aria-live="polite"
+                >
+                  {t('{value} of {length}', { value: index + 1, length: photos.length })}
+                </span>
+                {sender ? (
+                  <span className="min-w-0 flex-1">
+                    <span className="badge badge--photo max-w-full">
+                      <span className="truncate">{sender}</span>
+                    </span>
+                  </span>
+                ) : null}
+              </div>
+              <div className="ml-auto flex gap-2 *:pointer-events-auto">
+                {gallery.downloads && !gallery.downloads_paused ? (
+                  <a
+                    href={photoUrl(token, photo, 'download')}
+                    download
+                    aria-label={t('Download')}
+                    title={t('Download')}
+                    className={photoAction}
+                  >
+                    <DownloadIcon className={compact ? 'h-5 w-5' : 'h-4 w-4'} />
+                    {compact ? null : t('Download')}
+                  </a>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => changePhotoOnly(true)}
+                  aria-label={t('Only the photo')}
+                  title={t('Only the photo (F)')}
+                  aria-keyshortcuts="F"
+                  className={photoAction}
+                >
+                  <FrameIcon className={compact ? 'h-5 w-5' : 'h-4 w-4'} aria-hidden="true" />
+                  {compact ? null : t('Only the photo')}
+                </button>
+                <button
+                  type="button"
+                  onClick={close}
+                  aria-label={t('Close')}
+                  title={t('Close')}
+                  className="icon-button icon-button--photo"
+                >
+                  <CloseIcon className="h-5 w-5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+            {!tool ? (
+              <div className="flex flex-1 items-center px-2 *:pointer-events-auto">
+                {index > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => step(-1)}
+                    aria-label={t('Previous photo')}
+                    title={t('Previous photo (←)')}
+                    className="icon-button icon-button--photo"
+                  >
+                    <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                ) : null}
+                {index < photos.length - 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => step(1)}
+                    aria-label={t('Next photo')}
+                    title={t('Next photo (→)')}
+                    className="icon-button icon-button--photo ml-auto"
+                  >
+                    <ChevronRightIcon className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                ) : null}
+              </div>
             ) : null}
-            <button
-              type="button"
-              onClick={close}
-              aria-label={t('Close')}
-              title={t('Close')}
-              className="btn btn--photo w-control px-0"
-            >
-              <CloseIcon className="h-5 w-5" aria-hidden="true" />
-            </button>
           </div>
-        </div>
-        {visit.notice ? (
-          <p
-            role="alert"
-            className="message message--danger pointer-events-none absolute inset-x-3 bottom-3 z-10"
-          >
-            {visit.notice}
-          </p>
-        ) : null}
+        )}
         {tool ? (
           <p
             role="status"
@@ -250,32 +316,13 @@ export function Viewer({
             </span>
           </p>
         ) : null}
-        {index > 0 && !tool ? (
-          <button
-            type="button"
-            onClick={() => step(-1)}
-            aria-label={t('Previous photo')}
-            title={t('Previous photo (←)')}
-            className={`${arrow} left-3 max-lg:hidden`}
-          >
-            <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
-          </button>
-        ) : null}
-        {index < photos.length - 1 && !tool ? (
-          <button
-            type="button"
-            onClick={() => step(1)}
-            aria-label={t('Next photo')}
-            title={t('Next photo (→)')}
-            className={`${arrow} right-3 max-lg:hidden`}
-          >
-            <ChevronRightIcon className="h-5 w-5" aria-hidden="true" />
-          </button>
-        ) : null}
       </div>
 
+      {compact && !photoOnly ? <SaveStatus visit={visit} /> : null}
       {!hasTools ? null : showsPanel ? (
         <aside
+          hidden={photoOnly}
+          inert={photoOnly}
           className={`flex flex-col bg-surface text-text ${
             compact
               ? 'sheet-in safe-bottom h-[56dvh] border-t border-border rounded-t-dialog short:h-[70dvh]'
@@ -293,7 +340,8 @@ export function Viewer({
                   setTool(null)
                 }}
                 aria-label={t('Close comments')}
-                className="btn btn--plain w-control px-0"
+                title={t('Close comments')}
+                className="icon-button icon-button--plain"
               >
                 <CloseIcon className="h-5 w-5" aria-hidden="true" />
               </button>
@@ -307,7 +355,8 @@ export function Viewer({
               ) : null}
             </div>
           ) : null}
-          <div className="min-h-0 flex-1 overflow-y-auto p-4 max-lg:pt-0">
+          {!compact ? <SaveStatus visit={visit} /> : null}
+          <div className={`min-h-0 flex-1 overflow-y-auto p-4 ${compact ? 'pt-0' : ''}`}>
             {comments.length ? (
               <Comments
                 comments={comments}
@@ -330,45 +379,38 @@ export function Viewer({
             )}
           </div>
           {canTalk ? (
-            <div className="border-t border-border p-4 max-lg:py-3">
+            <div className={`border-t border-border px-4 ${compact ? 'py-3' : 'py-4'}`}>
               <Composer
                 filled={false}
                 key={photo.number}
                 label={t('Comment on this photo')}
                 tool={tool}
-                shape={shape}
+                photoDraft={photoDraft}
                 onTool={setTool}
-                onShape={setShape}
-                onSend={async (text) => {
-                  const sent = await visit.comment(photo, text, shape)
-                  if (sent) setShape(null)
-                  return sent
-                }}
+                onSend={(text, mark) => visit.comment(photo, text, mark)}
               />
             </div>
           ) : null}
         </aside>
-      ) : (
+      ) : photoOnly ? null : (
         <div className="safe-bottom safe-x">
-          <div className="flex items-center justify-between gap-1 p-2 [&>.btn]:flex-shrink-0 [&>.btn]:px-4">
-            {/* Stays when a tap hides the rest, because it is what most have come for. */}
-            {chooseButton(true)}
-            <div className={`min-w-0 ${bar}`}>{stars}</div>
-            {canTalk || comments.length ? (
-              <button
-                type="button"
-                onClick={() => setTalking(true)}
-                aria-label={
-                  comments.length
-                    ? count(comments.length, '{n} comment', '{n} comments')
-                    : t('Comment on this photo')
-                }
-                className={`btn btn--photo ${bar}`}
-              >
-                <CommentIcon className="h-5 w-5" />
-                {comments.length ? <span className="tabular-nums">{comments.length}</span> : null}
-              </button>
-            ) : null}
+          <div className="flex flex-col items-center justify-center gap-2 p-2 sm:flex-row sm:flex-wrap">
+            {stars}
+            <div className="flex max-w-full flex-wrap items-center justify-center gap-2 empty:hidden">
+              {chooseButton(true)}
+              {canTalk || comments.length ? (
+                <button
+                  type="button"
+                  onClick={() => setTalking(true)}
+                  aria-label={commentLabel}
+                  title={commentLabel}
+                  className="btn btn--photo"
+                >
+                  <CommentIcon className="h-5 w-5" />
+                  {comments.length ? <span className="tabular-nums">{comments.length}</span> : null}
+                </button>
+              ) : null}
+            </div>
           </div>
         </div>
       )}

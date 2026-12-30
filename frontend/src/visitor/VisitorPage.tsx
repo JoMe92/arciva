@@ -20,7 +20,8 @@ import { NameDialog, SendDialog } from './Dialogs'
 import { DownloadLink, PhoneHint } from './Downloads'
 import { GalleryIntro, GalleryPhoto } from './GalleryIntro'
 import { Guide, purposeOf } from './Guide'
-import { Comments, Composer } from './Talk'
+import { SaveStatus } from './SaveStatus'
+import { Comments, Composer, usePhotoDrafts } from './Talk'
 import { useGallery, type Visit } from './useGallery'
 import { Viewer } from './Viewer'
 
@@ -35,7 +36,7 @@ export default function VisitorPage({ token }: { token: string }) {
     if (title) document.title = title
   }, [title])
 
-  if (gallery) return <Open visit={visit} gallery={gallery} />
+  if (gallery) return <Open key={token} visit={visit} gallery={gallery} />
   if (failure?.status === 403) return <Entrance token={token} onEnter={visit.load} />
   return (
     <main className="app-screen flex flex-col items-center justify-center gap-2 bg-surface-subtle p-6 text-center text-text">
@@ -106,6 +107,7 @@ function Entrance({ token, onEnter }: { token: string; onEnter: () => Promise<vo
 
 function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
   const { token } = visit
+  const drafts = usePhotoDrafts()
   const [open, setOpen] = useState<{ number: number; among: ReadonlySet<number> } | null>(null)
   const [filter, setFilter] = useState<Filter>('all')
   const [sending, setSending] = useState(false)
@@ -223,11 +225,11 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
     <div className="app-screen flex flex-col bg-surface-subtle text-text">
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto [container-type:size]">
         <main className="safe-x safe-top flex flex-auto flex-col justify-center">
-          <div className="page space-y-5 lg:space-y-8">
+          <div className="page space-y-5 @5xl:space-y-8">
             {series && (filters.length > 1 || maySelect) ? (
               <div className="sticky top-0 z-10 flex flex-wrap items-center justify-center gap-2 bg-surface-subtle py-1">
                 {filters.length > 1 ? (
-                  <div className="no-scrollbar max-w-full overflow-x-auto">
+                  <div className="no-scrollbar max-w-full overflow-x-auto *:min-w-max">
                     <ViewSegments
                       label={t('Which photos')}
                       options={filters.map(([value, name]) => ({
@@ -326,7 +328,7 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
               {discussBesidePhoto ? discussion : null}
             </GalleryIntro>
             {shown.length > firstInGrid ? (
-              <ul className="flex flex-wrap gap-1 [--row:8rem] sm:[--row:13rem] lg:gap-2 lg:[--row:17rem]">
+              <ul className="flex flex-wrap gap-1 [--row:8rem] @min-[40rem]:[--row:13rem] @5xl:gap-2 @5xl:[--row:17rem]">
                 {shown.slice(firstInGrid).map((photo, index) => (
                   <li
                     key={photo.number}
@@ -372,12 +374,8 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
           <span className="flex h-control items-center">{t('Shared with Arciva')}</span>
         </footer>
       </div>
-      {visit.notice && !open ? (
-        <p role="alert" className="message message--danger mx-3 mb-2">
-          {visit.notice}
-        </p>
-      ) : null}
-      {cleared.length ? (
+      {!open ? <SaveStatus visit={visit} /> : null}
+      {cleared.length && !visit.saveError && !sent ? (
         <div role="status" className="message mx-3 mb-2 flex flex-wrap items-center gap-2">
           <span className="flex-1">
             {count(
@@ -399,9 +397,9 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
         </div>
       ) : null}
       {!gallery.selection && chosen ? (
-        <div className="safe-x safe-bottom border-t border-border bg-surface">
-          <div className="flex items-center gap-x-3 gap-y-2 px-4 py-2 max-sm:flex-col max-sm:items-stretch lg:px-6">
-            <p role="status" className="min-w-0 flex-1 text-body max-sm:text-center">
+        <div className="@container safe-x safe-bottom border-t border-border bg-surface">
+          <div className="flex items-center gap-x-3 gap-y-2 px-4 py-2 @max-[40rem]:flex-col @max-[40rem]:items-stretch @5xl:px-6">
+            <p role="status" className="min-w-0 flex-1 text-body @max-[40rem]:text-center">
               <Chosen chosen={chosen} />
             </p>
             <DownloadLink token={token} photos={lists.chosen} primary />
@@ -409,9 +407,9 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
         </div>
       ) : null}
       {gallery.selection ? (
-        <div className="safe-x safe-bottom border-t border-border bg-surface">
-          <div className="flex items-center gap-x-3 gap-y-2 px-4 py-2 max-sm:flex-col max-sm:items-stretch lg:px-6">
-            <p role="status" className="min-w-0 flex-1 text-body max-sm:text-center">
+        <div className="@container safe-x safe-bottom border-t border-border bg-surface">
+          <div className="flex items-center gap-x-3 gap-y-2 px-4 py-2 @max-[40rem]:flex-col @max-[40rem]:items-stretch @5xl:px-6">
+            <p role="status" className="min-w-0 flex-1 text-body @max-[40rem]:text-center">
               {sent ? (
                 <Sent chosen={chosen} at={gallery.me?.sent_at} />
               ) : (
@@ -421,9 +419,9 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
             {sent ? null : (
               <button
                 type="button"
-                disabled={visit.saving || (!chosen && !said)}
+                disabled={visit.unsaved || (!chosen && !said)}
                 onClick={() => setSending(true)}
-                className="btn btn--primary min-w-0 sm:max-w-sm"
+                className="btn btn--primary min-w-0 @min-[40rem]:max-w-sm"
               >
                 <span className="[overflow-wrap:anywhere]">{t('Send selection')}</span>
               </button>
@@ -434,6 +432,7 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
       {open ? (
         <Viewer
           visit={visit}
+          drafts={drafts}
           gallery={gallery}
           photos={photos.filter((photo) => open.among.has(photo.number))}
           number={open.number}
@@ -441,14 +440,13 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
           onClose={() => setOpen(null)}
         />
       ) : null}
-      {sending ? (
-        <SendDialog
-          visit={visit}
-          gallery={gallery}
-          chosen={chosen}
-          onClose={() => setSending(false)}
-        />
-      ) : null}
+      <SendDialog
+        open={sending}
+        visit={visit}
+        gallery={gallery}
+        chosen={chosen}
+        onClose={() => setSending(false)}
+      />
       {visit.asksName ? <NameDialog visit={visit} sender={gallery.sender} /> : null}
     </div>
   )

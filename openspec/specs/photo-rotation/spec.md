@@ -16,6 +16,11 @@ A user SHALL be able to turn one or many photos of a project by 90 degrees to ei
 - **WHEN** a user turns a selection of photos
 - **THEN** all of them are turned, and a message names their number and offers to undo it
 
+#### Scenario: Turn while editing in a project
+- **WHEN** the Edit panel is visible and the user turns with its buttons, `R` or `Shift + R`
+- **THEN** the turn follows "Edit all" as specified in `photo-adjustments`, including the open photo even when it is outside the selection
+- **AND** turning from the selection menu still applies only to the selection
+
 #### Scenario: Pair of RAW and JPEG
 - **WHEN** a user turns a stacked pair
 - **THEN** both files are turned

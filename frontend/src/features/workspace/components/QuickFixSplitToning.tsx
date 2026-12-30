@@ -24,8 +24,8 @@ export function QuickFixSplitToning({
     <QuickFixGroup name="Split Toning" title={t('Split Toning')}>
       <div className="space-y-4">
         {/* Highlights */}
-        <div className="space-y-2 rounded bg-[var(--surface-muted,#F3EBDD)] p-3">
-          <h4 className="text-xs font-semibold text-[var(--text,#1F1E1B)]">{t('Highlights')}</h4>
+        <div className="space-y-2 rounded bg-surface-muted p-3">
+          <h4 className="text-xs font-semibold text-text">{t('Highlights')}</h4>
           <SliderControl
             label={t('Hue')}
             value={state.highlightHue}
@@ -49,8 +49,8 @@ export function QuickFixSplitToning({
         </div>
 
         {/* Shadows */}
-        <div className="space-y-2 rounded bg-[var(--surface-muted,#F3EBDD)] p-3">
-          <h4 className="text-xs font-semibold text-[var(--text,#1F1E1B)]">{t('Shadows')}</h4>
+        <div className="space-y-2 rounded bg-surface-muted p-3">
+          <h4 className="text-xs font-semibold text-text">{t('Shadows')}</h4>
           <SliderControl
             label={t('Hue')}
             value={state.shadowHue}

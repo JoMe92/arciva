@@ -1,27 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import PhotoFlags from '../../../components/PhotoFlags'
 import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
+import { PHOTO_ZOOM_STEP } from '../../../shared/photoPixels'
 import { trapTab } from '../../../shared/trapTab'
 import { AgentButton } from '../../agent/Agent'
+import { useNarrowPage } from '../../agent/agentSize'
 import { useAgentOpen, useTellAgent } from '../../agent/agentStore'
 import { WHOLE, type ZoomHandle } from '../../hub/components/ZoomablePhoto'
 import type { EditSource } from '../edits/projectEdits'
 import ProjectPhoto from './ProjectPhoto'
 import type { Photo } from '../types'
-import { StarIcon } from './Common'
-import { ChevronLeftIcon, MinusIcon, PlusIcon } from './icons'
-import { count, t } from '../../../shared/i18n'
-import { fixed } from '../../../shared/language'
+import { RatingStars } from './Common'
+import { ChevronLeftIcon } from './icons'
+import { ZoomControls } from './ZoomControls'
+import { t } from '../../../shared/i18n'
 
 export const MAX_COMPARED = 4
-const ZOOM_STEP = 1.5
 
 type Patch = Partial<Pick<Photo, 'rating' | 'picked' | 'rejected'>>
 
 const roundButton = 'icon-button icon-button--photo'
-/** Pick and reject carry their colour when they are set, as in `CullingBar`. */
-const flagButton =
-  'flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full hover:bg-white/10'
 
 /** Two to four photos at once, all magnified at the same place. */
 export function CompareDialog({
@@ -40,9 +39,10 @@ export function CompareDialog({
 }) {
   const dialogRef = useRef<HTMLDivElement>(null)
   const zoomRef = useRef<ZoomHandle>(null)
+  const removeButtons = useRef<(HTMLButtonElement | null)[]>([])
   const { compact } = useCompactLayout()
+  const narrow = useNarrowPage()
   const [view, setView] = useState(WHOLE)
-  const shownZoom = view.zoom > 1.001 ? `${fixed(view.zoom, 1)}×` : t('Fit')
   const asking = useAgentOpen()
   useTellAgent(
     {
@@ -64,8 +64,8 @@ export function CompareDialog({
     event.stopPropagation()
     if (event.ctrlKey || event.metaKey || event.altKey) return
     if (event.key === 'Escape') onClose()
-    else if (event.key === '+' || event.key === '=') zoomRef.current?.zoomBy(ZOOM_STEP)
-    else if (event.key === '-') zoomRef.current?.zoomBy(1 / ZOOM_STEP)
+    else if (event.key === '+' || event.key === '=') zoomRef.current?.zoomBy(PHOTO_ZOOM_STEP)
+    else if (event.key === '-') zoomRef.current?.zoomBy(1 / PHOTO_ZOOM_STEP)
     else if (event.key === '0') zoomRef.current?.zoomBy(0)
     else return trapTab(event, dialogRef.current)
     event.preventDefault()
@@ -87,9 +87,11 @@ export function CompareDialog({
       aria-label={t('Compare photos')}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
-      className="beside-assistant safe-top safe-bottom safe-x fixed inset-0 z-[70] flex flex-col bg-[#161513] text-white outline-none"
+      className="beside-assistant safe-top safe-bottom safe-x fixed inset-0 z-(--layer-popover) flex flex-col bg-photo-backdrop text-on-photo outline-none"
     >
-      <div className="flex h-14 flex-shrink-0 items-center gap-2 px-2 short:h-11">
+      <div
+        className={`flex h-14 flex-shrink-0 items-center px-2 short:h-11 ${compact ? 'phone-bar gap-1 max-sm:grid max-sm:h-auto max-sm:grid-cols-[auto_minmax(0,1fr)_auto]' : 'gap-2'}`}
+      >
         <button
           type="button"
           onClick={onClose}
@@ -99,40 +101,21 @@ export function CompareDialog({
         >
           <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
         </button>
-        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">
+        <h2
+          className={`min-w-0 flex-1 ${compact ? 'phone-title phone-title--project' : 'truncate text-sm font-semibold'}`}
+        >
           {t('Compare {length} photos', { length: photos.length })}
         </h2>
-        {compact ? null : (
-          <button
-            type="button"
-            onClick={() => zoomRef.current?.zoomBy(1 / ZOOM_STEP)}
-            aria-label={t('Zoom out')}
-            title={t('Zoom out (-)')}
-            className={roundButton}
-          >
-            <MinusIcon className="h-5 w-5" aria-hidden="true" />
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={() => setView(WHOLE)}
-          aria-label={`${shownZoom}, ${t('Fit the photos')}`}
-          title={t('Fit the photos (0)')}
-          className="btn btn--photo min-w-16 px-3 tabular-nums"
-        >
-          {shownZoom}
-        </button>
-        {compact ? null : (
-          <button
-            type="button"
-            onClick={() => zoomRef.current?.zoomBy(ZOOM_STEP)}
-            aria-label={t('Zoom in')}
-            title={t('Zoom in (+)')}
-            className={roundButton}
-          >
-            <PlusIcon className="h-5 w-5" aria-hidden="true" />
-          </button>
-        )}
+        {compact ? (
+          <ZoomControls
+            compact
+            zoom={view.zoom}
+            onZoom={(next) => zoomRef.current?.zoomBy(next / view.zoom)}
+            onFitAll={() => setView(WHOLE)}
+            onPan={(dx, dy) => zoomRef.current?.panBy(dx, dy)}
+          />
+        ) : null}
+        <AgentButton onPhoto compact={compact || narrow} />
       </div>
 
       <div className={`grid min-h-0 flex-1 gap-1 ${layout}`}>
@@ -141,78 +124,62 @@ export function CompareDialog({
             <section
               key={photo.id}
               aria-label={photo.name}
-              className="@container flex min-h-0 min-w-0 flex-col bg-black/40"
+              className="@container flex min-h-0 min-w-0 flex-col"
             >
               <div className="relative min-h-0 flex-1 overflow-hidden">
-                <div className={`absolute inset-0 ${photo.rejected ? 'opacity-35' : ''}`}>
-                  <ProjectPhoto
-                    ref={index ? undefined : zoomRef}
-                    photo={photo}
-                    state={adjustments.get(photo.id)}
-                    view={view}
-                    onViewChange={setView}
-                    controls={false}
-                  />
-                </div>
+                <ProjectPhoto
+                  ref={index ? undefined : zoomRef}
+                  photo={photo}
+                  state={adjustments.get(photo.id)}
+                  view={view}
+                  onViewChange={setView}
+                  workspace
+                  dimmed={photo.rejected}
+                  controls={false}
+                />
                 <button
                   type="button"
-                  onClick={() => onRemove(photo.id)}
+                  ref={(button) => {
+                    removeButtons.current[index] = button
+                  }}
+                  onClick={({ currentTarget }) => {
+                    // With two panes the whole dialog closes and restores its opener.
+                    if (photos.length > 2 && document.activeElement === currentTarget) {
+                      const next = index + 1 < photos.length ? index + 1 : index - 1
+                      removeButtons.current[next]?.focus()
+                    }
+                    onRemove(photo.id)
+                  }}
                   aria-label={t('Take {name} out of the comparison', { name: photo.name })}
                   title={t('Take out of the comparison')}
                   className={`${roundButton} absolute right-1 top-1`}
                 >
                   <CrossIcon className="h-5 w-5" />
                 </button>
+                {!compact && index === photos.length - 1 ? (
+                  <ZoomControls
+                    zoom={view.zoom}
+                    onZoom={(next) => zoomRef.current?.zoomBy(next / view.zoom)}
+                    onFitAll={() => setView(WHOLE)}
+                    onPan={(dx, dy) => zoomRef.current?.panBy(dx, dy)}
+                  />
+                ) : null}
               </div>
-              {/* In a narrow column the flags are in a row below the stars. */}
-              <div className="flex flex-shrink-0 flex-wrap items-center gap-x-1 px-2 py-0.5">
-                <span className="hidden min-w-0 flex-1 truncate text-xs text-white/70 @lg:block">
+              {/* A 178 px column fits three stars and one flag per row. */}
+              <div className="flex shrink-0 items-center justify-center py-0.5 @lg:gap-1 @lg:px-2">
+                <span className="hidden min-w-0 flex-1 truncate text-xs text-on-photo/70 @lg:block">
                   {photo.name}
                 </span>
-                <div
-                  role="group"
-                  aria-label={t('Rating')}
-                  className="flex w-full justify-center @min-[19rem]:w-auto"
-                >
-                  {([1, 2, 3, 4, 5] as const).map((value) => (
-                    <button
-                      key={value}
-                      type="button"
-                      // The current rating again removes it.
-                      onClick={() =>
-                        onChange(photo.id, { rating: photo.rating === value ? 0 : value })
-                      }
-                      aria-label={count(value, 'Rate {n} star', 'Rate {n} stars')}
-                      title={count(value, 'Rate {n} star', 'Rate {n} stars')}
-                      aria-pressed={photo.rating >= value}
-                      className={`flex h-11 w-9 min-w-0 items-center justify-center ${photo.rating >= value ? 'text-[#E0A27F]' : 'text-white/45'}`}
-                    >
-                      <StarIcon filled={photo.rating >= value} className="h-5 w-5" />
-                    </button>
-                  ))}
-                </div>
-                <div className="mx-auto flex gap-1 @min-[19rem]:mr-0">
-                  <button
-                    type="button"
-                    aria-label={t('Pick')}
-                    title={t('Pick')}
-                    aria-pressed={photo.picked}
-                    onClick={() => onChange(photo.id, { picked: !photo.picked })}
-                    className={`${flagButton} ${photo.picked ? 'bg-[#1F7A50] hover:bg-[#1F7A50]' : ''}`}
-                  >
-                    <TickIcon className="h-5 w-5" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={t('Reject')}
-                    title={t('Reject')}
-                    aria-pressed={photo.rejected}
-                    onClick={() => onChange(photo.id, { rejected: !photo.rejected })}
-                    className={`${flagButton} ${photo.rejected ? 'bg-[#B42318] hover:bg-[#B42318]' : ''}`}
-                  >
-                    <CrossIcon className="h-5 w-5" />
-                  </button>
-                </div>
+                <RatingStars
+                  compare
+                  rating={photo.rating}
+                  onRate={(rating) => onChange(photo.id, { rating })}
+                />
+                <PhotoFlags
+                  place="comparison"
+                  value={photo}
+                  onChange={(patch) => onChange(photo.id, patch)}
+                />
               </div>
             </section>
           )
@@ -232,14 +199,6 @@ const line = {
   strokeLinejoin: 'round',
   'aria-hidden': true,
 } as const
-
-function TickIcon({ className }: { className: string }) {
-  return (
-    <svg {...line} className={className}>
-      <path d="m5 12.5 4.500 4.500L19 7.500" />
-    </svg>
-  )
-}
 
 function CrossIcon({ className }: { className: string }) {
   return (

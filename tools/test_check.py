@@ -88,11 +88,13 @@ class CheckTests(unittest.TestCase):
     def test_external_inputs_combine_and_filters_match_real_tests(self) -> None:
         paths = {
             "docs/design-system/rules.md",
+            "docs/user-guide/shortcuts.md",
             "backend/tests/fixtures/edit_fields.json",
             "backend/app/knowledge/film_profiles.json",
         }
         tests = check.frontend_pr(paths, set()).split()
         self.assertIn(check.DESIGN + "designSystem.test.ts", tests)
+        self.assertIn("src/shared/__tests__/shortcuts.test.ts", tests)
         self.assertIn("src/shared/library/__tests__/", tests)
         self.assertIn("src/shared/api/__tests__/newEdits.test.ts", tests)
         self.assertTrue(any("filmsOfAssistant" in name for name in tests))
@@ -155,6 +157,25 @@ class CheckTests(unittest.TestCase):
             check.plan({"native/src/profiles.json"}, set(), set()),
             [[sys.executable, "-m", "unittest", translations]],
         )
+
+    def test_native_translations_use_the_source_checks(self) -> None:
+        for path in [
+            "mobile/android/app/src/main/res/values-de/strings.xml",
+            "mobile/ios/App/de.lproj/InfoPlist.strings",
+            "mobile/ios/App/PageController.swift",
+        ]:
+            with self.subTest(path=path):
+                self.assertEqual(
+                    check.plan({path}, set(), set()),
+                    [
+                        [
+                            sys.executable,
+                            "-m",
+                            "unittest",
+                            "backend.tests.test_translations.TestTranslations",
+                        ]
+                    ],
+                )
 
     def test_mixed_checks_share_one_pytest_and_do_not_repeat_text_tests(self) -> None:
         paths = {"frontend/src/locales/de/server.ts"}

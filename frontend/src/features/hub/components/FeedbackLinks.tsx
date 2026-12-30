@@ -48,7 +48,7 @@ export default function FeedbackLinks({
                   key={`${row.gallery}-${row.number}-${row.visitor}`}
                   to={`/galleries/${row.gallery}`}
                   state={{ photo: asset_id, feedback }}
-                  className="btn btn--photo max-w-full shrink-0 border-white/40"
+                  className="btn btn--photo max-w-full shrink-0 border-on-photo/40"
                 >
                   <CommentIcon className="h-4 w-4 shrink-0" />
                   <span className="min-w-0">

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { Sidebar } from '../components/Sidebar'
 import type { DateTreeYearNode } from '../types'
@@ -37,11 +37,13 @@ function sidebar({
   selectedDateKey = null,
   onSelectDate = vi.fn(),
   collapsed = false,
+  drafts,
 }: {
   dateTree?: DateTreeYearNode[]
   selectedDateKey?: string | null
   onSelectDate?: () => void
   collapsed?: boolean
+  drafts?: React.ReactNode
 }) {
   return (
     <Sidebar
@@ -49,10 +51,10 @@ function sidebar({
       projectOverview={null}
       onRenameProject={vi.fn()}
       onProjectOverviewChange={vi.fn()}
-      onOpenImport={vi.fn()}
       onSelectDate={onSelectDate}
       selectedDateKey={selectedDateKey}
       collapsed={collapsed}
+      drafts={drafts}
       onCollapse={vi.fn()}
       onExpand={vi.fn()}
     />
@@ -89,6 +91,20 @@ it('shows what is chosen, and what it consists of', () => {
   expect(screen.queryByRole('button', { name: /^2026-08-02/ })).toBeNull()
 })
 
+it('keeps the order of the project sections when collapsed', () => {
+  const drafts = <span>Draft</span>
+  const { rerender } = render(sidebar({ drafts }))
+  const names = ['Date', 'Overview', 'Collages, books and films']
+  const sections = screen.getAllByRole('button', {
+    name: /^(Date|Overview|Collages, books and films|Import)$/,
+  })
+  expect(sections.map((button) => button.textContent)).toEqual(names)
+  rerender(sidebar({ drafts, collapsed: true }))
+  const rail = within(screen.getByRole('toolbar', { name: 'Sidebar rail' }))
+  const [, ...buttons] = rail.getAllByRole('button')
+  expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(names)
+})
+
 it('cannot be reached with the Tab key while it is closed', () => {
   const { container, rerender } = render(sidebar({}))
   const body = container.querySelector('[data-panel="body"]')
@@ -99,6 +115,31 @@ it('cannot be reached with the Tab key while it is closed', () => {
   expect(body).toHaveAttribute('inert')
   // Whoever closed it with the keyboard goes on where it can be opened again.
   expect(button('Expand Project Overview panel')).toHaveFocus()
+})
+
+it('keeps focus on the section and follows motion changes while the project stays open', () => {
+  const { rerender } = render(sidebar({ collapsed: true }))
+  try {
+    for (const reduce of [false, true]) {
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: reduce && query === '(prefers-reduced-motion: reduce)',
+      }))
+      rerender(sidebar({ collapsed: true }))
+      const rail = within(screen.getByRole('toolbar', { name: 'Sidebar rail' }))
+      const date = rail.getByRole('button', { name: 'Date' })
+      const target = document.getElementById(date.getAttribute('aria-controls')!)!
+      target.scrollIntoView = vi.fn()
+      fireEvent.click(date)
+      rerender(sidebar({}))
+      expect(target).toHaveFocus()
+      expect(target.scrollIntoView).toHaveBeenCalledExactlyOnceWith({
+        block: 'start',
+        behavior: reduce ? 'auto' : 'smooth',
+      })
+    }
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })
 
 it('reuses unchanged dates but selects through the current handler and shows new counts', () => {

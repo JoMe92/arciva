@@ -1,5 +1,5 @@
-import type { LayerLook } from '../layers/types'
-import { isQuickFixGroupDefault } from './compare'
+import type { Layer, LayerLook } from '../layers/types'
+import { areQuickFixStatesEqual, isQuickFixGroupDefault } from './compare'
 import { createDefaultQuickFixState, DEFAULT_STATE } from './defaults'
 import type { QuickFixState } from './types'
 
@@ -29,6 +29,26 @@ export const createLayerLook = (): LayerLook => lookOf(createDefaultQuickFixStat
 export function hasLayerLook({ look }: { look: LayerLook }) {
   const state = { ...DEFAULT_STATE, ...look }
   return LAYER_GROUPS.some((group) => !isQuickFixGroupDefault(state, group))
+}
+
+/** The other colour mode keeps its mix or colours (EDIT-15). */
+function resetLayerLook({ blackWhite }: LayerLook): LayerLook {
+  const look = createLayerLook()
+  if (blackWhite.enabled) {
+    look.blackWhite.enabled = true
+    if (blackWhite.aside) look.blackWhite.aside = blackWhite.aside
+  } else look.blackWhite = blackWhite
+  return look
+}
+
+export function canResetLayer({ look, opacity }: Layer) {
+  if (opacity !== 1) return true
+  const reset = { ...DEFAULT_STATE, ...resetLayerLook(look) }
+  return !areQuickFixStatesEqual({ ...DEFAULT_STATE, ...look }, reset)
+}
+
+export function resetLayerValues(layer: Layer): Layer {
+  return { ...layer, look: resetLayerLook(layer.look), opacity: 1 }
 }
 
 /** The photo as if the adjustments of the layer were its own, for the same controls. */

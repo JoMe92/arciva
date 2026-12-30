@@ -133,6 +133,7 @@ export function dropUnsent(gone: (request: Unsent) => boolean) {
 }
 /** For the next account on this device. */
 export function forgetRequests() {
+  news = null
   drafts = {}
   unsent = []
   // Their chats are not those of the next account.

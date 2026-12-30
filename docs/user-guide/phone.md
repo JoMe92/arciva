@@ -2,6 +2,8 @@
 
 On Android you can start with the photos of this phone alone. To see the same library in a browser and on several devices, connect to [a server or a computer with Arciva](../installation.md#use-it-from-a-phone-or-another-computer).
 
+The lock and system notifications use the language set for the app on your phone. The language inside Arciva can be changed separately in Settings. If the lock screen is too short for the text, scroll to **Unlock**.
+
 | | App for Android | From the browser |
 | --- | --- | --- |
 | Phones | Android 8 or later | Android, iPhone and iPad |
@@ -32,6 +34,8 @@ If you download the app on a computer first, you can check that the file is comp
 2. Open **This phone** and choose the albums Arciva may show. Allow access to the photos you need.
 3. Open a photo in a project. With Android 10 or later you can crop it, adjust light and colour, paint a mask on a layer and repair a spot with **Heal** or **Clone**.
 4. Choose **Export** to save a separate JPEG or share it with another app. Your original stays as it was. An app you share with can send the copy elsewhere.
+
+When you choose **Download** for a file already on this phone, Arciva confirms the save after Android finishes. If saving fails, check the free space and permissions, then choose **Try again** in the message.
 
 Without a server, Arciva does not upload your library. If the Android WebView crashes, Android may send a crash report to Google if you have allowed this on the phone.
 
@@ -67,6 +71,10 @@ The separate [Arciva Local build](../mobile/android.md#build-it) starts here aut
 1. Choose **Connect with your server** at the start or in **Settings**. Enter the address that opens Arciva in a browser, for example `photos.example.com`. The [desktop application](../desktop.md#phone-and-other-devices) shows its address in the settings.
 2. Choose **Connect**, and log in with your account.
 
+If the address check fails, the cursor returns to **Address**. Read the message below it, correct the address or check the connection, then choose **Connect** again.
+
+When you first open Arciva, you can go back from the address form and choose **Use on this phone** instead. Tap **Back** or use Android’s Back button or gesture. If Arciva is connecting, wait for the result first.
+
 Check the account before bringing your local projects into it. To use another server, log out and choose **Change server** on the login page.
 
 If Arciva asks what to do with the library when you log out, choose **Keep locked** on a shared phone. Only the same account on the same server can open it again. **Open on this phone** allows anyone using the phone to see it without logging in. This option is unavailable if the phone already has separate local projects. **Remove from Arciva** leaves the photos in the Android gallery. [More about it](#when-you-log-out).
@@ -90,6 +98,8 @@ New photos and videos are then sent by themselves, also while the app is closed.
 - **Only new photos from today:** leaves out what came to the phone before.
 
 You can also begin at a project: choose **Photos of this phone** in its menu **⋮**, or **Back up photos of this phone into it** when you make a new project.
+
+Under **Settings → Photos → Backup of this phone**, you can see how many files are waiting, failed or too large. “No uploads pending” covers only the files selected for backup. A photo you deleted in Arciva can still be on your phone. Choose **Open “This phone”** to check your rules and see what they leave out.
 
 **This phone** shows for each rule how many photos are backed up, how many wait and why, and which ones could not be sent. It also counts photos that belong to no rule, and files that are larger than your server accepts. A first backup of many photos takes several days, or one evening if you leave Arciva open.
 
@@ -149,7 +159,7 @@ If you use another email on the new server, choose **Take over photos of another
 - **More albums:** open **⋮ → This phone**. If you remove an album there, no new photos come from it, and those that are in Arciva stay.
 - **Only some photos:** Android 14 and later can give Arciva single photos instead of all. Arciva then shows exactly these, and new ones do not come by themselves. **This phone** and an empty library offer to choose more or to allow all.
 - **Memory cards** are copied to the phone, into the project you name.
-- **From other apps:** share a photo with Arciva and choose a project. If the gallery does not have it yet, it is saved in the album `Arciva/Shared`, unchanged.
+- **From other apps:** share a photo with Arciva and choose a project. If the phone cannot load the shared photos, choose **Try again**. If cancelling fails, your destination stays in place. If the gallery does not have it yet, it is saved in the album `Arciva/Shared`, unchanged.
 - **RAW photos** show the picture that the camera has put into the file. A server develops them.
 
 #### Save your work as a file
@@ -211,6 +221,7 @@ On the way, Arciva sends your stars, edits and other changes and loads the lists
 - The line above the photos says how many these are. **Load these** loads what is on the screen, or the whole project, and says before about how much it is. It stops when your amount for the month is reached. **Allow for 15 minutes** and **Allow for this project** load everything for a while. **With a picture on this phone** hides all others.
 - An open photo starts with the largest picture that is on the phone. To judge the sharpness and to edit, load the large one.
 - Before a video, an import by hand, a memory card, a download or anything else that is large, Arciva asks you.
+- If Arciva cannot start a download, choose **Try again**. Arciva checks whether it may use mobile data again. Android shows when the download finishes.
 - What you began on Wi-Fi does not go on with mobile data: an import, a memory card and a download wait for the next Wi-Fi and then continue by themselves. For an import, **Go on** or **Use mobile data** continues it at once.
 - If your server has no HTTPS, the app for Android asks once whether it may show notifications when you download something. They say how far the download is, and have a button to cancel it. Logging out ends open downloads.
 - While pictures are saved, zooming in shows the picture that is on the phone, without the sharp part of the original. Finding objects and filling gaps in the editor runs on your server, so that no model has to be loaded.
@@ -267,18 +278,27 @@ Arciva needs a connection to the server then. Without one, it opens, but does no
 
 ## Move around
 
-In a project, the bar at the bottom leads to **Photos**, **Edit**, **Info**, **Project** and **Export**.
+In a project, the bar at the bottom leads to **Photos**, **Info**, **Edit**, **Project** and **Export**. Turn the phone on its side and the bar moves to the left, in the same order.
+
+With a photo open, tap **⋮**. Choose a tab at the top of the menu. Arciva shows only the tabs with commands you can use.
+
+- **Actions** lets you copy edits, turn the photo, remove it from this project or move it to the trash.
+- **Photo info** lets you change the date, place, title and keywords.
+- **Share** has printing, galleries, collages, social media images and the slideshow.
+- **Project** lets you work with stacks, add the photo to another project, keep photos on the phone and open the settings.
 
 ![A project on a phone](images/phone-grid.webp "Photos") ![An open photo on a phone](images/phone-photo.webp "One photo") ![Editing on a phone](images/phone-edit.webp "Editing")
 
 | Gesture | Effect |
 | --- | --- |
 | Tap a photo in the grid | Open it |
-| Tap an open photo | Hide or show all controls |
+| Tap an open photo | Hide or show the bars and tools |
 | Swipe | Next or previous photo |
 | Pinch an open photo | Zoom |
 | Double tap | Zoom in or out |
 | Pinch the grid | More or fewer columns |
+
+In a project or the library, use **+** and **−** at the bottom right of the photo to zoom. Tap the scale between them to see the whole photo again. The button next to **+** shows **Only the photo**. Tap it again to bring the controls back. When you compare photos, the zoom buttons at the top work on all of them together.
 
 To work with several photos, choose **Select** in the grid and tap them. The bar at the bottom then shows what you can do with them.
 
@@ -289,7 +309,7 @@ To work with several photos, choose **Select** in the grid and tap them. The bar
 - **In the app for Android:** open **Import** in a project and choose **From this device**. You can close the app afterwards. The photos are sent like those of the backup, with mobile data only if the rule of the project allows it. If the project has no rule, they wait for Wi-Fi.
 - **In a browser, or into the library:** keep Arciva open until the upload is done, because phones stop apps in the background.
 - **By itself:** with the [backup of the app for Android](#back-up-the-photos-of-the-phone).
-- **From other apps (Android, if Arciva is installed in one of the two ways):** share photos in your gallery and choose **Arciva**. It asks where the photos should go before it imports them. Until then, only the account that was logged in while you shared them sees them, for up to a week.
+- **From other apps (Android, if Arciva is installed in one of the two ways):** share photos in your gallery and choose **Arciva**. The **Import** page shows how many photos you shared and asks where they should go. Until then, only the account that was logged in while you shared them sees them, for up to a week.
 
 ## Get photos out
 

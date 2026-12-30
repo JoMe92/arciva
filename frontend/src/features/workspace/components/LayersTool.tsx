@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import ActionList from '../../../components/ActionList'
 import { OverflowMenu, type OverflowMenuItem } from '../../../components/OverflowMenu'
-import { hasLayerLook, type QuickFixState } from '../quickFixState'
+import { canResetLayer, hasLayerLook, type QuickFixState } from '../quickFixState'
 import { MAX_LAYERS } from '../layers/layerState'
 import type { Layer } from '../layers/types'
 import type { LocalEdits } from '../layers/useLocalEdits'
@@ -15,6 +15,7 @@ import { SaveTemplate } from './SaveTemplate'
 import { isGroupOpen, rememberGroup } from './openGroups'
 import { PhotoFoundation } from './PhotoFoundation'
 import { EyeIcon } from './QuickFixGroup'
+import { ResetIcon } from './QuickFixSlider'
 import { formatPercent } from '../../../shared/format'
 import { t } from '../../../shared/i18n'
 
@@ -275,6 +276,7 @@ function Stack({
       {rows.map((entry, at) => {
         const isChosen = entry.id === chosen?.id
         const name = entry.name || t('Layer')
+        const reset = t('Reset values of layer “{name}”', { name })
         const index = indices.get(entry.id)
         return (
           <li
@@ -347,6 +349,18 @@ function Stack({
               </button>
             )}
             <span className="wide-bar flex flex-shrink-0 px-0.5">
+              {canResetLayer(entry) ? (
+                <button
+                  type="button"
+                  disabled={disabled}
+                  aria-label={reset}
+                  title={reset}
+                  onClick={() => local.resetLayer(entry)}
+                  className="icon-button border-transparent bg-transparent"
+                >
+                  <ResetIcon />
+                </button>
+              ) : null}
               <OverflowMenu
                 label={t('Actions for {name}', { name })}
                 disabled={disabled}

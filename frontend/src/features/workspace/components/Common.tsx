@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { ColorTag } from '../types'
+import type { ColorTag, Photo } from '../types'
 import { COLOR_MAP } from '../utils'
 import { RawPlaceholderFrame } from '../../../components/RawPlaceholder'
 import DialogHeader from '../../../components/DialogHeader'
@@ -11,7 +11,7 @@ import { trapTab } from '../../../shared/trapTab'
 import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 import { colorName } from '../../../shared/colorName'
 import { formatNumber } from '../../../shared/format'
-import { t as say } from '../../../shared/i18n'
+import { count, t as say } from '../../../shared/i18n'
 
 export function CountBadge({ count, className = '' }: { count: number; className?: string }) {
   return <span className={`badge tabular-nums ${className}`}>{formatNumber(count)}</span>
@@ -75,7 +75,7 @@ export function OverlayDialog({
 
   return createPortal(
     <div
-      className={`fixed inset-0 z-[70] ${backdropClass}`}
+      className={`fixed inset-0 z-(--layer-popover) ${backdropClass}`}
       data-assistant="beside"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
@@ -90,7 +90,7 @@ export function OverlayDialog({
         aria-modal={!chatBeside}
         aria-label={title}
         tabIndex={-1}
-        className={`flex flex-col overflow-hidden border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-xl outline-none ${panelClass}`}
+        className={`flex flex-col overflow-hidden border border-border bg-surface text-text shadow-xl outline-none ${panelClass}`}
         onMouseDown={(event) => event.stopPropagation()}
         onKeyDown={(event) => {
           trapTab(event, panelRef.current)
@@ -111,7 +111,7 @@ export function OverlayDialog({
           {compact && !footer ? <div className="safe-bottom" /> : null}
         </div>
         {footer ? (
-          <div className="flex-shrink-0 border-t border-[var(--border,#E1D3B9)] px-4 pt-3 sm:px-6 short:hidden">
+          <div className="flex-shrink-0 border-t border-border px-4 pt-3 sm:px-6 short:hidden">
             {footer}
             <div className="h-3" />
             {compact ? <div className="safe-bottom" /> : null}
@@ -136,6 +136,44 @@ export function StarIcon({ filled, className = '' }: { filled: boolean; classNam
     >
       <path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.900l-5.200 2.800 1-5.900L3.500 9.700l5.900-.800z" />
     </svg>
+  )
+}
+
+/** Stars stay separate touch targets even when a comparison column needs two rows. */
+export function RatingStars({
+  rating,
+  suggested = 0,
+  compare = false,
+  onRate,
+}: {
+  rating: Photo['rating']
+  suggested?: number
+  compare?: boolean
+  onRate: (rating: Photo['rating']) => void
+}) {
+  const active = compare ? 'text-[#E0A27F]' : 'text-primary'
+  const idle = compare ? 'text-white/45' : 'text-border-strong'
+  return (
+    <div role="group" aria-label={say('Rating')} className="flex min-w-0 flex-wrap justify-center">
+      {([1, 2, 3, 4, 5] as const).map((value) => {
+        const label = count(value, 'Rate {n} star', 'Rate {n} stars')
+        const filled = rating >= value
+        const color = filled ? active : suggested >= value ? 'text-ai' : idle
+        return (
+          <button
+            key={value}
+            type="button"
+            onClick={() => onRate(rating === value ? 0 : value)}
+            aria-label={label}
+            title={label}
+            aria-pressed={filled}
+            className={`inline-flex size-rating shrink-0 items-center justify-center ${color}`}
+          >
+            <StarIcon filled={filled} className={compare ? 'size-5' : 'size-6'} />
+          </button>
+        )
+      })}
+    </div>
   )
 }
 
@@ -177,17 +215,17 @@ export function ColorSwatch({
         title={say('Color {value}', { value: colorName(value) })}
         aria-expanded={open}
         type="button"
-        className={`inline-flex items-center justify-center rounded-full ${large ? 'h-11 w-11 border border-[var(--border,#E1D3B9)]' : 'h-6 w-6'}`}
+        className={`icon-button ${large ? 'size-rating' : 'icon-button--plain h-6 w-6'}`}
         onClick={() => setOpen((v) => !v)}
       >
         <span
-          className="block h-5 w-5 rounded-full border border-[var(--border,#E1D3B9)]"
+          className="block h-5 w-5 rounded-full border border-border"
           style={{ backgroundColor: map[value] }}
         />
       </button>
       {open && (
         <div
-          className={`absolute right-0 z-10 rounded-xl border ${large ? 'bottom-full mb-2 min-w-[168px]' : 'mt-1 min-w-[140px]'} border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-3 shadow`}
+          className={`absolute right-0 z-(--layer-raised) rounded-xl border ${large ? 'bottom-full mb-2 min-w-[168px]' : 'mt-1 min-w-[140px]'} border-border bg-surface p-3 shadow`}
         >
           <div className="grid grid-cols-3 gap-2">
             {(Object.keys(map) as ColorTag[]).map((k) => (
@@ -196,7 +234,8 @@ export function ColorSwatch({
                 type="button"
                 aria-label={colorName(k)}
                 title={colorName(k)}
-                className={`rounded-full border border-[var(--border,#E1D3B9)] ${large ? 'h-11 w-11' : 'h-6 w-6'} ${k === value ? 'ring-2 ring-[var(--text,#1F1E1B)] ring-offset-2 ring-offset-[var(--surface,#FFFFFF)]' : ''}`}
+                aria-pressed={k === value}
+                className={`color-swatch ${large ? '' : 'h-6 w-6'}`}
                 style={{ backgroundColor: map[k] }}
                 onClick={() => {
                   onPick(k)
@@ -222,9 +261,9 @@ export type BadgeConfig = {
 const BADGE_TONE_STYLES: Record<BadgeTone, string> = {
   success: 'bg-success text-on-state',
   warning: 'bg-warning text-on-state',
-  danger: 'bg-[var(--danger-fill,#B42318)] text-white',
+  danger: 'bg-danger-fill text-white',
   muted: '',
-  accent: 'bg-[var(--accent,#D7C5A6)] text-[var(--on-accent,#3A2F23)]',
+  accent: 'bg-(--accent) text-(--on-accent)',
 }
 
 export function Badge({

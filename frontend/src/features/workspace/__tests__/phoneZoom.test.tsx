@@ -69,7 +69,16 @@ beforeEach(() => {
   vi.useFakeTimers()
   vi.stubGlobal('Capacitor', { isNativePlatform: () => true, plugins: ['ArcivaLibrary'] })
   vi.stubGlobal('fetch', request.mockReset().mockResolvedValue(jpeg()))
-  vi.stubGlobal('ResizeObserver', undefined)
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe: (element: Element) => void
+      constructor(measure: (entries: { contentRect: DOMRect }[]) => void) {
+        this.observe = (element) => measure([{ contentRect: element.getBoundingClientRect() }])
+      }
+      disconnect() {}
+    }
+  )
   vi.stubGlobal('devicePixelRatio', 2)
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(390)
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(844)

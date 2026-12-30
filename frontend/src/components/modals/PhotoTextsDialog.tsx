@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { getAsset } from '../../shared/api/assets'
 import type { PhotoTextsChange } from '../../shared/api/hub'
 import Loading from '../Loading'
+import Field from '../Field'
 import ModalShell from './ModalShell'
 import { t } from '../../shared/i18n'
 import { countPhotos } from '../../shared/countPhotos'
@@ -99,7 +100,7 @@ function TextsForm({ photoIds, onChange, onClose, before }: Props & { before: Fi
       setBusy(false)
     }
   }
-  const field = (name: keyof Fields) => ({
+  const control = (name: keyof Fields) => ({
     value: fields[name],
     placeholder: single
       ? undefined
@@ -121,28 +122,31 @@ function TextsForm({ photoIds, onChange, onClose, before }: Props & { before: Fi
       primaryDisabled={busy || !changed}
     >
       <form id={FORM_ID} onSubmit={submit} className="space-y-4">
-        <label className="field-label">
-          {t('Title')}
-          <input className="field" maxLength={64} {...field('title')} />
-        </label>
-        <label className="field-label">
-          {t('Caption')}
-          <textarea className="field resize-none" rows={3} maxLength={2000} {...field('caption')} />
-        </label>
-        <label className="field-label">
-          {single ? t('Keywords') : t('Add keywords')}
-          <input className="field" autoCapitalize="none" {...field('keywords')} />
-        </label>
+        <Field label={t('Title')}>
+          {(field) => <input {...field} maxLength={64} {...control('title')} />}
+        </Field>
+        <Field label={t('Caption')}>
+          {(field) => (
+            <textarea
+              {...field}
+              className="field resize-none"
+              rows={3}
+              maxLength={2000}
+              {...control('caption')}
+            />
+          )}
+        </Field>
+        <Field label={single ? t('Keywords') : t('Add keywords')}>
+          {(field) => <input {...field} autoCapitalize="none" {...control('keywords')} />}
+        </Field>
         {single ? null : (
-          <label className="field-label">
-            {t('Remove keywords')}
-            <input className="field" autoCapitalize="none" {...field('remove')} />
-          </label>
+          <Field label={t('Remove keywords')}>
+            {(field) => <input {...field} autoCapitalize="none" {...control('remove')} />}
+          </Field>
         )}
-        <label className="field-label">
-          {t('Copyright')}
-          <input className="field" maxLength={128} {...field('copyright')} />
-        </label>
+        <Field label={t('Copyright')}>
+          {(field) => <input {...field} maxLength={128} {...control('copyright')} />}
+        </Field>
         <p className="field-hint">
           {single
             ? t(

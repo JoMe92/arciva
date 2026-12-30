@@ -21,14 +21,13 @@ type SegmentedChoiceProps<T extends string> = {
 
 const LOOK = {
   page: {
-    group: 'grid max-w-sm auto-cols-fr grid-flow-col border border-border bg-surface-subtle p-1',
-    choice:
-      'text-text-muted has-checked:bg-primary has-checked:font-semibold has-checked:text-primary-contrast',
+    group: 'segments grid max-w-sm auto-cols-fr grid-flow-col p-1',
+    choice: 'segment',
   },
   photo: {
-    group: 'inline-grid auto-cols-fr grid-flow-col bg-photo-control',
+    group: 'inline-grid auto-cols-fr grid-flow-col rounded-full bg-photo-control',
     choice:
-      'min-w-control px-3 tabular-nums text-on-photo has-checked:bg-on-photo has-checked:font-semibold has-checked:text-photo-backdrop',
+      'min-w-control rounded-full px-3 tabular-nums text-on-photo has-checked:bg-on-photo has-checked:font-semibold has-checked:text-photo-backdrop has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus',
   },
 }
 
@@ -52,17 +51,13 @@ export default function SegmentedChoice<T extends string>({
       aria-label={labelled ? undefined : label}
       aria-labelledby={labelled ? id : undefined}
       aria-disabled={disabled || undefined}
-      className={
-        wraps
-          ? 'flex max-w-sm flex-wrap rounded-[1.75rem] border border-border bg-surface-subtle p-1'
-          : `${look.group} rounded-full`
-      }
+      className={wraps ? 'segments flex max-w-sm flex-wrap rounded-[1.75rem] p-1' : look.group}
     >
       {options.map(({ value, label: text, disabled: off = false, changed }) => (
         <label
           key={value}
           onClick={leaveChoice}
-          className={`relative flex ${wraps ? 'min-h-control min-w-control flex-auto px-2' : 'h-control'} cursor-pointer items-center justify-center rounded-full text-center text-body leading-tight has-disabled:cursor-default has-disabled:opacity-50 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus ${look.choice}`}
+          className={`relative flex ${wraps ? 'min-h-control min-w-control flex-auto px-2' : 'h-control'} cursor-pointer items-center justify-center text-center text-body leading-tight has-disabled:cursor-default has-disabled:opacity-50 ${look.choice}`}
         >
           <input
             type="radio"

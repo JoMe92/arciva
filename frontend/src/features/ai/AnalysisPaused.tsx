@@ -9,7 +9,7 @@ export default function AnalysisPaused({ className = '' }: { className?: string 
   if (!ai?.enabled || !ai.problem || !ai.waiting) return null
   return (
     <div
-      className={`flex flex-wrap items-center gap-x-3 text-[13px] text-[var(--warning-text,#92400E)] ${className}`}
+      className={`flex flex-wrap items-center gap-x-3 text-[13px] text-warning-text ${className}`}
     >
       <p role="status">
         {count(

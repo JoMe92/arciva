@@ -8,6 +8,7 @@ import { countPhotos } from '../../../shared/countPhotos'
 import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 import type { Away } from '../../../shared/hooks/useSwipeAway'
 import TrashIcon from '../../../shared/icons/TrashIcon'
+import { PHOTO_ZOOM_STEP } from '../../../shared/photoPixels'
 import { isDeleteKey } from '../../../shared/keyboard'
 import { trapTab } from '../../../shared/trapTab'
 import { count, t } from '../../../shared/i18n'
@@ -74,8 +75,8 @@ export default function OneByOne({
     else if (event.ctrlKey || event.metaKey || event.altKey) return
     else if (event.key === 'Escape') onClose()
     else if (isDeleteKey(event.key)) decide('trash')
-    else if (event.key === '+' || event.key === '=') zoomRef.current?.zoomBy(1.5)
-    else if (event.key === '-') zoomRef.current?.zoomBy(1 / 1.5)
+    else if (event.key === '+' || event.key === '=') zoomRef.current?.zoomBy(PHOTO_ZOOM_STEP)
+    else if (event.key === '-') zoomRef.current?.zoomBy(1 / PHOTO_ZOOM_STEP)
     else if (event.key === '0') zoomRef.current?.zoomBy(0)
     else if (inVideo) return trapTab(event, dialogRef.current)
     else if (event.key === 'ArrowUp') decide('keep')
@@ -144,6 +145,7 @@ export default function OneByOne({
               />
             ) : (
               <ZoomablePhoto
+                workspace
                 ref={zoomRef}
                 assetId={photo.asset_id}
                 name={photo.original_filename}

@@ -118,7 +118,6 @@ const texts: Texts = {
   'Show at {percent}': 'Mit {percent} zeigen',
   'Look closely': 'Genau ansehen',
   '{action} (Z)': '{action} (Z)',
-  'Zoom out (-)': 'Verkleinern (-)',
   'Fit the photos': 'Fotos einpassen',
   'Fit the photos (0)': 'Fotos einpassen (0)',
   Fit: 'Einpassen',
@@ -185,7 +184,9 @@ const texts: Texts = {
     '1 Datei ist kein Foto oder Video und wurde ausgelassen.',
   '{n} files are no photos or videos and were left out.':
     '{n} Dateien sind keine Fotos oder Videos und wurden ausgelassen.',
-  'Could not be read: {value} and {value2} more': 'Nicht lesbar: {value} und {value2} weitere',
+  'Check that you can open these files or folders, then choose them again.':
+    'Prüfe, ob du diese Dateien oder Ordner öffnen kannst, und wähle sie erneut aus.',
+  'Show more names ({hidden} left)': 'Weitere Namen anzeigen (noch {hidden})',
   'Could not be read: {value}': 'Nicht lesbar: {value}',
   'Drop to add the photos': 'Loslassen, um die Fotos hinzuzufügen',
   'Folder to import': 'Ordner für den Import',
@@ -479,6 +480,9 @@ const texts: Texts = {
   'You have no looks of your own yet. Edit a photo, then save its edits as a look.':
     'Du hast noch keine eigenen Looks. Bearbeite ein Foto und speichere die Bearbeitung als Look.',
   'The look could not be deleted.': 'Der Look konnte nicht gelöscht werden.',
+  'Loading your looks…': 'Deine Looks werden geladen…',
+  'Your looks will load automatically when you are back online.':
+    'Deine Looks werden automatisch geladen, sobald du wieder online bist.',
   'Your looks could not be loaded.': 'Deine Looks konnten nicht geladen werden.',
   'Delete {name} for good': '{name} endgültig löschen',
   '“{name}” will be deleted for good.': '„{name}“ wird endgültig gelöscht.',
@@ -508,6 +512,7 @@ const texts: Texts = {
   Cull: 'Fotos sichten',
   'Actions for these photos': 'Aktionen für diese Fotos',
   Actions: 'Aktionen',
+  'Photo info': 'Fotoinfos',
   // features/workspace/components/PasteEditsDialog.tsx
   'Paste some edits': 'Bearbeitung teilweise einfügen',
   'To {count} photos': 'In {count} Fotos',
@@ -766,7 +771,8 @@ const texts: Texts = {
   Overview: 'Übersicht',
   'The project details could not be loaded.': 'Die Projektdetails konnten nicht geladen werden.',
   'Loading project details…': 'Projektdetails werden geladen…',
-  'Add photos to this project.': 'Füge diesem Projekt Fotos hinzu.',
+  'Import photos into this project': 'Fotos in dieses Projekt importieren',
+  'Import photos into “{project}”': 'Fotos in „{project}“ importieren',
   'Sidebar rail': 'Eingeklappte Seitenleiste',
   'Expand Project Overview panel': 'Projektübersicht ausklappen',
   'Remove tag {tag}': 'Tag {tag} entfernen',
@@ -886,7 +892,6 @@ const texts: Texts = {
   Videos: 'Videos',
   'Back to projects': 'Zurück zu den Projekten',
   'Picks only': 'Nur behaltene',
-  'Filters, {filterCount} active': 'Filter, {filterCount} aktiv',
   'Analog photography': 'Analoge Fotografie',
   'Develop film scans': 'Filmscans entwickeln',
   'Undo last edit': 'Letzte Bearbeitung rückgängig machen',
@@ -898,7 +903,7 @@ const texts: Texts = {
   Breadcrumb: 'Navigationspfad',
   'Thumbnail size': 'Größe der Vorschaubilder',
   'Compare the selected photos (Shift + C)': 'Ausgewählte Fotos vergleichen (Umschalt + C)',
-  'Automatic corrections': 'Automatische Korrekturen',
+  'Auto corrections': 'Auto – automatische Korrekturen',
   'Export {n} photo': '{n} Foto exportieren',
   'Export {n} photos': '{n} Fotos exportieren',
   'Select at least one photo to export': 'Wähle mindestens ein Foto für den Export aus',
@@ -917,6 +922,7 @@ const texts: Texts = {
   'You see the project as you left it. What is new could not be loaded yet.':
     'Du siehst das Projekt so, wie du es verlassen hast. Neues konnte noch nicht geladen werden.',
   // features/workspace/components/VersionsTool.tsx
+  'Loading versions…': 'Versionen werden geladen…',
   'The version could not be saved. {message}':
     'Die Version konnte nicht gespeichert werden. {message}',
   'The version could not be deleted.': 'Die Version konnte nicht gelöscht werden.',
@@ -955,9 +961,14 @@ const texts: Texts = {
   'Status: {status}': 'Status: {status}',
   // features/workspace/components/ZoomControls.tsx
   Zoom: 'Zoom',
+  'Move the view': 'Ausschnitt verschieben',
+  'Look left': 'Weiter nach links',
+  'Look right': 'Weiter nach rechts',
+  'Look up': 'Weiter nach oben',
+  'Look down': 'Weiter nach unten',
   'Fit the photo': 'Foto einpassen',
+  'Show the controls': 'Bedienelemente anzeigen',
   'Show the controls (F)': 'Bedienelemente anzeigen (F)',
-  'Only the photo (F)': 'Nur das Foto (F)',
   // features/workspace/components/photoActions.tsx
   'Print…': 'Drucken…',
   'Social media image': 'Bild für soziale Medien',
@@ -976,8 +987,8 @@ const texts: Texts = {
   'Remove from project': 'Aus dem Projekt entfernen',
   'Print {n} photo…': '{n} Foto drucken…',
   'Print {n} photos…': '{n} Fotos drucken…',
-  'Share gallery of {n} photo': 'Galerie mit {n} Foto teilen',
-  'Share gallery of {n} photos': 'Galerie mit {n} Fotos teilen',
+  'Share gallery of {n} photo…': 'Galerie mit {n} Foto teilen…',
+  'Share gallery of {n} photos…': 'Galerie mit {n} Fotos teilen…',
   'Paste edits to {selectedCount} photos': 'Bearbeitung in {selectedCount} Fotos einfügen',
   'Stack {selectedCount} photos': '{selectedCount} Fotos stapeln',
   'Put on top of the stack': 'Oben auf den Stapel legen',

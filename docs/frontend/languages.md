@@ -24,6 +24,10 @@ Write it in English, where it is used, and pass it through `src/shared/i18n.ts`.
 - "%" is not part of a text: `formatPercent` writes it as the language does.
 - Do not translate what users wrote, names of products, and values that are compared or sent to the server.
 
+## Messages outside the browser
+
+The lock screen, permission reasons and download or backup notifications can appear before the page loads. Use the operating system’s app language. Update Android’s [default strings](../../mobile/android/app/src/main/res/values/strings.xml) and [German strings](../../mobile/android/app/src/main/res/values-de/strings.xml) together. Preserve positional arguments. On iOS keep the [English](../../mobile/ios/App/en.lproj/) and [German](../../mobile/ios/App/de.lproj/) tables together. Use `String(localized:)` for app text and `InfoPlist.strings` for permission reasons. Run `python -S -m unittest backend.tests.test_translations` and check the prompts before sign-in.
+
 ## Add the German text
 
 The files are in `src/locales/de/`, one for each area. A key with a context is written as `'Open ¦ state'`.

@@ -96,6 +96,14 @@ The owner SHALL be able to choose who opens the desktop application: only this c
 - **WHEN** the laptop is in the home network again
 - **THEN** the phone reaches Arciva without a further step
 
+#### Scenario: Allow another home network
+- **WHEN** the owner opens the settings with the home network selected and no address to show
+- **THEN** the selection stays in place and the settings explain how to reconnect or allow access on the current network
+- **AND** opening the settings or pressing the selected option leaves access unchanged
+- **WHEN** the owner chooses "Allow access on this network"
+- **THEN** Arciva tries to open on the current network and shows the address if one is available
+- **AND** if the request fails, the settings show the error and let the owner try again
+
 ### Requirement: Private folders of the desktop application
 Folders that the desktop application creates for photos and the database SHALL be closed to the other accounts of the computer, also on another drive. The rights of a folder that exists already MUST NOT be changed. If other accounts can open it on Windows, the owner SHALL be told.
 
@@ -106,6 +114,18 @@ Folders that the desktop application creates for photos and the database SHALL b
 #### Scenario: Folder from before
 - **WHEN** other accounts of the Windows computer can open the data folder
 - **THEN** the owner sees a message with the folder and with the way to close it, and it stays as it is
+
+### Requirement: Closing a desktop window
+On Windows and Linux, each desktop window SHALL check for work that the browser would warn about before leaving. If closing could lose work, the window SHALL ask once and close only on explicit confirmation. Cancelling or dismissing the question SHALL keep the window and its work open.
+
+#### Scenario: Changes could not be kept
+- **WHEN** the user tries to close the window with changes that could be saved neither on the device nor on the server
+- **THEN** the window asks and Escape leaves the changes available for another try
+- **AND** after saving succeeds the same window closes without asking
+
+#### Scenario: Confirm closing
+- **WHEN** the user confirms closing during an upload
+- **THEN** the window closes without asking again
 
 ### Requirement: Folders in the window of the desktop application
 The window of the desktop application SHALL let people choose a folder in the dialog of the system, and the server on the same computer SHALL read it. Only the page in this window SHALL be able to open the dialog. What is in a chosen folder SHALL only be given to the account that chose it, through the window on this computer, and until the application closes. Nothing outside the folder SHALL be reachable, neither with a path nor through links. A server without a window MUST NOT open or read folders this way.

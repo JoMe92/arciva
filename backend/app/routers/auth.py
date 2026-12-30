@@ -5,8 +5,8 @@ from datetime import datetime, timedelta, timezone
 
 import segno
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from sqlalchemy import and_, delete, exists, func, insert, literal, or_, select
-from sqlalchemy import text, true, update
+from sqlalchemy import ColumnElement, and_, delete, exists, func, insert, literal
+from sqlalchemy import or_, select, text, true, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
@@ -37,7 +37,7 @@ from ..services import (
 )
 from ..services.security_events import login_changes, record, record_failure
 
-# Nothing here is longer than an email address and two passwords.
+# Account forms and the IDs of devices the user has seen.
 router = APIRouter(prefix="/auth", tags=["auth"], max_body_size=64 * 1024)
 
 
@@ -56,6 +56,7 @@ def _out(user: models.User) -> schemas.UserOut:
         email=user.email,
         is_owner=bool(user.is_owner),
         second_factor=user.totp_enabled_at is not None,
+        second_factor_required=requires_second_factor(),
         second_factor_missing=lacks_second_factor(user),
         analog_tools=bool(user.analog_tools),
     )
@@ -235,6 +236,14 @@ def _alive():
     return models.UserSession.expires_at > datetime.now(timezone.utc)
 
 
+def _new_devices(ctx: SessionContext) -> ColumnElement[bool]:
+    return and_(
+        models.UserSession.user_id == ctx.user.id,
+        _alive(),
+        _is_new(ctx.user, ctx.session),
+    )
+
+
 @router.get("/me", response_model=schemas.MeOut)
 async def get_me(
     request: Request,
@@ -248,11 +257,7 @@ async def get_me(
     new_devices = await db.scalar(
         select(func.count())
         .select_from(models.UserSession)
-        .where(
-            models.UserSession.user_id == user.id,
-            _alive(),
-            _is_new(user, session_ctx.session),
-        )
+        .where(_new_devices(session_ctx))
     )
     return schemas.MeOut(
         **_out(user).model_dump(),
@@ -299,10 +304,24 @@ async def list_devices(
 
 @router.post("/devices:seen", status_code=204)
 async def note_devices_seen(
+    request: Request,
+    body: schemas.DevicesSeen | None = None,
     session_ctx: SessionContext = Depends(require_session),
     db: AsyncSession = Depends(get_db, scope="function"),
 ) -> None:
-    session_ctx.user.devices_seen_at = datetime.now(timezone.utc)
+    user = session_ctx.user
+    seen_at = datetime.now(timezone.utc)
+    # Only "That was me" answers the whole notice. A list can be out of date by
+    # the time it scrolls into view, even with the same number of new devices.
+    if body is not None:
+        current = await db.scalars(
+            select(models.UserSession.id).where(_new_devices(session_ctx))
+        )
+        if set(current) != body.ids or await login_changes(db, user, request):
+            raise HTTPException(
+                409, "Account activity has changed. Reload Arciva to check it."
+            )
+    user.devices_seen_at = seen_at
     await db.commit()
 
 

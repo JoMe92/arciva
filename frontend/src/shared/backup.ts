@@ -83,6 +83,8 @@ export type BackupStatus = {
   sending?: { name: string; sent: number; size: number }
   /** Missing if the app knows no rules, such as the one for iPhone. */
   rules?: BackupRule[]
+  /** While the interface shows a saved rule before the app has counted its files. */
+  counting?: boolean
   /** Android shows only the photos that the user has selected. Only without a server. */
   selected?: boolean
   /** Folders with copies of memory cards, and their projects. Only without a server. */
@@ -177,6 +179,7 @@ export function withRule(
     // The first rule turns the backup on.
     enabled: status.enabled || !before.length,
     offer: false,
+    counting: true,
     rules: old ? others : [...others, saved],
   }
 }

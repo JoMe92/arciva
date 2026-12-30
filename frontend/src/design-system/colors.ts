@@ -4,10 +4,18 @@ export type ColorPair = { on: string; below: string; min: 4.5 | 3; use: string }
 const onSurfaces = (on: string, use: string, min: 4.5 | 3 = 4.5): ColorPair[] =>
   ['--surface', '--surface-subtle'].map((below) => ({ on, below, min, use }))
 
+// Controls also sit in groups such as the HSL panel and in rows under the pointer.
+const onControlSurfaces = (on: string, use: string): ColorPair[] => [
+  ...onSurfaces(on, use, 3),
+  { on, below: '--surface-muted', min: 3, use },
+  { on, below: '--surface-hover', min: 3, use },
+]
+
 export const COLOR_PAIRS: ColorPair[] = [
   ...onSurfaces('--text', 'Text'),
   { on: '--text', below: '--surface-hover', min: 4.5, use: 'Row under the pointer' },
-  { on: '--text', below: '--surface-muted', min: 4.5, use: 'Chosen tab or segment' },
+  { on: '--text', below: '--surface-muted', min: 4.5, use: 'Chosen segment' },
+  { on: '--primary', below: '--surface-muted', min: 3, use: 'Edge of the chosen segment' },
   ...onSurfaces('--text-muted', 'Secondary text'),
   { on: '--text-muted', below: '--surface-hover', min: 4.5, use: 'Secondary text in a row' },
   { on: '--text-muted', below: '--surface-muted', min: 4.5, use: 'Badge' },
@@ -15,6 +23,10 @@ export const COLOR_PAIRS: ColorPair[] = [
   { on: '--primary-contrast', below: '--primary', min: 4.5, use: 'Main action' },
   { on: '--primary-contrast', below: '--primary-strong', min: 4.5, use: 'Main action, pressed' },
   ...onSurfaces('--primary', 'Stars, progress, marks', 3),
+  ...onControlSurfaces('--field-border', 'Field outline'),
+  ...onControlSurfaces('--slider-track', 'Slider track'),
+  ...onControlSurfaces('--slider-fill', 'Slider fill and thumb'),
+  { on: '--slider-fill', below: '--slider-track', min: 3, use: 'Value on the slider track' },
   ...onSurfaces('--danger', 'Delete, errors'),
   { on: '--danger', below: '--danger-surface', min: 4.5, use: 'Error message' },
   { on: '--on-photo', below: '--danger-fill', min: 4.5, use: 'Final delete' },

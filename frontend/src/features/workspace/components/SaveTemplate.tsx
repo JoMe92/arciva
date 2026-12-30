@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useId, useState } from 'react'
+import { useState } from 'react'
+import Field from '../../../components/Field'
 import SegmentedChoice from '../../../components/SegmentedChoice'
 import { addLayerPreset } from '../../../shared/api/layerPresets'
 import { t } from '../../../shared/i18n'
@@ -25,7 +26,6 @@ export function SaveTemplate({
   onSaved: (name: string) => void
   onClose: () => void
 }) {
-  const id = useId()
   const queryClient = useQueryClient()
   const [name, setName] = useState(plainName(layer.name))
   const [which, setWhich] = useState<'one' | 'all'>('one')
@@ -49,22 +49,22 @@ export function SaveTemplate({
           if (trimmed && !save.isPending) save.mutate(templateToSave(trimmed, chosen, brushOf))
         }}
       >
-        <label className="block" htmlFor={id}>
-          <span className="field-label mb-1 block">{t('Name')}</span>
-          <input
-            id={id}
-            autoFocus
-            value={name}
-            onChange={(event) => {
-              setName(event.target.value)
-              save.reset()
-            }}
-            maxLength={60}
-            enterKeyHint="done"
-            autoComplete="off"
-            className="field"
-          />
-        </label>
+        <Field label={t('Name')}>
+          {(field) => (
+            <input
+              {...field}
+              autoFocus
+              value={name}
+              onChange={(event) => {
+                setName(event.target.value)
+                save.reset()
+              }}
+              maxLength={60}
+              enterKeyHint="done"
+              autoComplete="off"
+            />
+          )}
+        </Field>
         {layers.length > 1 ? (
           <SegmentedChoice
             labelled

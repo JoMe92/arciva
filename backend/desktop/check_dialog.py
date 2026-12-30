@@ -1,7 +1,6 @@
-"""Presses the button of the dialog for folders, for `--check-window`.
+"""Exercises the native dialogs for `--check-window`.
 
-The dialog belongs to the system, so only a real window shows whether it opens and whether
-its answer arrives.
+Only a real window shows whether the dialogs open and their answers arrive.
 """
 
 from __future__ import annotations
@@ -12,11 +11,12 @@ import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 _SECONDS = 60
 
 
-def _press_on_windows() -> bool:
+def _press_on_windows(*, cancel: bool = False) -> bool:
     import ctypes
     from ctypes import wintypes
 
@@ -44,21 +44,24 @@ def _press_on_windows() -> bool:
 
     user32.EnumWindows(kind(look), 0)
     for window in found:
-        # WM_COMMAND with IDOK
-        user32.PostMessageW(window, 0x0111, 1, 0)
+        # WM_COMMAND with IDCANCEL or IDOK
+        user32.PostMessageW(window, 0x0111, 2 if cancel else 1, 0)
     return bool(found)
 
 
-def _press_on_linux() -> bool:
+def _press_on_linux(*, cancel: bool = False) -> bool:
     from qtpy.QtCore import QTimer
-    from qtpy.QtWidgets import QApplication, QFileDialog
+    from qtpy.QtWidgets import QApplication, QFileDialog, QMessageBox
 
     pressed: list[bool] = []
     answered = threading.Event()
 
     def press() -> None:
         dialog = QApplication.activeModalWidget()
-        if isinstance(dialog, QFileDialog):
+        if cancel and isinstance(dialog, QMessageBox):
+            dialog.defaultButton().click()
+            pressed.append(True)
+        elif not cancel and isinstance(dialog, QFileDialog):
             dialog.accept()
             pressed.append(True)
         answered.set()
@@ -87,3 +90,22 @@ def check_dialog(ask: Callable[[str], str | None], folder: Path) -> bool:
         opened = thread.is_alive() and press() or opened
     print(f"Dialog opened: {opened}, answered: {answer}", flush=True)
     return bool(opened and answer and answer[0] and folder.samefile(answer[0]))
+
+
+def check_closing(window: Any) -> bool:
+    """Keep working in the same page after cancelling a real window close."""
+    if sys.platform not in ("win32", "linux"):
+        return True
+    press = _press_on_windows if sys.platform == "win32" else _press_on_linux
+    window.run_js(
+        """window.addEventListener('beforeunload', event => {
+            event.preventDefault()
+            window.checkedClose = 'asked'
+        }, { once: true })"""
+    )
+    window.destroy()
+    end = time.monotonic() + _SECONDS
+    while time.monotonic() < end and not window.events.closed.wait(0.1):
+        if press(cancel=True):
+            return window.run_js("window.checkedClose") == "asked"
+    return False

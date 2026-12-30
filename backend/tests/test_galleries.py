@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import uuid
-from contextlib import contextmanager
+from collections.abc import Awaitable, Callable
+from contextlib import AbstractContextManager, contextmanager
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
 from pathlib import Path
@@ -11,7 +12,7 @@ from pathlib import Path
 import pytest
 import pytest_asyncio
 from fastapi import HTTPException
-from httpx import ASGITransport, AsyncClient
+from httpx import ASGITransport, AsyncClient, Response
 from PIL import Image
 
 from backend.app import models
@@ -260,6 +261,26 @@ def test_token_is_not_logged(app):
     )
     assert without_token("/g/abc") == "/g/…"
     assert without_token("/v1/galleries/abc") == "/v1/galleries/abc"
+
+
+@pytest.mark.asyncio
+async def test_only_empty_text_removes_a_gallery_password(
+    client: AsyncClient,
+    visitor: Callable[[str], Awaitable[Response]],
+    add_photo: Callable[[bytes], Awaitable[models.Asset]],  # noqa: F811
+    stranger: AbstractContextManager[None],
+) -> None:
+    gallery = await _share(client, await add_photo(_jpeg()), password="fjord and sea")
+    url = f"/v1/galleries/{gallery['id']}"
+    link = f"/v1/shared/{gallery['token']}"
+    remove = {"title": "Norway", "password": ""}
+    with stranger:
+        assert (await client.put(url, json=remove)).status_code == 404
+    blank = await client.put(url, json={"title": "Norway", "password": " \t\u00a0 "})
+    assert blank.status_code == 422
+    assert (await visitor(link)).status_code == 403
+    assert (await client.put(url, json=remove)).is_success
+    assert (await visitor(link)).is_success
 
 
 @pytest.mark.asyncio

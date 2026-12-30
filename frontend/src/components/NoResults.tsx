@@ -1,32 +1,37 @@
 import { t } from '../shared/i18n'
 
-/** In place of the photos when the filters hide all of them. */
+type Results = { onReset: () => void } & (
+  | { projects: true; message?: never; incomplete?: never; onSearchMeaning?: never }
+  | { message: string; projects?: never; incomplete?: never; onSearchMeaning?: never }
+  | {
+      projects?: false
+      message?: never
+      /** Matching photos may still come. */
+      incomplete?: boolean
+      /** Only when the words can also be used to find what the photos show. */
+      onSearchMeaning?: () => void
+    }
+)
+
+/** What the current search or filters leave out. The collection itself may be full. */
 export default function NoResults({
-  incomplete = false,
+  projects,
   message,
+  incomplete,
   onReset,
   onSearchMeaning,
-}: {
-  /** Matching photos may still come. */
-  incomplete?: boolean
-  /** When one filter alone explains why there are no matches. */
-  message?: string
-  onReset: () => void
-  /** Only while words were searched, and photos can be found by what they show. */
-  onSearchMeaning?: () => void
-}) {
+}: Results) {
   return (
-    <div className={`grid place-items-center text-center ${message ? 'py-4' : 'h-[60vh]'}`}>
-      <div className="inline-flex flex-col items-center gap-3 rounded-card border border-border bg-surface p-6">
-        {message ? (
-          <p className="text-headline">{message}</p>
-        ) : (
-          <>
-            <div className="text-headline">
-              {incomplete ? t('No matches so far') : t('No matches')}
-            </div>
-            <div className="max-w-[420px] text-footnote text-text-muted">
-              {incomplete
+    <div className="m-auto flex w-full max-w-md shrink-0 flex-col items-center gap-3 p-4 text-center short:py-2 large-letters:px-1">
+      <div role="status" aria-atomic="true" className="space-y-2">
+        <h2 className="text-headline">
+          {message ?? (incomplete ? t('No matches so far') : t('No matches'))}
+        </h2>
+        {message ? null : (
+          <p className="text-footnote text-text-muted">
+            {projects
+              ? t('No projects match your current filters.')
+              : incomplete
                 ? t(
                     'Not all photos are loaded yet. Matching photos appear here as soon as they are.'
                   )
@@ -35,18 +40,17 @@ export default function NoResults({
                       'No photo has these words. The search by meaning looks at what the photos show.'
                     )
                   : t('No photos match the search and filters.')}
-            </div>
-          </>
+          </p>
         )}
-        {onSearchMeaning && !incomplete ? (
-          <button type="button" onClick={onSearchMeaning} className="btn btn--primary">
-            {t('Search by meaning')}
-          </button>
-        ) : null}
-        <button type="button" onClick={onReset} className="btn btn--plain">
-          {t('Clear filters')}
-        </button>
       </div>
+      {onSearchMeaning && !incomplete ? (
+        <button type="button" onClick={onSearchMeaning} className="btn btn--primary">
+          {t('Search by meaning')}
+        </button>
+      ) : null}
+      <button type="button" onClick={onReset} className="btn btn--plain">
+        {t('Clear filters')}
+      </button>
     </div>
   )
 }

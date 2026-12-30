@@ -14,7 +14,7 @@ import {
 } from '../../shared/api/uploads'
 import { fetchProcessingState } from '../../shared/api/processing'
 import { describeUpload, type AboutPhoto } from '../../shared/api/moves'
-import { folderOf } from '../../shared/droppedFiles'
+import { folderOf, pathOf } from '../../shared/droppedFiles'
 import { isRawFile, isVideoFile } from '../../shared/photoFiles'
 import { mayCost, onMobileData } from '../../shared/mobileData'
 import type { MobileDataReason } from '../../shared/offline'
@@ -433,7 +433,7 @@ function publish() {
         bytesLeft: bytes - sentBytes,
         percent: bytes ? Math.floor((100 * sentBytes) / bytes) : 0,
         projects: [...projects],
-        failed: failed.map(({ file, reason = '' }) => ({ name: file.name, reason })),
+        failed: failed.map(({ file, reason = '' }) => ({ name: pathOf(file), reason })),
       }
     : null
   const running = state?.running ?? false

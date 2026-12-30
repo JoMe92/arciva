@@ -1,5 +1,6 @@
 import DeleteQuestion from '../../components/DeleteQuestion'
 import Disclosure from '../../components/Disclosure'
+import Field from '../../components/Field'
 import List, { ListRow } from '../../components/List'
 import OptionCards from '../../components/OptionCards'
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
@@ -17,20 +18,29 @@ import { triggerBrowserDownload } from '../../shared/downloads'
 import { useHomeWaiting } from '../../shared/hooks/useHomeWaiting'
 import { isConnected, subscribeConnection } from '../../shared/offline'
 import { canShare, prefersSharing } from '../../shared/share'
-import { CheckIcon, ChevronRightIcon } from './components/icons'
+import { CheckIcon } from './components/icons'
 import {
   EXPORT_PURPOSES,
+  deviceSettings,
   findPreset,
   lastExportSettings,
   rememberExportSettings,
   useExportPresets,
+  worksOnDevice,
+  type DeviceExportSettings,
   type ExportSettingsSnapshot,
 } from './exportPresets'
-import { ExportSettingsForm, exportSettingsError } from './ExportSettingsForm'
+import { ExportSettingsForm, exportSettingsError, longEdgeError } from './ExportSettingsForm'
 import { DEVICE_EDGE, DEVICE_MEGAPIXELS, type exportOnDevice } from './deviceExport'
 import type { Photo } from './types'
 import { rich, count as countOf, t } from '../../shared/i18n'
-import { needsServer, deliverImages, releaseImages, type DeviceImage } from '../../shared/native'
+import {
+  needsServer,
+  deliverImages,
+  isNative,
+  releaseImages,
+  type DeviceImage,
+} from '../../shared/native'
 import { countPhotos } from '../../shared/countPhotos'
 
 /** Share sheets take no more files than this at once. */
@@ -58,7 +68,7 @@ type ExportDialogProps = {
   onClose: () => void
   /** Makes the files without the server: without a connection, and for photos it does not have. */
   onDevice?: (
-    settings: ExportSettingsSnapshot,
+    settings: DeviceExportSettings,
     options: Parameters<typeof exportOnDevice>[3]
   ) => Promise<DeviceImage[]>
 }
@@ -76,6 +86,14 @@ export function ExportDialog({ isOpen, ...props }: ExportDialogProps) {
   return isOpen ? createPortal(<ExportContent {...props} />, document.body) : null
 }
 
+/** Losing the connection must not replace a server preset or a half-written name. */
+function useExportDraft(device: boolean) {
+  const [settings, setSettings] = useState(() => lastExportSettings(device))
+  const [deleting, setDeleting] = useState(false)
+  const [presetName, setPresetName] = useState<string | null>(null)
+  return { settings, setSettings, deleting, setDeleting, presetName, setPresetName }
+}
+
 function ExportContent({
   photos,
   pictureOf,
@@ -90,23 +108,22 @@ function ExportContent({
   const connected = useSyncExternalStore(subscribeConnection, isConnected)
   const onlyHere = photos.filter(({ onPhone }) => onPhone).length
   const make = connected && !onlyHere ? undefined : onDevice
+  const device = Boolean(make)
   const { presets, addPreset, removePreset } = useExportPresets()
-  const [settings, setSettings] = useState(() => {
-    const last = lastExportSettings()
-    // The phone makes nothing else.
-    return onlyHere ? { ...last, outputFormat: 'JPEG' as const } : last
-  })
+  const serverDraft = useExportDraft(false)
+  const phoneDraft = useExportDraft(true)
+  const { settings, setSettings, deleting, setDeleting, presetName, setPresetName } = device
+    ? phoneDraft
+    : serverDraft
   const [includeEdits, setIncludeEdits] = useState(true)
-  const purposes = [...EXPORT_PURPOSES, ...presets].filter(
-    ({ settings: { outputFormat } }) => !onlyHere || outputFormat === 'JPEG'
-  )
+  const choices = [...EXPORT_PURPOSES, ...presets]
+  const purposes = device ? choices.filter(worksOnDevice) : choices
+  const chosen = findPreset(purposes, settings)
   const home = useHomeWaiting()
   const [wantsHome, setWantsHome] = useState(false)
-  const offersHome = home.connected && !make
+  const offersHome = home.connected && !device
   const toHome = wantsHome && offersHome
-  const [settingsOpen, setSettingsOpen] = useState(() => !findPreset(presets, settings))
-  const [deleting, setDeleting] = useState(false)
-  const [presetName, setPresetName] = useState<string | null>(null)
+  const [settingsOpen, setSettingsOpen] = useState(!chosen)
   const [progress, setProgress] = useState<{ completed: number; total: number } | null>(null)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -124,12 +141,20 @@ function ExportContent({
     [result]
   )
 
-  const chosen = findPreset(presets, settings)
   const ownPreset = presets.find((preset) => preset.id === chosen?.id)
+  const hiddenName =
+    device && presets.some((preset) => preset.name === presetName?.trim() && !worksOnDevice(preset))
+  const savePreset = () => {
+    if (!presetName?.trim() || hiddenName) return
+    addPreset(presetName, settings)
+    setPresetName(null)
+  }
   const change = (patch: Partial<ExportSettingsSnapshot>) =>
     setSettings((prev) => ({ ...prev, ...patch }))
 
   const count = photos.length
+  const settingsError = device ? longEdgeError(settings) : exportSettingsError(settings)
+  const canExport = count > 0 && !incomplete && !settingsError
   const counted = countPhotos(count)
   const title = incomplete
     ? t('Export all photos')
@@ -138,7 +163,7 @@ function ExportContent({
       : t('Export {counted}', { counted })
   const asImages =
     !toHome &&
-    (Boolean(make) ||
+    (device ||
       (!settings.contactSheetEnabled && (count === 1 || (count <= MAX_SHARED && prefersSharing()))))
 
   const download = ({ device, download }: Result) => {
@@ -156,13 +181,13 @@ function ExportContent({
 
   const start = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!count || incomplete || exportSettingsError(settings)) return
+    if (!canExport) return
     const controller = new AbortController()
     abortRef.current = controller
     setError(null)
     setSkipped([])
     setProgress({ completed: 0, total: count })
-    rememberExportSettings(settings)
+    rememberExportSettings(settings, device)
     const payload: ExportPhotosPayload = {
       projectId,
       photoIds: photos.map((photo) => photo.id),
@@ -174,7 +199,9 @@ function ExportContent({
     try {
       let next: Result
       if (asImages) {
-        const images = await (make ? make(settings, options) : exportAsImages(payload, options))
+        const images = await (make
+          ? make(deviceSettings(settings), options)
+          : exportAsImages(payload, options))
         const browser = images.filter((file): file is File => !('nativeId' in file))
         next =
           browser.length !== images.length
@@ -217,7 +244,8 @@ function ExportContent({
 
   if (result) {
     const shareable = result.device ? result.device.length <= MAX_SHARED : canShare(result.images)
-    const downloaded = !result.device && !(prefersSharing() && shareable)
+    // In the app, the phone may still be asking about mobile data or saving the file.
+    const downloaded = !isNative() && !result.device && !(prefersSharing() && shareable)
     return (
       <ModalShell
         title={t('Export ready')}
@@ -230,7 +258,7 @@ function ExportContent({
         }
       >
         <div className="flex flex-col items-center gap-3 py-4 text-center short:py-1">
-          <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-[var(--river-100,#DCEDEC)] text-[var(--river-700,#2C5B58)] short:hidden">
+          <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-surface-muted text-text short:hidden">
             <CheckIcon className="h-7 w-7" aria-hidden="true" />
           </span>
           <SkippedPhotos names={skipped} />
@@ -253,11 +281,13 @@ function ExportContent({
                   : t('Save a copy in the Arciva album on this phone.')
                 : downloaded
                   ? t('The download has started.')
-                  : countOf(
-                      result.count - skipped.length,
-                      'Send it to an app, or save it to the photos of this device.',
-                      'Send them to an app, or save them to the photos of this device.'
-                    )}
+                  : !shareable
+                    ? t('The file is ready.')
+                    : countOf(
+                        result.count - skipped.length,
+                        'Send it to an app, or save it to the photos of this device.',
+                        'Send them to an app, or save them to the photos of this device.'
+                      )}
           </p>
           <div className="flex w-full flex-wrap justify-center gap-2">
             {shareable ? (
@@ -330,8 +360,8 @@ function ExportContent({
       title={title}
       onClose={onClose}
       formId={formId}
-      primaryLabel={t('Export')}
-      primaryDisabled={!count || incomplete || Boolean(exportSettingsError(settings))}
+      primaryLabel={device ? t('Export as JPEG') : t('Export')}
+      primaryDisabled={!canExport}
     >
       {/* The settings say what is wrong. A slider may stand between two steps. */}
       <form id={formId} noValidate onSubmit={start} className="space-y-4">
@@ -345,31 +375,31 @@ function ExportContent({
             {error}
           </p>
         ) : null}
-        {make ? (
-          <p className="message">
-            {needsServer()
-              ? t(
-                  'This phone makes JPEG files with your edits: from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Videos, watermarks and contact sheets need a server.',
-                  { DEVICE_MEGAPIXELS, DEVICE_EDGE }
-                )
-              : connected
-                ? countOf(
-                    onlyHere,
-                    '{n} photo is only on this phone, so the phone makes the files itself: JPEG with your edits, from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Videos, watermarks and contact sheets need the server.',
-                    '{n} photos are only on this phone, so the phone makes the files itself: JPEG with your edits, from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Videos, watermarks and contact sheets need the server.',
-                    { DEVICE_MEGAPIXELS, DEVICE_EDGE }
-                  )
-                : t(
-                    'Without a connection, this phone makes JPEG files with your edits: from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Watermarks and contact sheets need the server.',
-                    { DEVICE_MEGAPIXELS, DEVICE_EDGE }
-                  )}
-          </p>
-        ) : null}
+        <p role="status" className={device ? 'message' : 'sr-only'}>
+          {device ? (
+            <>
+              {needsServer()
+                ? t('This phone exports JPEG files with your edits.')
+                : connected
+                  ? countOf(
+                      onlyHere,
+                      '{n} photo is only on this phone. The phone exports all photos as JPEG with your edits.',
+                      '{n} photos are only on this phone. The phone exports all photos as JPEG with your edits.'
+                    )
+                  : t('Without a connection, this phone exports JPEG files with your edits.')}{' '}
+              {t(
+                'Only settings and presets for quality and size are available. Videos, location, watermarks and contact sheets need a server.'
+              )}
+            </>
+          ) : (
+            t('The server will export the photos with the settings below.')
+          )}
+        </p>
         <div className="flex gap-1.5 overflow-hidden short:hidden" aria-hidden="true">
           {photos.slice(0, SHOWN_PHOTOS).map((photo) => (
             <span
               key={photo.id}
-              className="relative h-12 w-12 flex-none overflow-hidden rounded-lg bg-[var(--placeholder-bg-beige,#F3EBDD)]"
+              className="relative h-12 w-12 flex-none overflow-hidden rounded-lg bg-(--placeholder-bg-beige)"
             >
               {pictureOf ? pictureOf(photo.id) : <SmallPicture src={photo.thumbSrc} />}
             </span>
@@ -379,11 +409,22 @@ function ExportContent({
         <OptionCards
           legend={t('Purpose')}
           name="purpose"
-          options={purposes.map((item) => ({
-            value: item.id,
-            title: item.name,
-            text: 'hint' in item ? (item.hint as string) : undefined,
-          }))}
+          options={purposes.map((item) =>
+            device && item.id === 'full'
+              ? {
+                  value: item.id,
+                  title: t('Largest available size'),
+                  text: t(
+                    'Up to {DEVICE_MEGAPIXELS} megapixels from originals on this phone or {DEVICE_EDGE} px from previews.',
+                    { DEVICE_MEGAPIXELS, DEVICE_EDGE }
+                  ),
+                }
+              : {
+                  value: item.id,
+                  title: item.name,
+                  text: 'hint' in item ? (item.hint as string) : undefined,
+                }
+          )}
           value={chosen?.id ?? null}
           onChange={(id) => {
             const item = purposes.find((purpose) => purpose.id === id)!
@@ -406,7 +447,7 @@ function ExportContent({
           </List>
         ) : null}
 
-        {photos.some((photo) => photo.edited) ? (
+        {!device && photos.some((photo) => photo.edited) ? (
           <label className="flex min-h-control items-center gap-2.5 text-body">
             <input
               type="checkbox"
@@ -426,15 +467,17 @@ function ExportContent({
           </label>
         ) : null}
 
-        <label className="flex min-h-control items-center gap-2.5 text-body">
-          <input
-            type="checkbox"
-            checked={settings.includeLocation}
-            onChange={(event) => change({ includeLocation: event.target.checked })}
-            className="flex-none accent-primary"
-          />
-          {countOf(count, 'Include where it was taken', 'Include where they were taken')}
-        </label>
+        {!device ? (
+          <label className="flex min-h-control items-center gap-2.5 text-body">
+            <input
+              type="checkbox"
+              checked={settings.includeLocation}
+              onChange={(event) => change({ includeLocation: event.target.checked })}
+              className="flex-none accent-primary"
+            />
+            {countOf(count, 'Include where it was taken', 'Include where they were taken')}
+          </label>
+        ) : null}
 
         {offersHome ? (
           <label className="flex min-h-control items-center gap-2.5 text-body">
@@ -460,39 +503,44 @@ function ExportContent({
         >
           <ExportSettingsForm
             settings={settings}
+            device={device}
             onChange={change}
             hasPairs={photos.some((photo) => photo.pairedAssetType)}
           />
           {presetName !== null ? (
-            <div className="flex gap-2">
-              <input
-                autoFocus
-                aria-label={t('Name of the preset')}
-                placeholder={t('Name of the preset')}
-                value={presetName}
-                onChange={(event) => setPresetName(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key !== 'Enter') return
-                  // Enter would start the export.
-                  event.preventDefault()
-                  if (!presetName.trim()) return
-                  addPreset(presetName, settings)
-                  setPresetName(null)
-                }}
-                className="field min-w-0 flex-1"
-              />
-              <button
-                type="button"
-                disabled={!presetName.trim()}
-                onClick={() => {
-                  addPreset(presetName, settings)
-                  setPresetName(null)
-                }}
-                className="btn btn--secondary"
-              >
-                {t('Save')}
-              </button>
-            </div>
+            <Field
+              label={t('Name of the preset')}
+              error={hiddenName ? t('A server preset has this name. Choose another name.') : null}
+            >
+              {(field) => (
+                <div className="flex gap-2">
+                  <input
+                    {...field}
+                    className={`${field.className} min-w-0 flex-1`}
+                    autoFocus
+                    type="text"
+                    autoComplete="off"
+                    enterKeyHint="done"
+                    value={presetName}
+                    onChange={(event) => setPresetName(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key !== 'Enter') return
+                      // Enter would start the export.
+                      event.preventDefault()
+                      savePreset()
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={!presetName.trim() || hiddenName}
+                    onClick={savePreset}
+                    className="btn btn--secondary"
+                  >
+                    {t('Save')}
+                  </button>
+                </div>
+              )}
+            </Field>
           ) : ownPreset ? (
             deleting ? (
               <DeleteQuestion

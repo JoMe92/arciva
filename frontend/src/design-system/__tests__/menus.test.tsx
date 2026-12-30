@@ -23,6 +23,7 @@ describe('one menu and one target per entry (MENU-5, MENU-10, MENU-12)', () => {
     expect(owners(/\saria-haspopup=["']menu["']/)).toEqual(['/src/components/OverflowMenu.tsx'])
     expect(owners(/\srole=(?:\{[^}]*?)?["']menuitem/)).toEqual([
       '/src/components/MenuEntries.tsx',
+      '/src/components/PhotoFlags.tsx',
       '/src/features/workspace/components/CullingRows.tsx',
     ])
   })

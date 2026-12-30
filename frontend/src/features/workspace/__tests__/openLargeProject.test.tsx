@@ -120,13 +120,18 @@ function BrowserButtons() {
   return null
 }
 
-function open(address: string | { pathname: string; state: unknown } = '/projects/p') {
+function open(
+  address: string | { pathname: string; state: unknown } = '/projects/p',
+  photo?: string
+) {
+  const initial =
+    typeof address === 'string' && photo ? { pathname: address, state: { photo } } : address
   return render(
     <ThemeProvider>
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
       >
-        <MemoryRouter initialEntries={[address]}>
+        <MemoryRouter initialEntries={[initial]}>
           <BrowserButtons />
           <Routes>
             <Route path="/projects/:id" element={<ProjectWorkspace />} />
@@ -143,8 +148,7 @@ const setPhone = (phone: boolean) => {
 }
 
 beforeEach(() => {
-  // The desktop filmstrip scrolls to the copy opened from a gallery.
-  Element.prototype.scrollTo = vi.fn() as typeof Element.prototype.scrollTo
+  Element.prototype.scrollTo ??= () => {}
   localStorage.clear()
   sessionStorage.clear()
   vi.stubGlobal('matchMedia', () => ({
@@ -161,6 +165,19 @@ afterEach(() => {
 })
 
 for (const phone of [false, true]) {
+  it(`opens the exact shot from the library after it loads, ${phone ? 'phone' : 'desktop'}`, async () => {
+    setPhone(phone)
+    serve(TOTAL)
+    open('/projects/p', phone ? 'jpeg-150' : 'raw-150')
+    await act(async () => first(files(FIRST_PHOTOS)))
+    await screen.findByText(phone ? '100 photos so far' : /of 100 so far/)
+
+    const all = files(302)
+    all[301].rejected = true
+    await act(async () => complete(all))
+    expect((await screen.findAllByText(/151 of 151/))[0]).toBeInTheDocument()
+  })
+
   it(`never says that a project is empty while it loads, ${phone ? 'phone' : 'desktop'}`, async () => {
     setPhone(phone)
     serve(TOTAL)
@@ -324,12 +341,12 @@ it('selects all photos only when all are known', async () => {
   await screen.findByText(/of 100 so far/)
   fireEvent.keyDown(window, { key: 'a', ctrlKey: true })
   expect(await screen.findByText(/Not all photos are loaded yet/)).toBeInTheDocument()
-  expect(screen.queryByText(/100 of 100/)).toBeNull()
+  expect(screen.queryByText('100 selected')).toBeNull()
 
   await act(async () => complete(files(600)))
   await screen.findByText(/of 300/)
   fireEvent.keyDown(window, { key: 'a', ctrlKey: true })
-  expect(await screen.findByText('300 of 300 selected')).toBeInTheDocument()
+  expect(await screen.findByText('300 selected')).toBeInTheDocument()
 })
 
 it('keeps a rating that was saved while the complete list was on its way', async () => {
@@ -397,6 +414,18 @@ it('counts photos and not files in the dates', async () => {
 })
 
 for (const phone of [false, true]) {
+  it(`returns to Filters after clearing a day with no matches, ${phone ? 'phone' : 'desktop'}`, async () => {
+    setPhone(phone)
+    serve(TOTAL)
+    open('/projects/p?year=2023&month=01&day=02')
+    await act(async () => first(files(FIRST_PHOTOS)))
+    const reset = await screen.findByRole('button', { name: 'Clear filters' })
+    reset.focus()
+    fireEvent.click(reset)
+    expect(await screen.findByRole('button', { name: 'Filters' })).toHaveFocus()
+    expect(screen.queryByRole('group', { name: 'Active filters' })).toBeNull()
+  })
+
   it(`says that a filter only knows a part of the photos, ${phone ? 'phone' : 'desktop'}`, async () => {
     setPhone(phone)
     serve(TOTAL)
@@ -440,9 +469,10 @@ for (const phone of [false, true]) {
 }
 
 it('ends its requests when it is left, however often it is opened', async () => {
-  const running = new Set<string>()
+  const running = new Set<number>()
   let most = 0
-  const ended: string[] = []
+  let requests = 0
+  const ended: number[] = []
   serve(TOTAL)
   const answer = fetch
   vi.stubGlobal(
@@ -451,14 +481,14 @@ it('ends its requests when it is left, however often it is opened', async () => 
       const url = new URL(String(input), 'http://localhost')
       const { signal } = init ?? {}
       const isList = url.pathname.endsWith('/projects/p/assets')
-      const name = `${url.searchParams.has('limit') ? 'first' : 'all'} ${Math.random()}`
-      if (!isList || name.startsWith('first')) return answer(input, init)
-      running.add(name)
+      if (!isList || url.searchParams.has('limit')) return answer(input, init)
+      const request = ++requests
+      running.add(request)
       most = Math.max(most, running.size)
       return new Promise<Response>((_, reject) => {
         signal?.addEventListener('abort', () => {
-          running.delete(name)
-          ended.push(name)
+          running.delete(request)
+          ended.push(request)
           reject(new DOMException('ended', 'AbortError'))
         })
       })

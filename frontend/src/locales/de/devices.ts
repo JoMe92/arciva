@@ -46,16 +46,11 @@ const texts: Texts = {
     'Er sieht Fotos aller Konten dieses Servers. Verbinde nur Computer, die dir gehören.',
   'Install the <0>desktop application</0> of Arciva on the other computer, in the same version as here: {version}. <1>Open the downloads</1>':
     'Installiere auf dem anderen Computer die <0>Desktop-App</0> von Arciva, in derselben Version wie hier: {version}. <1>Downloads öffnen</1>',
-  'Open it there and choose <0>Settings → Devices → Show devices → Help another Arciva</0>.':
-    'Öffne sie dort und wähle <0>Einstellungen → Geräte → Geräte anzeigen → Einem anderen Arciva helfen</0>.',
+  'Open it there and choose <0>Settings → Server → Devices → Show devices → Help another Arciva</0>.':
+    'Öffne sie dort und wähle <0>Einstellungen → Server → Geräte → Geräte anzeigen → Einem anderen Arciva helfen</0>.',
   'Enter this:': 'Gib das ein:',
-  'Not reachable for other computers yet': 'Für andere Computer noch nicht erreichbar',
   Code: 'Code',
   'Copy both as a link': 'Beides als Link kopieren',
-  'Only this computer can open this Arciva. Choose first in Settings, under “Phone and other devices”, who else can.':
-    'Nur dieser Computer kann dieses Arciva öffnen. Lege zuerst in den Einstellungen unter „Handy und andere Geräte“ fest, wer es noch kann.',
-  'This address works only on this computer. Open Arciva with the address that your other devices use, and connect from there.':
-    'Diese Adresse funktioniert nur auf diesem Computer. Öffne Arciva mit der Adresse, die deine anderen Geräte benutzen, und verbinde den Computer von dort aus.',
   'This address is not encrypted. Others in the same network could read the photos on their way. With Tailscale or https, nobody can.':
     'Diese Adresse ist nicht verschlüsselt. Andere im selben Netzwerk könnten die Fotos unterwegs mitlesen. Mit Tailscale oder https kann das niemand.',
   'Waiting for the other computer… The code works once, for {n} more minute.':
@@ -64,6 +59,13 @@ const texts: Texts = {
     'Wartet auf den anderen Computer… Der Code gilt noch {n} Minuten, für ein einziges Mal.',
   'The code has expired.': 'Der Code ist abgelaufen.',
   'Get a new code': 'Neuen Code holen',
+  // features/devices/useServerAddress.tsx
+  'Could not check network access. {message}':
+    'Die Freigabe konnte nicht geprüft werden. {message}',
+  'Other devices cannot reach Arciva here. Check Settings → Server → Phone and other devices.':
+    'Andere Geräte erreichen Arciva hier nicht. Prüfe die Freigabe unter Einstellungen → Server → Handy und andere Geräte.',
+  'This address works only on this computer. Open Arciva with the address that your other devices use, and connect from there.':
+    'Diese Adresse funktioniert nur auf diesem Computer. Öffne Arciva mit der Adresse, die deine anderen Geräte benutzen, und versuche es dort erneut.',
   // features/devices/ConnectStorageDialog.tsx
   'Replace {name}': '{name} ersetzen',
   'Connect a storage at home': 'Speicher zu Hause verbinden',
@@ -121,8 +123,8 @@ const texts: Texts = {
   'Helps <0>{server}</0> as {name}': 'Hilft <0>{server}</0> als {name}',
   'Does your library live on another Arciva, such as a small server that is always on? This computer can do the work that takes long there, whenever it is on.':
     'Liegt deine Mediathek auf einem anderen Arciva, etwa auf einem kleinen Server, der immer läuft? Dieser Computer kann übernehmen, was dort lange dauert, wann immer er eingeschaltet ist.',
-  'Open the other Arciva, and there Settings → Devices → Show devices.':
-    'Öffne das andere Arciva und dort Einstellungen → Geräte → Geräte anzeigen.',
+  'Open the other Arciva, and there Settings → Server → Devices → Show devices.':
+    'Öffne das andere Arciva und dort Einstellungen → Server → Geräte → Geräte anzeigen.',
   'Choose “Connect a computer”.': 'Wähle „Computer verbinden“.',
   'Enter here what it shows, or paste the link.':
     'Gib hier ein, was es anzeigt, oder füge den Link ein.',

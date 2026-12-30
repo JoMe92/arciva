@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import Field from '../../components/Field'
 import { fetchSubjects, type ThingKind } from '../../shared/api/things'
 import { SUBJECTS_KEY } from './keys'
 import { namesFor } from './names'
@@ -32,30 +33,28 @@ export default function NameForm({
         if (wanted && !busy) onSave(wanted)
       }}
     >
-      <label className="field-label">
-        {kind === 'person' ? t('Who is this?') : t('Which one is this?')}
-        <input
-          className="field"
-          value={text}
-          maxLength={80}
-          list={`${id}-names`}
-          autoComplete="off"
-          enterKeyHint="done"
-          placeholder={kind === 'person' ? t('Anna') : t('My red bicycle')}
-          aria-describedby={known ? `${id}-known` : undefined}
-          onChange={(event) => setText(event.target.value)}
-        />
-      </label>
+      <Field
+        hint={known ? t('You have this name already. Both become one.') : undefined}
+        label={kind === 'person' ? t('Who is this?') : t('Which one is this?')}
+      >
+        {(field) => (
+          <input
+            {...field}
+            value={text}
+            maxLength={80}
+            list={`${id}-names`}
+            autoComplete="off"
+            enterKeyHint="done"
+            placeholder={kind === 'person' ? t('Anna') : t('My red bicycle')}
+            onChange={(event) => setText(event.target.value)}
+          />
+        )}
+      </Field>
       <datalist id={`${id}-names`}>
         {names.map((one) => (
           <option key={one} value={one} />
         ))}
       </datalist>
-      {known ? (
-        <p id={`${id}-known`} className="field-hint">
-          {t('You have this name already. Both become one.')}
-        </p>
-      ) : null}
       <button
         type="submit"
         className="btn btn--primary"

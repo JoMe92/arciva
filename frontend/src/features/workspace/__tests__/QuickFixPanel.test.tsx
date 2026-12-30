@@ -5,6 +5,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { CropBar } from '../components/CropControls'
 import { CropFrame } from '../components/CropFrame'
+import { TAB_KEY } from '../components/editTools'
+import { rememberGroup } from '../components/openGroups'
 import { QuickFixPanel } from '../components/QuickFixPanel'
 import { createCropDraft } from '../cropUtils'
 import { createMaskPart } from '../layers/layerState'
@@ -62,11 +64,11 @@ describe('QuickFixPanel', () => {
     renderPanel(compact, undefined, { onApplyLook: vi.fn(), local: LOCAL })
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent?.trim())).toEqual([
       'Develop',
-      'Looks',
       'Light',
       'Color',
       'Crop',
       'Detail',
+      'Looks',
       compact ? 'Layers' : 'Retouch',
     ])
     expect(screen.getByRole('tab', { name: 'Detail changed' })).toBeInTheDocument()
@@ -120,6 +122,19 @@ describe('QuickFixPanel', () => {
       expect(selected()).toBe('Color')
     }
   )
+
+  it('ends drawing lines when Geometry closes', () => {
+    window.localStorage.setItem(TAB_KEY, 'crop')
+    rememberGroup('Geometry', true)
+    const close = vi.fn()
+    const lines = { active: true, lines: [], close } as unknown as React.ComponentProps<
+      typeof QuickFixPanel
+    >['lines']
+    renderPanel(false, undefined, { lines })
+    expect(close).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: /^Geometry/ }))
+    expect(close).toHaveBeenCalledOnce()
+  })
 
   it('waits for the edits before it decides that a photo is no scan', () => {
     const props = { hasSelection: true, selectionCount: 1, cropping: false, film: true }
@@ -184,11 +199,18 @@ describe('QuickFixPanel', () => {
   it.each([true, false])('has the versions beside the reset (compact: %s)', (compact) => {
     const versions = { projectId: 'p', photoId: 'a', onApply: vi.fn() }
     renderPanel(compact, undefined, { photo: photo('JPEG'), versions })
-    for (const part of ['Develop', 'Light']) {
+    for (const part of ['Develop', 'Looks', 'Light']) {
       openTab(part)
-      expect(screen.getByRole('button', { name: 'Versions' })).toBeInTheDocument()
+      const versionButton = screen.getByRole('button', { name: 'Versions' })
+      const reset = screen.getByRole('button', { name: 'Reset all' })
+      expect(versionButton).toAppearBefore(reset)
+      const tab = screen.getByRole('tab', { name: part })
+      if (compact) expect(tab).toAppearBefore(versionButton)
+      else expect(reset).toAppearBefore(tab)
     }
-    fireEvent.click(screen.getByRole('button', { name: 'Versions' }))
+    const button = screen.getByRole('button', { name: 'Versions' })
+    if (compact) expect(screen.getByTestId('quickfix-exposure-slider')).toAppearBefore(button)
+    fireEvent.click(button)
     expect(screen.getByLabelText(/Save the edits as a version/)).toBeInTheDocument()
   })
 
@@ -339,12 +361,13 @@ describe('QuickFixPanel', () => {
     expect(screen.getByRole('region', { name: 'Vignette' })).toBeInTheDocument()
   })
 
-  it('opens every tool of the bar', () => {
+  it('opens every tool of the bar with a full touch target (SPACE-2)', () => {
     renderPanel(true)
     for (const tab of screen.getAllByRole('tab')) {
       fireEvent.click(tab)
       const tools = screen.queryByRole('group', { name: 'Tools' })?.querySelectorAll('button') ?? []
       for (const button of tools) {
+        expect(button).toHaveClass('h-control', 'min-w-control', 'flex-shrink-0')
         fireEvent.click(button)
         expect(screen.getAllByRole('region')).toHaveLength(1)
       }
@@ -393,6 +416,29 @@ describe('QuickFixPanel', () => {
     expect(onLiveStateChange).toHaveBeenLastCalledWith(null)
     fireEvent.click(screen.getByRole('button', { name: 'Reset vignette' }))
     expect(onQuickFixGroupReset).toHaveBeenCalledWith('vignette')
+  })
+
+  it.each([false, true])('previews a look and resets it like None (compact: %s)', (compact) => {
+    const state = createDefaultQuickFixState()
+    state.exposure.exposure = 1
+    state.look = {
+      id: 'a',
+      name: 'Evening',
+      strength: 0.5,
+      adjustments: { clarity: { amount: 1 } },
+    }
+    const onApplyLook = vi.fn()
+    const onLiveStateChange = vi.fn()
+    renderPanel(compact, undefined, { quickFixState: state, onApplyLook, onLiveStateChange })
+    openTab('Looks changed')
+    const eye = screen.getByRole('button', { name: 'Hold to show the photo without looks' })
+    fireEvent.keyDown(eye, { key: ' ' })
+    expect(onLiveStateChange).toHaveBeenLastCalledWith({ ...state, look: null })
+    fireEvent.keyUp(eye, { key: ' ' })
+    expect(onLiveStateChange).toHaveBeenLastCalledWith(null)
+    expect(onApplyLook).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Reset looks' }))
+    expect(onApplyLook).toHaveBeenCalledWith(null)
   })
 
   it('makes one step of a drag, also with a rest on the way', () => {
@@ -645,14 +691,16 @@ describe('QuickFixPanel', () => {
     const onCopyEdits = vi.fn()
     renderPanel(false, undefined, { onCopyEdits })
     const all = within(screen.getByRole('group', { name: 'All edits' }))
-    fireEvent.click(all.getByRole('button', { name: 'Copy edits' }))
+    const copy = all.getByRole('button', { name: 'Copy edits' })
+    const paste = all.getByRole('button', { name: 'Paste edits' })
+    expect(copy).toHaveTextContent('Copy')
+    expect(copy).toHaveAttribute('title', 'Copy edits (C)')
+    expect(paste).toHaveTextContent('Paste')
+    fireEvent.click(copy)
     expect(onCopyEdits).toHaveBeenCalledOnce()
     // Nothing was copied before, and the tooltip says so.
-    expect(all.getByRole('button', { name: 'Paste edits' })).toBeDisabled()
-    expect(all.getByRole('button', { name: 'Paste edits' })).toHaveAttribute(
-      'title',
-      'Copy the edits of a photo first.'
-    )
+    expect(paste).toBeDisabled()
+    expect(paste).toHaveAttribute('title', 'Copy the edits of a photo first.')
     expect(all.getByRole('button', { name: 'Reset all' })).toBeEnabled()
   })
 

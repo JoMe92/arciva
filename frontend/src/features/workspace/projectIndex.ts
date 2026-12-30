@@ -150,7 +150,7 @@ function samePlace(before: Photo, after: Photo) {
 export function replacePhotos<T>(
   photos: Photo[],
   changes: ReadonlyMap<string, T>,
-  apply: (photo: Photo, change: T) => Photo
+  apply: (photo: Photo, change: T, index: number) => Photo
 ): Photo[] {
   if (!changes.size) return photos
   const layout = layoutFor(photos)
@@ -162,7 +162,7 @@ export function replacePhotos<T>(
     const index = positions.get(id)
     if (index === undefined) continue
     const before = photos[index]
-    const after = apply(before, change)
+    const after = apply(before, change, index)
     if (before === after) continue
     if (result === photos) result = photos.slice()
     result[index] = after

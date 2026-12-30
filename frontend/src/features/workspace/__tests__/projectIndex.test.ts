@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { indexPhotos, matchingPositions, orderPhotos, replacePhotos } from '../projectIndex'
-import { mergeChanges, stackPairs } from '../photoChanges'
+import { mergeChanges, stackPairs, waitingLast } from '../photoChanges'
 import type { Photo } from '../types'
 import type { AssetListItem } from '../../../shared/api/assets'
 
@@ -93,6 +93,57 @@ it('reuses the date tree through 100 ratings and their confirmations', () => {
   expect(indexPhotos(current).get('missing')).toBeUndefined()
 })
 
+it('reuses positions and the calendar as previews arrive or start processing again', () => {
+  const queued = (id: string) => ({
+    ...photo(id, '2026-01-03'),
+    status: 'QUEUED' as const,
+  })
+  const photos = [
+    queued('a'),
+    photo('b'),
+    queued('c'),
+    { ...queued('d'), metadataWarnings: ['NOT_UPLOADED'] },
+  ]
+  const first = indexPhotos(photos)
+  const tree = first.dates(waitingLast(photos), false)
+  const preview = (old: Photo, thumbSrc: string | null) => ({ ...old, thumbSrc })
+  const some = replacePhotos(photos, new Map([['a', '/a']]), preview)
+  const both = replacePhotos(some, new Map([['c', '/c']]), preview)
+  const again = replacePhotos(
+    both,
+    new Map([
+      ['a', null],
+      ['d', '/d'],
+    ]),
+    preview
+  )
+  for (const list of [some, both, again]) {
+    const current = indexPhotos(list)
+    expect(current.positions).toBe(first.positions)
+    expect(current.dates(waitingLast(list), false)).toBe(tree)
+    expect(current.get('a')).toBe(list[0])
+    expect(current.uploaded).toBe(3)
+  }
+  expect(indexPhotos(some).photosWait).toBe(true)
+  expect(indexPhotos(both)).toMatchObject({ hasWaiting: true, photosWait: false })
+  expect(indexPhotos(again)).toMatchObject({ hasWaiting: true, photosWait: true })
+  expect(first.get('a')?.thumbSrc).toBeUndefined()
+  expect(first.photosWait).toBe(true)
+})
+
+it('rebuilds the maps when a file gets a server ID or a new pair link', () => {
+  const photos = [photo('local'), photo('raw')]
+  const renamed = replacePhotos(photos, new Map([['local', 'jpg']]), (old, id) => ({ ...old, id }))
+  expect(indexPhotos(renamed).get('local')).toBeUndefined()
+  expect(indexPhotos(renamed).get('jpg')).toBe(renamed[0])
+  const paired = replacePhotos(renamed, new Map([['jpg', 'raw']]), (old, pairedAssetId) => ({
+    ...old,
+    pairedAssetId,
+  }))
+  expect(indexPhotos(paired).pairs.get('jpg')).toBe('raw')
+  expect(indexPhotos(renamed).pairs.size).toBe(0)
+})
+
 it('counts local days, including missing dates, and updates changed dates and upload status', () => {
   const a = photo('a', '2024-01-03T23:59')
   const b = photo('b', '2024-01-03T00:01')
@@ -107,6 +158,7 @@ it('counts local days, including missing dates, and updates changed dates and up
     ...old,
     capturedAt,
   }))
+  expect(indexPhotos(moved).positions).toBe(indexPhotos(photos).positions)
   const changed = indexPhotos(moved).dates(moved, false)
   expect(changed.years.map((year) => year.year)).toEqual(['2025', '2024', 'unknown'])
   const waiting = replacePhotos(
@@ -114,6 +166,7 @@ it('counts local days, including missing dates, and updates changed dates and up
     new Map([['a', ['NOT_UPLOADED']]]),
     (old, metadataWarnings) => ({ ...old, metadataWarnings })
   )
+  expect(indexPhotos(waiting).positions).toBe(indexPhotos(photos).positions)
   expect(indexPhotos(waiting).dates(waiting, false).years[1].count).toBe(0)
   expect(tree.years[0].count).toBe(2)
 })
@@ -135,6 +188,7 @@ it('counts a stacked pair once and moves the entry when its RAW file arrives', (
     ...old,
     status,
   }))
+  expect(indexPhotos(ready).positions).toBe(index.positions)
   expect(
     indexPhotos(ready)
       .dates(stackPairs(ready), true)
